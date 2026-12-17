@@ -36,15 +36,59 @@ jobs:
         run: node tests/platform.test.cjs
       - name: 验证认证与加密
         run: ./.tools/dotnet/dotnet.exe run --project tests/SelfTests.csproj -c Release
+      - name: 为正式标签准备 Android 签名
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version" -or $version -notmatch '^\d+\.\d+\.\d+$') { throw '版本与标签不符' }
+          if (!$env:KEYSTORE -or !$env:PASSWORD) { throw '缺少正式签名' }
+          [IO.File]::WriteAllBytes('.tools/pulsedesk.keystore',[Convert]::FromBase64String($env:KEYSTORE))
+          [IO.File]::WriteAllText('.tools/signing-password',$env:PASSWORD)
       - name: 构建双端并校验安装包
         run: ./scripts/Build-All.ps1
+      - name: 校验正式签名证书
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          $signer = (Get-ChildItem .tools/android-build-tools -Recurse -Filter apksigner.bat | Select-Object -First 1).FullName
+          $apk = (Get-Item artifacts/*-android-universal.apk).FullName
+          $cert = & $signer verify --print-certs $apk
+          if ($LASTEXITCODE -ne 0 -or !($cert -match 'certificate SHA-256 digest: 06def7be80f1d0456d1e6619b6fb16a947bbd8f96ccfbe00d772aec14283cc67$')) { throw '正式签名校验失败' }
       - name: 验证程序图标及校验清单
         run: ./scripts/Verify-Release.ps1
-      - name: 上传测试包（安卓使用临时签名）
+      - name: 上传已校验的构建产物
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: GlanceRelay-test-${{ github.run_number }}
+          name: GlanceRelay-${{ github.run_id }}
           path: artifacts/verified/
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: GlanceRelay-${{ github.run_id }}
+          path: verified
+      - name: 复核校验清单并发布正式版
+        working-directory: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          files=(GlanceRelay-"${GITHUB_REF_NAME#v}"-*)
+          test "${#files[@]}" -eq 9
+          sha256sum --check --strict *-SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --latest --title "屏脉 GlanceRelay $GITHUB_REF_NAME · Windows 硬件监控与 Android 实时副屏" --notes-file "../.github/$GITHUB_REF_NAME.md"
