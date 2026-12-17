@@ -1,5 +1,7 @@
 # 屏脉 GlanceRelay · 用闲置安卓手机监控 Windows 电脑
 
+[English](README.en.md)
+
 把旧手机横放在显示器旁，游戏、渲染或编译时，随时查看 CPU 和 GPU 温度、功耗、显存及网络速率。Windows 采集硬件数据，Android 每秒更新仪表盘。两端通过局域网或蓝牙直接连接，无需注册账号。
 
 **[下载最新正式版](https://github.com/AriesOxO/GlanceRelay/releases/latest)** · [首次配对](#首次配对) · [连接排查](#连接问题) · [从源码开始](#从源码开始) · [路线图](ROADMAP.md)

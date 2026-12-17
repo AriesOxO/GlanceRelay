@@ -91,4 +91,4 @@ jobs:
           files=(GlanceRelay-"${GITHUB_REF_NAME#v}"-*)
           test "${#files[@]}" -eq 9
           sha256sum --check --strict *-SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --latest --title "屏脉 GlanceRelay $GITHUB_REF_NAME · Windows 硬件监控与 Android 实时副屏" --notes-file "../.github/$GITHUB_REF_NAME.md"
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --latest --title "屏脉 GlanceRelay $GITHUB_REF_NAME" --notes-file "../.github/$GITHUB_REF_NAME.md"
