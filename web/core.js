@@ -16,14 +16,11 @@
     const text = String(name || '');
     if (/AMD|Ryzen|EPYC|Athlon/i.test(text)) return 'amd';
     if (/Intel|Xeon|Celeron|Pentium|Core\(TM\)/i.test(text)) return 'intel';
-    if (/Apple|\bM[1-9]\s?(Pro|Max|Ultra)?\b/i.test(text)) return 'apple';
     return 'unknown';
   }
   function clientPlatform(agent, platform, touches = 0) {
-    if (/iPhone|iPad|iPod/i.test(agent) || /Mac/i.test(platform) && touches > 1) return 'ios';
     if (/Android/i.test(agent)) return 'android';
     if (/Windows|Win/i.test(agent + platform)) return 'windows';
-    if (/Mac/i.test(agent + platform)) return 'macos';
     return 'web';
   }
   class History {

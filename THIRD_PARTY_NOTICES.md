@@ -9,8 +9,6 @@
 | QRCoder | 1.9.0 | MIT | [生成配对二维码](https://github.com/codebude/QRCoder) |
 | ZXing Core | 3.5.3 | Apache-2.0 | [手机二维码解码](https://github.com/zxing/zxing) |
 | PawnIO 官方安装器 | 2.2.0 | GPL-2.0-or-later 与官方例外 | [已签名硬件访问驱动与源代码](https://github.com/namazso/PawnIO) |
-| psutil | 7.2.2 | BSD-3-Clause | [跨平台性能采集](https://github.com/giampaolo/psutil) |
-| python-qrcode | 8.3 | BSD-3-Clause | [Mac 配对二维码](https://github.com/lincolnloop/python-qrcode) |
 | .NET 与 Windows 桌面运行时 | 8.0.34 | MIT 与附带第三方许可 | [微软运行时与源代码](https://github.com/dotnet) |
 
 NuGet 的精确传递依赖保存在 `desktop/packages.lock.json`，对应元数据与许可见 NuGet 官方包页面。自包含运行时的原始 `LICENSE.txt` 和 `THIRD-PARTY-NOTICES.txt` 保留在电脑发行目录。

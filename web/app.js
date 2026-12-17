@@ -4,7 +4,7 @@
   const byId = id => document.getElementById(id);
   const history = new C.History(300);
   const native = typeof window.Android !== 'undefined';
-  let configuration = null, localPairingText = '', browserPairingText = '', latest = null, receivedAt = null, toastTimer;
+  let configuration = null, localPairingText = '', latest = null, receivedAt = null, toastTimer;
   let currentState = 'offline', activeTransport = '', browserGeneration = 0, abort = null;
   let showSettings = false, wakeLock = null;
   const text = (id, value) => { byId(id).textContent = value; };
@@ -265,7 +265,7 @@
   }
   async function pairBrowser(config, silent = false) {
     try { const response = await fetch('/api/browser/pair', { method: 'POST', credentials: 'same-origin', headers: { Authorization: 'Bearer ' + config.token } }); if (!response.ok) throw new Error(); const publicConfig = await response.json(); onConfiguration(publicConfig); window.history.replaceState(null, '', location.pathname); connectBrowser(); if (!silent) notify('浏览器配对成功'); }
-    catch (_) { notify('浏览器配对失败，请从目标电脑的通用二维码打开页面', true); }
+    catch (_) { notify('本机连接失败，请重新打开电脑面板', true); }
   }
   async function connectBrowser() {
     if (abort) abort.abort(); const generation = ++browserGeneration; let attempts = 0;
@@ -316,17 +316,16 @@
     byId('settings').addEventListener('click', event => { if (event.target === byId('settings')) back(); });
     document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.tab)));
     byId('save-connection').addEventListener('click', saveConnection);
-    byId('scan-button').addEventListener('click', () => { if (native) window.Android.scanQr(); else { byId('pairing-input').focus(); notify('可使用手机相机打开电脑通用二维码，或粘贴配对链接'); } });
+    byId('scan-button').addEventListener('click', () => { if (native) window.Android.scanQr(); else { byId('pairing-input').focus(); notify('请使用安卓应用扫码'); } });
     byId('reconnect-button').addEventListener('click', () => { if (!configuration) return notify('请先配对电脑'); native ? window.Android.reconnect() : connectBrowser(); notify('正在重新连接'); });
     byId('disconnect-button').addEventListener('click', () => { if (native) window.Android.disconnect(); else { browserGeneration++; if (abort) abort.abort(); onState({ state: 'offline', message: '已断开连接' }); } });
     byId('discover-button').addEventListener('click', () => { if (native) { byId('discover-button').disabled = true; window.Android.discover(); } else setMessage('请在手机应用中发现局域网电脑。'); });
-    byId('copy-pairing').addEventListener('click', async () => { const pairing = byId('qr-client-input').value === 'web' ? browserPairingText || localPairingText : localPairingText; try { await navigator.clipboard.writeText(pairing); notify('配对信息已复制，请只发送到自己的手机。'); } catch (_) { byId('pairing-input').parentElement.classList.remove('hidden'); byId('pairing-input').value = pairing; byId('pairing-input').select(); setMessage('请复制已选中的完整配对信息。'); } });
+    byId('copy-pairing').addEventListener('click', async () => { const pairing = localPairingText; try { await navigator.clipboard.writeText(pairing); notify('配对信息已复制，请只发送到自己的手机。'); } catch (_) { byId('pairing-input').parentElement.classList.remove('hidden'); byId('pairing-input').value = pairing; byId('pairing-input').select(); setMessage('请复制已选中的完整配对信息。'); } });
     byId('qr-image').addEventListener('error', () => notify('二维码加载失败，可复制配对信息', true));
-    byId('qr-client-input').addEventListener('change', () => { byId('qr-image').src = '/api/qr?client=' + byId('qr-client-input').value; });
     byId('theme-input').addEventListener('change', appearance); byId('accent-input').addEventListener('change', appearance); byId('compact-input').addEventListener('change', appearance);
     byId('burn-in-input').addEventListener('change', () => { savePref('burn-in', String(byId('burn-in-input').checked)); byId('protection-input').checked = byId('burn-in-input').checked; byId('protection-input').dispatchEvent(new Event('change')); });
     byId('brightness-input').addEventListener('input', () => { if (native) window.Android.brightness(Number(byId('brightness-input').value)); });
-    byId('fullscreen-button').addEventListener('click', () => { if (native && window.Android.fullscreen) { window.Android.fullscreen(); notify('已进入全屏'); } else if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => notify('请使用浏览器的添加到主屏幕功能')); else notify('请在 Safari 中添加到主屏幕，并横屏使用'); });
+    byId('fullscreen-button').addEventListener('click', () => { if (native && window.Android.fullscreen) { window.Android.fullscreen(); notify('已进入全屏'); } else if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => notify('请使用浏览器的添加到主屏幕功能')); else notify('当前浏览器不支持全屏'); });
     byId('permissions-button').addEventListener('click', () => { if (native && window.Android.openPermissions) window.Android.openPermissions(); });
     if (window.PulseFeatures) window.PulseFeatures.init(); if (window.PulseProtection) window.PulseProtection.init();
     if (window.PulseProtection) byId('burn-in-input').checked = window.PulseProtection.getSettings().enabled;
@@ -336,8 +335,13 @@
       try { onConfiguration(JSON.parse(window.Android.getConfiguration())); byId('brightness-input').value = window.Android.getBrightness(); } catch (_) { onState({ state: 'error', message: '本地配对信息读取失败，请重新扫码' }); }
     } else {
       try {
-        if (location.hash.startsWith('#pair=')) await pairBrowser(decodePairing(location.href));
-        else { const response = await fetch('/api/local-config'); if (response.ok) { const value = await response.json(); localPairingText = value.pairingText; browserPairingText = value.browserPairingText || ''; byId('desktop-pairing').classList.remove('hidden'); byId('qr-image').src = '/api/qr?client=web'; await pairBrowser(value.pairing, true); } else { const session = await fetch('/api/browser/session', { credentials: 'same-origin' }); if (session.ok) { onConfiguration(await session.json()); connectBrowser(); } } }
+        const response = await fetch('/api/local-config');
+        if (!response.ok) throw new Error();
+        const value = await response.json();
+        localPairingText = value.pairingText;
+        byId('desktop-pairing').classList.remove('hidden');
+        byId('qr-image').src = '/api/qr';
+        await pairBrowser(value.pairing, true);
       } catch (_) { let stored = null; try { stored = JSON.parse(localStorage.getItem('pulse-browser-config')); } catch (_) {} if (stored) { onConfiguration(stored); connectBrowser(); } else onState({ state: 'offline', message: '请先启动电脑端采集服务' }); }
       byId('brightness-input').parentElement.classList.add('hidden');
       document.querySelector('#tab-appearance p').textContent = '浏览器亮度由系统控制。可在护屏中设置空闲变暗和屏幕休息。';
@@ -353,8 +357,9 @@
         byId('save-connection').parentElement.classList.add('hidden');
         setMessage('二维码包含配对密钥，请仅供自己的设备扫描。');
       } else {
-        byId('pairing-input').placeholder = '粘贴这台电脑生成的完整配对链接';
-        text('save-connection', '使用链接配对');
+        byId('save-connection').classList.add('hidden');
+        byId('pairing-input').parentElement.classList.add('hidden');
+        setMessage('请从 Windows 托盘重新打开本机面板。', true);
       }
       byId('brightness-input').title = '浏览器由系统控制屏幕亮度，OLED 保护会降低页面亮度';
       byId('discover-button').classList.add('hidden'); byId('mode-input').value = 'wifi'; byId('mode-input').disabled = true;

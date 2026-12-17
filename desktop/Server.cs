@@ -21,7 +21,6 @@ public sealed class Server
     public Server(Configuration configuration, Collector telemetry, BluetoothServer bt, X509Certificate2 cert) { config = configuration; collector = telemetry; bluetooth = bt; certificate = cert; }
     public object Pairing => config.Pairing(certificate, bluetooth.Address);
     public string PairingText => "pulsedesk://pair?data=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Pairing, Configuration.JsonOptions))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    public string BrowserPairingText => "https://" + (Configuration.Addresses().FirstOrDefault() ?? "127.0.0.1") + ":" + Configuration.LanPort + "/#pair=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Pairing, Configuration.JsonOptions))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = "1.1.0", os = "windows", cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = Configuration.LanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status };
 
     public async Task RunAsync(CancellationToken ct)
@@ -38,6 +37,11 @@ public sealed class Server
         await using var app = builder.Build();
         app.Use(async (context, next) =>
         {
+            if (!IsLocal(context) && (!context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/api/browser")))
+            {
+                context.Response.StatusCode = 404;
+                return;
+            }
             context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers.XContentTypeOptions = "nosniff";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
@@ -46,21 +50,20 @@ public sealed class Server
             {
                 var auth = context.Request.Headers.Authorization.ToString();
                 var validHeader = Configuration.IsAuthorized(auth.StartsWith("Bearer ", StringComparison.Ordinal) ? auth[7..] : null, config.Token);
-                var validCookie = context.Request.Method == "GET" && BrowserSession.Validate(context.Request.Cookies[BrowserSession.CookieName], config.Token, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                var validCookie = IsLocal(context) && context.Request.Method == "GET" && BrowserSession.Validate(context.Request.Cookies[BrowserSession.CookieName], config.Token, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                 if (!validHeader && !validCookie) { context.Response.StatusCode = 401; await context.Response.WriteAsJsonAsync(new { error = "配对密钥无效，请重新配对" }); return; }
             }
             await next(context);
         });
         bool IsLocal(HttpContext context) => context.Connection.LocalPort == Configuration.LocalPort && context.Connection.RemoteIpAddress != null && IPAddress.IsLoopback(context.Connection.RemoteIpAddress) && context.Request.Host.Host is "127.0.0.1" or "localhost";
         app.MapGet("/api/health", () => Results.Json(Health, Configuration.JsonOptions));
-        app.MapGet("/api/local-config", (HttpContext context) => IsLocal(context) ? Results.Json(new { pairing = Pairing, pairingText = PairingText, browserPairingText = BrowserPairingText, localPort = Configuration.LocalPort }, Configuration.JsonOptions) : Results.NotFound());
-        app.MapGet("/api/qr", (HttpContext context) => IsLocal(context) ? Results.Bytes(PngByteQRCodeHelper.GetQRCode(context.Request.Query["client"] == "web" ? BrowserPairingText : PairingText, QRCodeGenerator.ECCLevel.M, 7), "image/png") : Results.NotFound());
+        app.MapGet("/api/local-config", (HttpContext context) => IsLocal(context) ? Results.Json(new { pairing = Pairing, pairingText = PairingText, localPort = Configuration.LocalPort }, Configuration.JsonOptions) : Results.NotFound());
+        app.MapGet("/api/qr", (HttpContext context) => IsLocal(context) ? Results.Bytes(PngByteQRCodeHelper.GetQRCode(PairingText, QRCodeGenerator.ECCLevel.M, 7), "image/png") : Results.NotFound());
         object PublicConfiguration(HttpContext context) => new { protocol = 1, name = config.Name, serverId = config.ServerId, host = context.Request.Host.Host, port = context.Connection.LocalPort, mode = "wifi", os = "windows" };
         app.MapPost("/api/browser/pair", (HttpContext context) => {
             context.Response.Cookies.Append(BrowserSession.CookieName, BrowserSession.Create(config.Token, DateTimeOffset.UtcNow.ToUnixTimeSeconds()), new CookieOptions { HttpOnly = true, Secure = context.Request.IsHttps, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = TimeSpan.FromDays(28) });
             return Results.Json(PublicConfiguration(context), Configuration.JsonOptions);
         });
-        app.MapGet("/api/browser/session", (HttpContext context) => Results.Json(PublicConfiguration(context), Configuration.JsonOptions));
         app.MapGet("/api/snapshot", () => collector.Latest == null ? Results.Json(new { error = "采集初始化中" }, statusCode: 503) : Results.Json(collector.Latest, Configuration.JsonOptions));
         app.MapGet("/api/history", () => Results.Json(collector.History(), Configuration.JsonOptions));
         app.MapGet("/api/stream", async (HttpContext context) =>

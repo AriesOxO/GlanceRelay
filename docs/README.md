@@ -7,9 +7,9 @@ last_updated: 2026-12-17
 
 # 屏脉 GlanceRelay 文档索引
 
-目标是通过局域网或可用蓝牙，将 Windows / macOS 电脑的真实性能数据展示在 Android 应用或 iPhone / 浏览器仪表盘上。
+目标是通过局域网或可用蓝牙，将 Windows x64 电脑的真实性能数据展示在 Android 仪表盘上。
 
-技术栈：.NET 8 / Windows Forms / ASP.NET Core、LibreHardwareMonitor / PawnIO、Python / psutil、Android Java / WebView、原生 HTML / CSS / JavaScript。Playwright 仅用于开发验收。
+技术栈：.NET 8 / Windows Forms / ASP.NET Core、LibreHardwareMonitor / PawnIO、Android Java / WebView、原生 HTML / CSS / JavaScript。Playwright 仅用于开发验收。
 
 | 分类 | 文档 | 状态 |
 | --- | --- | --- |

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const serial = process.env.ANDROID_SERIAL || execFileSync('adb', ['get-serialno'], { encoding: 'utf8' }).trim();
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const adb = args => execFileSync('adb', ['-s', serial, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+let offsetX, offsetY;
 let socket, next = 0; const pending = new Map(), results = [];
 async function evaluate(expression) {
   const id = ++next;
@@ -19,7 +20,7 @@ async function tap(selector) {
   await delay(150);
   const point = JSON.parse(await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();return JSON.stringify({x:(r.left+r.width/2)*devicePixelRatio,y:(r.top+r.height/2)*devicePixelRatio,w:innerWidth,h:innerHeight,inside:r.top>=0&&r.bottom<=innerHeight+1})})()`));
   if (!point.inside) throw new Error('按钮不在可见区域：' + selector);
-  adb(['shell', 'input', 'tap', String(Math.round(point.x)), String(Math.round(point.y))]); await delay(300);
+  adb(['shell', 'input', 'tap', String(Math.round(point.x + offsetX)), String(Math.round(point.y + offsetY))]); await delay(300);
 }
 async function choose(selector, value) {
   await tap(selector);
@@ -27,7 +28,7 @@ async function choose(selector, value) {
   await tap('#picker-options [data-value="' + value + '"]');
 }
 async function setValue(selector, value, event = 'change') { await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event(${JSON.stringify(event)}));return true})()`); await delay(150); }
-async function slide(selector, percent) { await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'nearest'})`); await delay(150); const rect = JSON.parse(await evaluate(`JSON.stringify(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON())`)); const ratio = await evaluate('devicePixelRatio'); const y = Math.round((rect.y + rect.height / 2) * ratio); adb(['shell','input','swipe',String(Math.round((rect.x + 8) * ratio)),String(y),String(Math.round((rect.x + rect.width * percent) * ratio)),String(y),'400']); await delay(200); }
+async function slide(selector, percent) { await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'nearest'})`); await delay(150); const rect = JSON.parse(await evaluate(`JSON.stringify(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON())`)); const ratio = await evaluate('devicePixelRatio'); const y = Math.round((rect.y + rect.height / 2) * ratio + offsetY); adb(['shell','input','swipe',String(Math.round((rect.x + 8) * ratio + offsetX)),String(y),String(Math.round((rect.x + rect.width * percent) * ratio + offsetX)),String(y),'400']); await delay(200); }
 (async () => {
   let pid = '';
   for (let attempt = 0; attempt < 20; attempt++) { try { pid = adb(['shell', 'pidof', 'cn.pulsedesk.monitor']).trim(); } catch (_) {} if (pid) break; await delay(200); }
@@ -42,6 +43,9 @@ async function slide(selector, percent) { await evaluate(`document.querySelector
   socket.addEventListener('message', event => { const value = JSON.parse(event.data); const item = pending.get(value.id); if (item) { pending.delete(value.id); item.resolve(value); } });
   await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); });
   for (let attempt = 0; attempt < 40; attempt++) { const ready = await evaluate("!!window.Pulse&&!!document.getElementById('cpu-temperature')&&document.getElementById('cpu-temperature').textContent!=='— °C'"); if (ready) break; await delay(250); }
+  const offsets = adb(['logcat','-d','--pid',pid,'-s','PulseDesk:D']).match(/视口偏移=\d+,\d+/g);
+  if (!offsets) throw new Error('未读取到调试版视口坐标');
+  [offsetX, offsetY] = offsets.pop().split('=')[1].split(',').map(Number);
   await check('应用在解锁后的前台可见', "document.visibilityState==='visible'&&innerWidth>innerHeight");
   await evaluate('Pulse.back()'); await delay(300);
   await check('真实 CPU 温度正在显示', "document.getElementById('cpu-temperature').textContent!=='— °C'");

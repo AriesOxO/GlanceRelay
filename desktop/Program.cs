@@ -20,6 +20,7 @@ internal static class Program
     private sealed class TrayContext : ApplicationContext
     {
         private readonly NotifyIcon tray;
+        private readonly Icon trayIcon;
         private readonly CancellationTokenSource stop = new();
         private readonly Collector collector;
         private readonly BluetoothServer bluetooth;
@@ -44,7 +45,9 @@ internal static class Program
             menu.Items.Add("打开日志目录", null, (_, _) => Process.Start(new ProcessStartInfo(Configuration.StateDirectory) { UseShellExecute = true }));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("退出屏脉", null, (_, _) => ExitThread());
-            tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "屏脉 · 电脑性能监控", Visible = true, ContextMenuStrip = menu };
+            using (var stream = typeof(Program).Assembly.GetManifestResourceStream("GlanceRelay.ico")!)
+                trayIcon = new Icon(stream, SystemInformation.SmallIconSize);
+            tray = new NotifyIcon { Icon = trayIcon, Text = "屏脉 · 电脑性能监控", Visible = true, ContextMenuStrip = menu };
             tray.DoubleClick += (_, _) => OpenPanel();
             timer = new System.Windows.Forms.Timer { Interval = 3000 };
             timer.Tick += (_, _) => { var s = collector.Latest; if (s != null) tray.Text = $"屏脉 · CPU {s.Cpu.Usage:0}% · 内存 {s.Memory.Usage:0}%"; };
@@ -56,7 +59,7 @@ internal static class Program
         {
             timer.Stop(); timer.Dispose(); stop.Cancel(); bluetooth.Dispose();
             try { Task.WaitAll(services, TimeSpan.FromSeconds(5)); } catch { }
-            collector.Dispose(); certificate.Dispose(); tray.Visible = false; tray.Dispose(); stop.Dispose(); base.ExitThreadCore();
+            collector.Dispose(); certificate.Dispose(); tray.Visible = false; tray.Dispose(); trayIcon.Dispose(); stop.Dispose(); base.ExitThreadCore();
         }
     }
 }

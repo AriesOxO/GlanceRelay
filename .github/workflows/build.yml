@@ -1,0 +1,50 @@
+name: 双端构建
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: 准备并校验工具链
+        run: ./scripts/Prepare-Tools.ps1
+      - name: 验证数据处理
+        run: node tests/core.test.cjs
+      - name: 验证平台识别与护屏
+        run: node tests/platform.test.cjs
+      - name: 验证认证与加密
+        run: ./.tools/dotnet/dotnet.exe run --project tests/SelfTests.csproj -c Release
+      - name: 构建双端并校验安装包
+        run: ./scripts/Build-All.ps1
+      - name: 验证程序图标及校验清单
+        run: ./scripts/Verify-Release.ps1
+      - name: 上传测试包（安卓使用临时签名）
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: GlanceRelay-test-${{ github.run_number }}
+          path: artifacts/verified/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

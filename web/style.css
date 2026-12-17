@@ -423,3 +423,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 }
 .settings-tabs button:focus{border-radius:8px 8px 0 0}
 #picker-options button:focus{border-color:var(--accent)}
+
+/* 弹层及屏保也要避开浏览器安全区。 */
+.modal-overlay,.welcome-overlay,.screen-rest{
+ --gap:7px;
+ padding:calc(var(--gap) + env(safe-area-inset-top,0px)) calc(var(--gap) + env(safe-area-inset-right,0px)) calc(var(--gap) + env(safe-area-inset-bottom,0px)) calc(var(--gap) + env(safe-area-inset-left,0px));
+}
+.screen-rest{--gap:28px}
+.settings-panel{max-height:100%}
+.toast{
+ left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)) / 2);
+ max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 28px);
+ bottom:calc(20px + env(safe-area-inset-bottom,0px));
+}

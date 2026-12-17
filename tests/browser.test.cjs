@@ -1,6 +1,6 @@
 'use strict';
 process.env.PLAYWRIGHT_BROWSERS_PATH = require('node:path').resolve('.tools/browsers');
-const { chromium, webkit } = require('playwright');
+const { chromium } = require('playwright');
 const fs = require('node:fs');
 let passed = 0;
 function assert(value, name) { if (!value) throw new Error(name); passed++; console.log('通过：' + name); }
@@ -10,14 +10,20 @@ function assert(value, name) { if (!value) throw new Error(name); passed++; cons
   const results = [];
   for (const [name, engine, viewport, agent] of [
     ['桌面 Chromium', chromium, { width: 1280, height: 720 }, null],
-    ['iPhone 横屏 WebKit', webkit, { width: 844, height: 390 }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'],
-    ['iPhone 竖屏 WebKit', webkit, { width: 390, height: 844 }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1']
   ]) {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport, ignoreHTTPSErrors: true, userAgent: agent || undefined });
       const page = await context.newPage(); const errors = []; page.on('pageerror', error => errors.push(error.message));
-      await page.goto(name.startsWith('桌面') ? base : setup.browserPairingText);
+      assert(setup.pairingText.startsWith('pulsedesk://pair?data=') && !setup.browserPairingText, '仅提供安卓配对信息');
+      await page.goto(base);
+      const remote = 'https://127.0.0.1:47631';
+      for (const path of ['/', '/app.js', '/api/browser/session']) {
+        const response = await context.request.get(remote + path);
+        assert(response.status() === 404, '局域网不提供网页 ' + path);
+      }
+      const health = await context.request.get(remote + '/api/health');
+      assert(health.ok(), '安卓发现接口可用');
       await page.waitForFunction(() => document.getElementById('freshness').textContent.includes('实时') && document.getElementById('cpu-usage').textContent !== '—', { timeout: 20000 });
       assert(await page.locator('#cpu-usage').textContent() !== '—', name + '读取真实 CPU 数据');
       if (!process.env.PULSEDESK_BASE) assert(await page.locator('#cpu-temperature').textContent() !== '— °C', name + '读取真实温度');

@@ -15,8 +15,9 @@ with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compressleve
         name = path.relative_to(root).as_posix()
         info = zipfile.ZipInfo.from_file(path, name)
         info.create_system = 3
-        permission = 0o755 if path.suffix == ".command" else 0o644
+        permission = 0o644
         info.external_attr = (stat.S_IFREG | permission) << 16
         info.compress_type = zipfile.ZIP_DEFLATED
-        archive.writestr(info, path.read_bytes())
-print("跨平台发行归档已生成。")
+        data = path.read_bytes()
+        archive.writestr(info, data)
+print("双端发行归档已生成。")

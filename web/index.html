@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b111b">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <title>屏脉 GlanceRelay · 系统监控</title>
   <link rel="stylesheet" href="style.css">
@@ -71,7 +70,7 @@
       <nav class="settings-tabs"><button data-tab="connection" class="active">连接</button><button data-tab="cards">卡片</button><button data-tab="appearance">主题</button><button data-tab="protection">护屏</button><button data-tab="about">设备</button></nav>
       <div class="settings-body">
         <div id="tab-connection" class="tab-content">
-          <div id="desktop-pairing" class="desktop-pairing hidden"><img id="qr-image" alt="手机配对二维码"><div><h3>用手机扫码配对</h3><p>Android 请用屏脉扫码，iPhone 请用系统相机扫码。</p><label class="field">扫码设备<select id="qr-client-input"><option value="web">通用 · Android / iPhone</option><option value="legacy">旧版 Android 应用</option></select></label><button id="copy-pairing" class="outline-button">复制配对信息</button></div></div>
+          <div id="desktop-pairing" class="desktop-pairing hidden"><img id="qr-image" alt="手机配对二维码"><div><h3>用手机扫码配对</h3><p>在 Android 版屏脉中打开配对，点击扫描二维码。</p><button id="copy-pairing" class="outline-button">复制配对信息</button></div></div>
           <div class="action-row"><button id="scan-button" class="solid-button">扫描二维码</button><button id="discover-button" class="outline-button">发现局域网电脑</button><button id="reconnect-button" class="outline-button">重新连接</button><button id="permissions-button" class="outline-button hidden">应用权限</button></div>
           <label class="field">配对信息<textarea id="pairing-input" rows="2" placeholder="粘贴电脑端复制的完整配对信息；已配对时可以留空"></textarea></label>
           <div class="form-row"><label class="field">连接方式<select id="mode-input"><option value="auto">自动 · 优先 Wi-Fi，蓝牙备用</option><option value="wifi">仅局域网 Wi-Fi</option><option value="bluetooth">仅蓝牙</option></select></label><label class="field">电脑局域网地址<input id="host-input" placeholder="扫码后自动填入"></label></div>

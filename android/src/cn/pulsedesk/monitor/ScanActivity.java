@@ -46,7 +46,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
         FrameLayout.LayoutParams text = new FrameLayout.LayoutParams(-1, 64, Gravity.BOTTOM); layout.addView(hint, text);
         Button cancel = new Button(this); cancel.setText("取消"); cancel.setOnClickListener(v -> finish());
         FrameLayout.LayoutParams button = new FrameLayout.LayoutParams(160, 64, Gravity.TOP | Gravity.RIGHT); layout.addView(cancel, button);
-        setContentView(layout);
+        ScreenInsets.install(this, layout);
     }
     @Override public void surfaceCreated(SurfaceHolder holder) {
         try {

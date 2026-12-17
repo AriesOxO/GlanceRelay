@@ -49,11 +49,6 @@ public class MainActivity extends Activity {
         configuration = loadConfiguration();
         connection = new ConnectionManager(this);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (Build.VERSION.SDK_INT >= 28) {
-            WindowManager.LayoutParams attributes = getWindow().getAttributes();
-            attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(attributes);
-        }
         web = new WebView(this);
         web.setBackgroundColor(0xff0b111b);
         web.getSettings().setJavaScriptEnabled(true);
@@ -80,7 +75,12 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        ScreenInsets.install(this, web);
+        if (debug) web.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            int[] point = new int[2];
+            web.getLocationOnScreen(point);
+            android.util.Log.d("PulseDesk", "视口偏移=" + point[0] + "," + point[1]);
+        });
         setBrightness(preferences.getFloat("brightness", .55f));
         immerse();
         web.loadUrl("file:///android_asset/index.html");
