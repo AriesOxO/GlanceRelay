@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b111b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>屏脉 GlanceRelay · 系统监控</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="core.js" defer></script>
+  <script src="features.js" defer></script>
+  <script src="protection.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <div class="workspace">
+      <header><div class="brand" aria-label="屏脉"><svg viewBox="0 0 40 40"><path d="M3 22h9l5-14 7 26 5-17 3 5h5"/></svg></div>
+
+        <div class="identity"><span class="eyebrow">屏脉 · 系统监控</span><h1 id="computer-name">等待连接电脑</h1></div>
+        <div class="header-right"><button id="connection-button" class="status-pill"><i id="status-dot"></i><span id="connection-label">未配对</span></button><time id="clock">--:--</time><button id="pair-button" aria-label="配对" class="text-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4m-7-1v1m7-7v1"/></svg><span id="pair-button-label">配对</span></button><button id="fullscreen-button" class="icon-button" aria-label="全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="settings-button" class="icon-button" aria-label="打开设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span>设置</span></button></div>
+      </header>
+      <div id="message-bar" class="message-bar"><span id="message">扫描电脑面板上的二维码，开始监控</span><span id="freshness">等待数据</span></div>
+      <main class="dashboard" id="dashboard">
+        <section class="card primary cpu-card" data-card="cpu">
+          <div class="card-heading"><h2><i class="metric-dot cpu-dot"></i>处理器</h2><span id="cpu-temperature" class="temperature">— °C</span></div>
+          <div class="metric-line"><div class="big-number"><span id="cpu-usage">—</span><small>%</small></div><span class="metric-caption">总使用率</span></div>
+          <div class="hardware-name" id="cpu-name">等待处理器信息</div>
+          <div class="chart"><canvas id="cpu-chart" aria-label="CPU 最近一分钟曲线"></canvas></div>
+          <div class="detail-row"><span>频率 <b id="cpu-clock">—</b></span><span>功耗 <b id="cpu-power">—</b></span></div>
+        </section>
+        <section class="card primary gpu-card" data-card="gpu">
+          <div class="card-heading"><h2><i class="metric-dot gpu-dot"></i>显卡</h2><span id="gpu-temperature" class="temperature">— °C</span></div>
+          <div class="metric-line"><div class="big-number"><span id="gpu-usage">—</span><small>%</small></div><span class="metric-caption" id="gpu-memory">核心使用率</span></div>
+          <div class="hardware-name" id="gpu-name">等待显卡信息</div>
+          <div class="chart"><canvas id="gpu-chart" aria-label="GPU 最近一分钟曲线"></canvas></div>
+          <div class="detail-row"><span>频率 <b id="gpu-clock">—</b></span><span>功耗 <b id="gpu-power">—</b></span></div>
+        </section>
+        <section class="card primary memory-card" data-card="memory">
+          <div class="card-heading"><h2><i class="metric-dot memory-dot"></i>内存</h2><span class="subtle">物理内存</span></div>
+          <div class="metric-line"><div class="big-number"><span id="memory-usage">—</span><small>%</small></div><span class="metric-caption">使用率</span></div>
+          <div class="hardware-name"><span id="memory-used">—</span> / <span id="memory-total">—</span> GB</div>
+          <div class="chart"><canvas id="memory-chart" aria-label="内存最近一分钟曲线"></canvas></div>
+          <div class="detail-row"><span>可用 <b id="memory-free">— GB</b></span><span id="memory-health">等待采集</span></div>
+        </section>
+        <section class="card secondary network-card" data-card="network">
+          <div class="card-heading"><h2>网络吞吐</h2><span class="subtle">下载趋势</span></div>
+          <div class="network-grid"><div><span class="direction">↓ 下载</span><strong id="download">—</strong><small id="download-unit">KB/s</small></div><div><span class="direction">↑ 上传</span><strong id="upload">—</strong><small id="upload-unit">KB/s</small></div></div>
+          <div class="mini-chart"><canvas id="network-chart" aria-label="网络最近一分钟曲线"></canvas></div>
+        </section>
+        <section class="card secondary disk-card" data-card="disks">
+          <div class="card-heading"><h2>磁盘容量</h2><span id="disk-count" class="subtle">等待采集</span></div>
+          <div id="disk-list" class="disk-list"><p class="empty">等待磁盘信息</p></div>
+        </section>
+        <section class="card secondary processes-card" data-card="processes">
+          <div class="card-heading"><h2>活跃进程</h2><span class="subtle">CPU / 内存</span></div>
+          <div id="process-list" class="process-list"><p class="empty">等待进程信息</p></div>
+        </section>
+      </main>
+      <footer><span id="notice">数据来自电脑本地采集</span><span><span id="uptime">运行时长 —</span><span class="footer-separator">·</span>曲线 60 秒 · 每秒更新</span></footer>
+    </div>
+  </div>
+  <div id="welcome" class="welcome-overlay">
+    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>在电脑托盘打开「监控与配对面板」，扫描二维码查看实时性能。</p><button id="welcome-pair" class="solid-button">连接我的电脑</button><small>请先在电脑上启动屏脉</small></div>
+  </div>
+  <div id="settings" class="modal-overlay hidden">
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="settings-header"><div><span class="eyebrow">屏脉</span><h2 id="settings-title">设置与连接</h2></div><button id="close-settings" class="icon-button" aria-label="关闭设置">✕</button></div>
+      <nav class="settings-tabs"><button data-tab="connection" class="active">连接</button><button data-tab="cards">卡片</button><button data-tab="appearance">主题</button><button data-tab="protection">护屏</button><button data-tab="about">设备</button></nav>
+      <div class="settings-body">
+        <div id="tab-connection" class="tab-content">
+          <div id="desktop-pairing" class="desktop-pairing hidden"><img id="qr-image" alt="手机配对二维码"><div><h3>用手机扫码配对</h3><p>Android 请用屏脉扫码，iPhone 请用系统相机扫码。</p><label class="field">扫码设备<select id="qr-client-input"><option value="web">通用 · Android / iPhone</option><option value="legacy">旧版 Android 应用</option></select></label><button id="copy-pairing" class="outline-button">复制配对信息</button></div></div>
+          <div class="action-row"><button id="scan-button" class="solid-button">扫描二维码</button><button id="discover-button" class="outline-button">发现局域网电脑</button><button id="reconnect-button" class="outline-button">重新连接</button><button id="permissions-button" class="outline-button hidden">应用权限</button></div>
+          <label class="field">配对信息<textarea id="pairing-input" rows="2" placeholder="粘贴电脑端复制的完整配对信息；已配对时可以留空"></textarea></label>
+          <div class="form-row"><label class="field">连接方式<select id="mode-input"><option value="auto">自动 · 优先 Wi-Fi，蓝牙备用</option><option value="wifi">仅局域网 Wi-Fi</option><option value="bluetooth">仅蓝牙</option></select></label><label class="field">电脑局域网地址<input id="host-input" placeholder="扫码后自动填入"></label></div>
+          <div class="form-row"><label class="field">电脑蓝牙地址<input id="bluetooth-input" placeholder="扫码后自动填入"></label><button id="save-connection" class="solid-button save-button">保存并连接</button><button id="disconnect-button" class="outline-button save-button">断开</button></div>
+          <p id="settings-message" class="settings-message">配对信息包含私密密钥，请只在自己的设备间传递。</p><div id="discovered-list" class="discovered-list"></div>
+        </div>
+        <div id="tab-cards" class="tab-content hidden"><div class="form-row"><label class="field">卡片组合<select id="card-preset"><option value="all">综合监控</option><option value="performance">CPU / GPU / 内存</option><option value="storage">网络 / 磁盘 / 进程</option><option value="custom">自定义布局</option></select></label><button id="reset-cards" class="outline-button">恢复默认布局</button></div><p class="settings-message">点击卡片翻转查看详情。每个位置可切换卡片，字体和显示状态独立保存。</p><div id="card-settings-list"></div></div>
+        <div id="tab-appearance" class="tab-content hidden">
+          <div class="form-row"><label class="field">主题<select id="theme-input"><option value="dark">深色</option><option value="oled">纯黑 · OLED</option><option value="light">浅色</option></select></label><label class="field">强调色<select id="accent-input"><option value="mint">薄荷绿</option><option value="blue">冰川蓝</option><option value="amber">琥珀金</option></select></label></div>
+          <label class="field">屏幕亮度<input id="brightness-input" type="range" min="0.08" max="1" step="0.01" value="0.55"></label>
+          <label class="check-field"><input type="checkbox" id="burn-in-input" checked>OLED 保护 · 像素移动、自动变暗与屏保</label>
+          <label class="check-field"><input type="checkbox" id="compact-input">紧凑布局</label>
+          <p class="settings-message">Android 应用在前台保持常亮，切到后台会停止连接。亮度只作用于本应用。</p>
+        </div>
+        <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
+        <div id="tab-about" class="tab-content hidden"><h3>屏脉 GlanceRelay 1.1.0</h3><p class="about-text">电脑本地采集，手机本地展示。Wi-Fi 使用证书固定的 HTTPS；蓝牙使用双向认证和 AES-GCM 加密。</p><dl id="device-info"></dl><p class="settings-message">部分温度、功耗和风扇指标依赖硬件与驱动权限；不可用时显示「—」。</p><div id="fan-list"></div><p class="settings-message">扫码引擎：ZXing Core 3.5.3，Apache-2.0 许可。电脑传感器：LibreHardwareMonitor，MPL-2.0 许可。其他组件及源代码详见发行包的第三方组件说明。</p></div>
+      </div>
+    </section>
+    <div id="picker" class="hidden" role="group"><div id="picker-options"></div></div>
+  </div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <button id="screen-rest" class="screen-rest hidden" aria-label="屏幕休息，轻触恢复" aria-hidden="true"><span id="rest-clock">--:--</span><small>屏幕休息 · 轻触恢复</small></button>
+</body>
+</html>

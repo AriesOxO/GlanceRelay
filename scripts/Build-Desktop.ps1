@@ -1,0 +1,21 @@
+param([switch]$FrameworkDependent)
+$ErrorActionPreference = 'Stop'
+$taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$taskDotnet = Join-Path $taskRoot '.tools\dotnet\dotnet.exe'
+if (-not (Test-Path -LiteralPath $taskDotnet)) { $taskDotnet = 'dotnet' }
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
+Push-Location $taskRoot
+try {
+    $taskOutput = Join-Path $taskRoot 'artifacts\desktop'
+    if (Test-Path -LiteralPath $taskOutput) {
+        $taskResolved = (Resolve-Path -LiteralPath $taskOutput).Path
+        $taskExpected = [IO.Path]::GetFullPath((Join-Path $taskRoot 'artifacts\desktop'))
+        if ($taskResolved -ne $taskExpected -or -not $taskResolved.StartsWith($taskRoot + [IO.Path]::DirectorySeparatorChar)) { throw '构建输出目录不在预期工作区内' }
+        Remove-Item -LiteralPath $taskResolved -Recurse -Force
+    }
+    $taskContained = if ($FrameworkDependent) { 'false' } else { 'true' }
+    & $taskDotnet publish 'desktop\PulseDesk.csproj' -c Release -r win-x64 --self-contained $taskContained -o $taskOutput -p:DebugType=None -v quiet
+    if ($LASTEXITCODE -ne 0) { throw '电脑采集端构建失败' }
+    Write-Output ('电脑采集端已生成：' + (Join-Path $taskOutput 'PulseDesk.exe'))
+} finally { Pop-Location }

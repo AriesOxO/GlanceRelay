@@ -1,0 +1,44 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using PulseDesk;
+
+var passed = 0;
+void Check(string name, Action action)
+{
+    try { action(); passed++; Console.WriteLine("通过：" + name); }
+    catch (Exception e) { Console.WriteLine("失败：" + name + "；" + e.Message); Environment.ExitCode = 1; }
+}
+void Assert(bool condition) { if (!condition) throw new InvalidOperationException("结果与预期不一致"); }
+Check("认证严格比较完整密钥", () => { Assert(Configuration.IsAuthorized("密钥甲", "密钥甲")); Assert(!Configuration.IsAuthorized("密钥甲 ", "密钥甲")); Assert(!Configuration.IsAuthorized(null, "密钥甲")); Assert(!Configuration.IsAuthorized(new string('a', 129), "a")); });
+var key = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+var serverNonce = Enumerable.Repeat((byte)1, 32).ToArray();
+var clientNonce = Enumerable.Repeat((byte)2, 32).ToArray();
+Check("双向认证使用不同方向的证明", () => { var client = Protocol.Proof(key, "PD1-client", serverNonce, clientNonce); var server = Protocol.Proof(key, "PD1-server", clientNonce, serverNonce); Assert(!client.SequenceEqual(server)); });
+Check("新的挑战使旧认证证明失效", () => { var first = Protocol.Proof(key, "PD1-client", serverNonce, clientNonce); var changed = serverNonce.ToArray(); changed[0]++; Assert(!first.SequenceEqual(Protocol.Proof(key, "PD1-client", changed, clientNonce))); });
+Check("错误密钥不能生成相同会话密钥", () => { var changed = key.ToArray(); changed[0]++; Assert(!Protocol.Proof(key, "PD1-session", serverNonce, clientNonce).SequenceEqual(Protocol.Proof(changed, "PD1-session", serverNonce, clientNonce))); });
+Check("蓝牙数据可由标准 AES-GCM 解密", () => {
+    var encrypted = Protocol.Encrypt(key, [1, 2, 3, 4], 0, "真实电脑性能");
+    using var json = JsonDocument.Parse(JsonSerializer.Serialize(encrypted));
+    var nonce = Convert.FromBase64String(json.RootElement.GetProperty("nonce").GetString()!);
+    var combined = Convert.FromBase64String(json.RootElement.GetProperty("ciphertext").GetString()!);
+    var plain = new byte[combined.Length - 16]; using var aes = new AesGcm(key, 16);
+    aes.Decrypt(nonce, combined.AsSpan(0, plain.Length), combined.AsSpan(plain.Length), plain, Encoding.UTF8.GetBytes("PD1"));
+    Assert(Encoding.UTF8.GetString(plain) == "真实电脑性能");
+    combined[0] ^= 1; var rejected = false;
+    try { aes.Decrypt(nonce, combined.AsSpan(0, plain.Length), combined.AsSpan(plain.Length), plain, Encoding.UTF8.GetBytes("PD1")); } catch (CryptographicException) { rejected = true; }
+    Assert(rejected);
+});
+Check("消息计数生成不同随机数", () => { using var a = JsonDocument.Parse(JsonSerializer.Serialize(Protocol.Encrypt(key, [1, 2, 3, 4], 0, "数据"))); using var b = JsonDocument.Parse(JsonSerializer.Serialize(Protocol.Encrypt(key, [1, 2, 3, 4], 1, "数据"))); Assert(a.RootElement.GetProperty("nonce").GetString() != b.RootElement.GetProperty("nonce").GetString()); });
+Check("浏览器会话正确认证且拒绝篡改与过期", () => { var token = Convert.ToBase64String(key); var cookie = BrowserSession.Create(token, 100000); Assert(BrowserSession.Validate(cookie, token, 100001)); Assert(!BrowserSession.Validate(cookie + "!", token, 100001)); Assert(!BrowserSession.Validate(cookie, token, 100000 + 29 * 86400)); });
+Check("不同电脑密钥不能认证相同浏览器会话", () => { var token = Convert.ToBase64String(key); var cookie = BrowserSession.Create(token, 100000); Assert(!BrowserSession.Validate(cookie, Convert.ToBase64String(new byte[32]), 100001)); });
+Console.WriteLine("完成 " + passed + " 项认证与加密验证。");
+if (args.Contains("--bluetooth-diagnostic"))
+{
+    try {
+        var radio = InTheHand.Net.Bluetooth.BluetoothRadio.Default;
+        Console.WriteLine("蓝牙适配器已识别：" + radio.Name);
+        using var listener = new InTheHand.Net.Sockets.BluetoothListener(Configuration.BluetoothService);
+        Console.WriteLine("蓝牙监听器已创建"); listener.ServiceName = "屏脉性能监控"; listener.Start(); Console.WriteLine("蓝牙监听器启动成功"); listener.Stop();
+    } catch (Exception exception) { Console.WriteLine("蓝牙诊断异常：" + exception); }
+}

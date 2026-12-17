@@ -1,0 +1,69 @@
+# 屏脉 GlanceRelay
+
+用闲置手机实时查看电脑温度、负载和功耗。Windows 与 Android 已实机验证。macOS 采集端和 iPhone 网页仍待实机验证。局域网 Wi-Fi 和蓝牙均可传输真实数据，支持自动重连、过期数据提示、横屏常亮、实时曲线、主题和应用内亮度调整。
+
+## 从源码开始
+
+在 Windows x64 上准备 PowerShell 7、JDK 21（设置 `JAVA_HOME`）和 Python 3.10+。在仓库根目录依次运行以下命令。
+
+```powershell
+./scripts/Prepare-Tools.ps1
+./scripts/Build-Desktop.ps1
+./scripts/Build-Android.ps1
+./scripts/Package.ps1
+```
+
+生成的 `artifacts/GlanceRelay-1.1.0-bundle.zip` 包含电脑端、安卓安装包和 Mac 启动脚本。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
+
+## 直接使用
+
+1. 解压发行包，双击 `安装并启动电脑端.cmd`。流程会检测并安装官方签名 PawnIO，以管理员身份启动采集端；已安装驱动时跳过。电脑无需安装 .NET。
+2. 在 Android 8.0 及以上手机安装 `GlanceRelay-1.1.0.apk`。
+3. 从电脑托盘菜单打开监控与配对面板，用手机应用扫描面板上的二维码。也可复制完整配对信息，在手机设置中粘贴。
+4. 默认自动模式优先连接局域网 Wi-Fi。Wi-Fi 不可达时尝试蓝牙；Wi-Fi 恢复后定期回切。可选择仅 Wi-Fi 或仅蓝牙。
+
+iPhone 使用系统相机扫描电脑面板的通用二维码，在 Safari 中打开，并可添加到主屏幕。局域网使用自签 HTTPS 证书，浏览器首次连接需要信任对应电脑证书；配对后使用受保护的会话 Cookie，密钥不会保存到网页本地偏好。
+
+macOS 使用发行包 `mac/启动Mac服务端.command`，需要 Python 3.10+ 和系统 openssl。Mac 服务端与 Windows 使用同一协议，可连接 Android 应用和浏览器。没有可用传感器的指标显示不可用。
+
+## 功能
+
+- CPU 使用率、温度、频率、功耗；GPU 使用率、温度、频率、功耗、显存；物理内存使用情况。
+- 网络上传与下载速率、磁盘容量、按 CPU 排序的前五个进程、可用风扇转速。
+- 每秒采集，保留五分钟内存历史，仪表盘展示最近一分钟曲线；重复和乱序数据不会混入历史。
+- 手机前台全屏常亮，切到后台停止连接；深色、纯黑、浅色主题，三种强调色和轻微画面移动。
+- 点击卡片翻转查看硬件与进程详情；六个位置可以切换卡片，显示状态与每张卡片的字体大小独立保存。
+- OLED 保护包括整个界面的像素移动、空闲变暗和纯黑屏保，轻触恢复。锁屏不显示应用；软件保护不能消除硬件烧屏风险。
+- 自动识别服务端系统、Intel / AMD / Apple 处理器和 Android / iOS / 桌面网页客户端；指标按实际服务端能力呈现。
+- 电脑托盘、可选登录自启动、本地日志；无账户、无云端服务、无性能数据上传。
+- Wi-Fi 使用 HTTPS 和证书固定；蓝牙使用随机挑战、双向密钥认证和 AES-GCM 加密。配对信息在手机 Android Keystore 中加密保存。
+
+硬件不支持或权限不足的指标显示「—」。CPU 温度可能需要以管理员身份运行采集端及可用的硬件访问驱动。Windows 性能计数器提供的备用 CPU 频率是有效频率估算，不能代表每个核心的瞬时频率。
+
+## 更新与兼容
+
+为保留现有配对，沿用 Android 包名 `cn.pulsedesk.monitor`、电脑端程序名 `PulseDesk.exe`、配置目录和连接协议。自行构建时请妥善备份本地签名材料，使用同一签名才能覆盖安装。
+
+## 连接问题
+
+- Wi-Fi：设备须在可互通的局域网；电脑 HTTPS 端口为 TCP 47631，自动发现为 UDP 47632。本机面板仅监听 `127.0.0.1:47630`。
+- 如防火墙阻止访问，可在管理员 PowerShell 中运行 `scripts/Allow-Lan.ps1`，只允许专用网络的本地子网。
+- 蓝牙：电脑与手机的蓝牙须开启。配对二维码包含电脑蓝牙地址；蓝牙开启后重新扫码可更新地址。应用级认证不依赖手动系统配对。
+- 更换电脑网卡或 IP 后，在手机连接设置中修改地址；更换电脑身份或证书后重新扫码。
+- 配对二维码和复制的信息包含私密密钥，只在自己的设备之间传递，不提交到仓库或公开分享。
+
+电脑配置、证书和日志位于 `%LOCALAPPDATA%/PulseDesk/`。关闭应用不会删除配对信息。
+
+## 验证
+
+```powershell
+node tests/core.test.cjs
+node tests/platform.test.cjs
+./.tools/dotnet/dotnet.exe run --project tests/SelfTests.csproj -c Release
+```
+
+实际设备、断线恢复和运行限制见 [测试报告](docs/testing/验证报告.md)。架构与协议见 [文档索引](docs/README.md)，依赖许可证见 [第三方组件说明](THIRD_PARTY_NOTICES.md)。
+
+## 参与开发
+
+见[贡献指南](CONTRIBUTING.md)和[许可说明](LICENSE.md)。
