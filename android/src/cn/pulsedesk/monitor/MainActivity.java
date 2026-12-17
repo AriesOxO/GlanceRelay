@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if (!"file:///android_asset/index.html".equals(url)) return;
                 pageReady = true;
+                web.evaluateJavascript("window.applyEdges && window.applyEdges(" + safeEdges + ")", null);
                 if (configuration != null && foreground && connectionWanted) connection.start(configuration);
                 acceptDebugIntent(getIntent());
             }
@@ -86,7 +87,20 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
+    private String safeEdges = "[0,0,0,0]";
+    void setSafeEdges(String next) {
+        if (next.equals(safeEdges)) return;
+        safeEdges = next;
+        if (pageReady) web.evaluateJavascript("window.applyEdges && window.applyEdges(" + safeEdges + ")", null);
+    }
+
     private void immerse() {
+        if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+            android.view.WindowInsetsController bars = getWindow().getInsetsController();
+            bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(android.view.WindowInsets.Type.systemBars());
+            return;
+        }
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immerse(); }
@@ -200,6 +214,80 @@ public class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        // 只读取当前连接，不扫描附近热点，不持久化名称。
+        @JavascriptInterface public String connectionName(String transport) {
+            try {
+                if ("bluetooth".equals(transport)) {
+                    if (configuration == null) return "";
+                    String address = configuration.optString("bluetoothAddress", "");
+                    if (address.matches("[0-9A-Fa-f]{12}"))
+                        address = address.replaceAll("(..)(?!$)", "$1:");
+                    BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                    if (adapter == null || !BluetoothAdapter.checkBluetoothAddress(address.toUpperCase(java.util.Locale.ROOT))) return "";
+                    String name = adapter.getRemoteDevice(address.toUpperCase(java.util.Locale.ROOT)).getName();
+                    return name == null ? "" : name;
+                }
+                if (!"wifi".equals(transport)) return "";
+                android.net.wifi.WifiManager manager = (android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (manager == null || !manager.isWifiEnabled()) return "";
+                android.net.wifi.WifiInfo info = manager.getConnectionInfo();
+                String ssid = info == null ? null : info.getSSID();
+                if (ssid == null || android.net.wifi.WifiManager.UNKNOWN_SSID.equalsIgnoreCase(ssid)) return "";
+                if (ssid.length() >= 2 && ssid.startsWith("\"") && ssid.endsWith("\""))
+                    ssid = ssid.substring(1, ssid.length() - 1);
+                return ssid;
+            } catch (RuntimeException ignored) { return ""; }
+        }
+        @JavascriptInterface public void requestWifiName() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION }, 83);
+                else startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            });
+        }
+
+        @JavascriptInterface public void openReleases() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/AriesOxO/GlanceRelay/releases")));
+                } catch (android.content.ActivityNotFoundException ex) {
+                    android.widget.Toast.makeText(MainActivity.this, "未找到可用浏览器", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface public void queryRelease() {
+            new Thread(() -> {
+                java.net.HttpURLConnection request = null;
+                String result = "";
+                try {
+                    request = (java.net.HttpURLConnection) new java.net.URL("https://api.github.com/repos/AriesOxO/GlanceRelay/releases/latest").openConnection();
+                    request.setConnectTimeout(8000);
+                    request.setReadTimeout(10000);
+                    request.setRequestProperty("User-Agent", "GlanceRelay-Android");
+                    int status = request.getResponseCode();
+                    if (status == 404) result = "null";
+                    if (status == 200) {
+                        try (java.io.InputStream input = request.getInputStream();
+                             java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream()) {
+                            byte[] chunk = new byte[8192];
+                            int count;
+                            while ((count = input.read(chunk)) != -1) {
+                                if (buffer.size() + count > 2097152) throw new java.io.IOException();
+                                buffer.write(chunk, 0, count);
+                            }
+                            result = buffer.toString("UTF-8");
+                        }
+                    }
+                } catch (Exception ignored) {
+                    result = "";
+                } finally { if (request != null) request.disconnect(); }
+                final String json = JSONObject.quote(result);
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && pageReady) web.evaluateJavascript("window.onRelease && window.onRelease(" + json + ")", null);
+                });
+            }, "查询正式版本").start();
+        }
         @JavascriptInterface public String clientInfo() {
             try { JSONObject value = new JSONObject(); value.put("platform", "android"); value.put("native", true); value.put("version", Build.VERSION.RELEASE); value.put("model", Build.MODEL); value.put("debug", debug); return value.toString(); } catch (Exception ignored) { return "{}"; }
         }

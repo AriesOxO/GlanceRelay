@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="zh-CN" Language="2052" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Caption" Value="[WixBundleName] 安装向导" />
+  <String Id="Title" Value="[WixBundleName]" />
+  <String Id="CheckingForUpdatesLabel" Value="正在检查更新" />
+  <String Id="UpdateButton" Value="更新到 [WixStdBAUpdateAvailable]" />
+  <String Id="InstallHeader" Value="欢迎使用安装向导" />
+  <String Id="InstallMessage" Value="点击“开始安装”继续，或点击“取消”退出。缺少运行环境时，将先展示依赖信息，等待您确认下载和安装。" />
+  <String Id="InstallMessageOptions" Value="点击“安装位置”选择屏脉程序目录，再点击“开始安装”。缺少依赖时会先请求您的确认。" />
+  <String Id="InstallVersion" Value="版本 [WixBundleVersion]" />
+  <String Id="ConfirmCancelMessage" Value="是否取消本次应用安装？已经安装的共享运行时将保留。" />
+  <String Id="ExecuteUpgradeRelatedBundleMessage" Value="之前的版本" />
+  <String Id="HelpHeader" Value="安装命令说明" />
+  <String Id="HelpText" Value="/install 安装；/repair 修复；/uninstall 卸载；/layout [目录] 提取完整安装文件。&#xA;/passive 精简界面；/quiet 无界面。&#xA;/norestart 不自动重启；/log [文件] 指定日志。&#xA;缺少运行时将显示依赖确认窗口；完全静默部署前请准备好运行环境。" />
+  <String Id="HelpCloseButton" Value="关闭" />
+  <String Id="InstallLicenseLinkText" Value="[WixBundleName] &lt;a href=&quot;#&quot;&gt;GPL-3.0-only 许可原文&lt;/a&gt;。" />
+  <String Id="InstallAcceptCheckbox" Value="我已阅读许可说明" />
+  <String Id="InstallOptionsButton" Value="安装位置" />
+  <String Id="InstallInstallButton" Value="开始安装" />
+  <String Id="InstallCancelButton" Value="取消" />
+  <String Id="OptionsHeader" Value="选择屏脉程序安装位置" />
+  <String Id="OptionsLocationLabel" Value="本程序安装目录（不改变共享运行时位置）：" />
+  <String Id="OptionsBrowseButton" Value="浏览…" />
+  <String Id="OptionsOkButton" Value="确认" />
+  <String Id="OptionsCancelButton" Value="返回" />
+  <String Id="ProgressHeader" Value="正在安装，请稍候" />
+  <String Id="ProgressLabel" Value="当前步骤：" />
+  <String Id="OverallProgressPackageText" Value="正在准备…" />
+  <String Id="ProgressCancelButton" Value="取消" />
+  <String Id="ModifyHeader" Value="维护已有安装" />
+  <String Id="ModifyRepairButton" Value="修复" />
+  <String Id="ModifyUninstallButton" Value="卸载" />
+  <String Id="ModifyCancelButton" Value="取消" />
+  <String Id="SuccessHeader" Value="安装操作已完成" />
+  <String Id="SuccessCacheHeader" Value="安装文件缓存完成" />
+  <String Id="SuccessInstallHeader" Value="安装完成，请从开始菜单打开屏脉" />
+  <String Id="SuccessLayoutHeader" Value="安装文件提取完成" />
+  <String Id="SuccessModifyHeader" Value="安装维护完成" />
+  <String Id="SuccessRepairHeader" Value="修复完成" />
+  <String Id="SuccessUninstallHeader" Value="应用卸载完成" />
+  <String Id="SuccessUnsafeUninstallHeader" Value="应用卸载完成" />
+  <String Id="SuccessLaunchButton" Value="启动" />
+  <String Id="SuccessRestartText" Value="需要重启电脑后才能使用程序，请保存工作后重启。" />
+  <String Id="SuccessUninstallRestartText" Value="需要重启电脑才能完成卸载。" />
+  <String Id="SuccessRestartButton" Value="重启" />
+  <String Id="SuccessCloseButton" Value="完成" />
+  <String Id="FailureHeader" Value="安装未完成" />
+  <String Id="FailureCacheHeader" Value="缓存安装文件失败" />
+  <String Id="FailureInstallHeader" Value="安装未完成" />
+  <String Id="FailureLayoutHeader" Value="提取安装文件失败" />
+  <String Id="FailureModifyHeader" Value="维护未完成" />
+  <String Id="FailureRepairHeader" Value="修复未完成" />
+  <String Id="FailureUninstallHeader" Value="卸载未完成" />
+  <String Id="FailureUnsafeUninstallHeader" Value="卸载未完成" />
+  <String Id="FailureHyperlinkLogText" Value="请查看失败原因后重试。详情见&lt;a href=&quot;#&quot;&gt;安装日志&lt;/a&gt;。" />
+  <String Id="FailureRestartText" Value="需要重启电脑才能完成安装回滚。" />
+  <String Id="FailureRestartButton" Value="重启" />
+  <String Id="FailureCloseButton" Value="关闭" />
+  <String Id="FilesInUseTitle" Value="程序文件正在使用" />
+  <String Id="FilesInUseLabel" Value="以下程序正在使用需要更新的文件：" />
+  <String Id="FilesInUseNetfxCloseRadioButton" Value="关闭这些程序。" />
+  <String Id="FilesInUseCloseRadioButton" Value="关闭这些程序，并尝试在安装后重新启动。" />
+  <String Id="FilesInUseDontCloseRadioButton" Value="保留这些程序，稍后重启电脑。" />
+  <String Id="FilesInUseRetryButton" Value="重试" />
+  <String Id="FilesInUseIgnoreButton" Value="忽略" />
+  <String Id="FilesInUseExitButton" Value="退出" />
+</WixLocalization>

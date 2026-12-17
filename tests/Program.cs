@@ -32,7 +32,16 @@ Check("蓝牙数据可由标准 AES-GCM 解密", () => {
 Check("消息计数生成不同随机数", () => { using var a = JsonDocument.Parse(JsonSerializer.Serialize(Protocol.Encrypt(key, [1, 2, 3, 4], 0, "数据"))); using var b = JsonDocument.Parse(JsonSerializer.Serialize(Protocol.Encrypt(key, [1, 2, 3, 4], 1, "数据"))); Assert(a.RootElement.GetProperty("nonce").GetString() != b.RootElement.GetProperty("nonce").GetString()); });
 Check("浏览器会话正确认证且拒绝篡改与过期", () => { var token = Convert.ToBase64String(key); var cookie = BrowserSession.Create(token, 100000); Assert(BrowserSession.Validate(cookie, token, 100001)); Assert(!BrowserSession.Validate(cookie + "!", token, 100001)); Assert(!BrowserSession.Validate(cookie, token, 100000 + 29 * 86400)); });
 Check("不同电脑密钥不能认证相同浏览器会话", () => { var token = Convert.ToBase64String(key); var cookie = BrowserSession.Create(token, 100000); Assert(!BrowserSession.Validate(cookie, Convert.ToBase64String(new byte[32]), 100001)); });
-Console.WriteLine("完成 " + passed + " 项认证与加密验证。");
+Check("托盘更新按版本数字比较并区分平台和预发布", () => {
+    var sample = new { tag_name = "v1.10.0", draft = false, prerelease = false,
+        assets = new[] { new { name = "GlanceRelay-1.10.0-windows-x64.zip" } } };
+    var installed = new Version(1,9,0);
+    Assert(ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample), installed).Newer);
+    Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample), new Version(1,10,0)).Newer);
+    Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample with { prerelease = true }), installed).Newer);
+    Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample with { assets = [] }), installed).Newer);
+});
+Console.WriteLine("完成 " + passed + " 项验证。");
 if (args.Contains("--bluetooth-diagnostic"))
 {
     try {

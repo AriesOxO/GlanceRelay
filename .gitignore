@@ -31,3 +31,6 @@ config.json
 .vs/
 .idea/
 .DS_Store
+.wix/
+*.msi
+*.wixpdb

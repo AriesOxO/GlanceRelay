@@ -8,11 +8,15 @@
     <ApplicationIcon>GlanceRelay.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>屏脉 GlanceRelay</Product>
+    <Authors>AriesOxO</Authors>
+    <Company>AriesOxO</Company>
+    <Copyright>© 2026 AriesOxO</Copyright>
     <AssemblyName>PulseDesk</AssemblyName>
     <Version>1.1.0</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SelfTests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="InTheHand.Net.Bluetooth" Version="4.2.2" />
@@ -22,4 +26,14 @@
     <EmbeddedResource Include="GlanceRelay.ico" LogicalName="GlanceRelay.ico" />
     <Content Include="../web/**" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- 托盘使用 WinForms，仅在自包含发布时排除 WPF 渲染组件。 -->
+  <Target Name="ExcludeWpfRuntime" AfterTargets="ResolveRuntimePackAssets"
+          Condition="'$(CompactDesktop)' == 'true' and '$(SelfContained)' == 'true' and '$(UseWPF)' != 'true'">
+    <ItemGroup>
+      <_WpfOnly Include="@(RuntimePackAsset)"
+                Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimePackAsset.Filename)', '^(Presentation(Core|Framework.*|UI|Native_cor3)|ReachFramework|WindowsFormsIntegration|System[.]Windows[.]Presentation|wpfgfx_cor3|D3DCompiler_47_cor3|DirectWriteForwarder|PenImc_cor3)([.]resources)?$'))" />
+      <RuntimePackAsset Remove="@(_WpfOnly)" />
+      <ReferenceCopyLocalPaths Remove="@(_WpfOnly)" />
+    </ItemGroup>
+  </Target>
 </Project>

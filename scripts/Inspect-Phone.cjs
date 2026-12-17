@@ -2,7 +2,7 @@
 (async () => {
   let pages;
   for (let attempt = 0; attempt < 20; attempt++) {
-    try { pages = await (await fetch('http://127.0.0.1:9222/json')).json(); if (pages.some(value => value.url === 'file:///android_asset/index.html')) break; } catch (_) {}
+    try { pages = await (await fetch('http://127.0.0.1:' + Number(process.env.PHONE_PORT || 9222) + '/json')).json(); if (pages.some(value => value.url === 'file:///android_asset/index.html')) break; } catch (_) {}
     await new Promise(resolve => setTimeout(resolve, 200));
   }
   if (!pages) throw new Error('手机调试页面尚未就绪');

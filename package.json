@@ -3,5 +3,6 @@
   "private": true,
   "version": "1.1.0",
   "scripts": { "test": "node tests/core.test.cjs", "test:browser": "node tests/browser.test.cjs", "test:phone": "node tests/phone.test.cjs" },
+  "license": "GPL-3.0-only",
   "devDependencies": { "playwright": "1.66.0" }
 }

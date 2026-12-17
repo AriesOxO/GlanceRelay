@@ -14,10 +14,41 @@
   function notify(message, error = false) { text('toast', message); byId('toast').classList.remove('hidden'); if (showSettings && !byId('tab-connection').classList.contains('hidden')) setMessage(message, error); clearTimeout(toastTimer); toastTimer = setTimeout(() => byId('toast').classList.add('hidden'), 3500); }
   async function requestWakeLock() { if (native || !navigator.wakeLock || document.visibilityState !== 'visible' || wakeLock) return; try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (_) {} }
 
+  function refreshLinkName() {
+    if (!native || !byId('wifi-name-access')) return;
+    const online = currentState === 'connected';
+    const bluetooth = activeTransport === 'bluetooth';
+    const wifi = activeTransport === 'wifi';
+    let name = '';
+    if (online && (wifi || bluetooth)) {
+      try { name = Android.connectionName(activeTransport) || ''; } catch (_) {}
+    }
+    const access = byId('wifi-name-access');
+    access.classList.toggle('hidden', !online || !wifi || !!name);
+    const label = byId('connection-label');
+    if (online) {
+      const channel = bluetooth ? '蓝牙' : 'Wi-Fi';
+      const display = name || (bluetooth && configuration && configuration.name ? configuration.name : '已连接');
+      label.textContent = channel + ' · ' + display;
+      text('mobile-status', (configuration && configuration.name || '电脑') + ' · ' + channel + ' 已连接' +
+        (name ? ' · ' + name : bluetooth ? ' · 蓝牙名称不可用' : ''));
+    }
+    byId('connection-button').setAttribute('aria-label', label.textContent + '，查看连接详情');
+  }
+  function updateMobileStatus() {
+    if (!native) return;
+    const status = byId('mobile-status');
+    status.textContent = (configuration && configuration.name || '尚未配对') + ' · ' + byId('connection-label').textContent;
+    refreshLinkName();
+    status.classList.toggle('live', currentState === 'connected');
+    byId('reconnect-button').disabled = !configuration || currentState === 'connecting';
+    byId('disconnect-button').disabled = !configuration || currentState === 'offline';
+  }
   function onState(value) {
     currentState = value.state; activeTransport = value.transport || '';
     byId('status-dot').className = value.state;
     text('connection-label', localPairingText && value.state === 'connected' ? '本机 · 已连接' : value.state === 'connected' ? activeTransport === 'bluetooth' ? '蓝牙 · 已连接' : 'Wi-Fi · 已连接' : ({ connecting: '正在连接', reconnecting: '自动重连', offline: '未连接', error: '连接失败' }[value.state] || '等待连接'));
+    updateMobileStatus();
     text('message', value.message || '等待电脑数据');
     byId('message-bar').classList.toggle('warning', value.state !== 'connected');
     if (value.state === 'error') setMessage(value.message, true);
@@ -26,6 +57,7 @@
   }
   function onConfiguration(value) {
     configuration = value;
+    updateMobileStatus();
     if (!native && value) { try { const publicValue = { protocol: value.protocol, name: value.name, serverId: value.serverId, host: value.host, port: value.port, mode: 'wifi' }; localStorage.setItem('pulse-browser-config', JSON.stringify(publicValue)); } catch (_) {} }
     if (value && latest && value.serverId !== latest.serverId) { latest = null; receivedAt = null; render(null); }
     byId('welcome').classList.toggle('hidden', !!value);
@@ -81,7 +113,7 @@
       text('notice', sample.notices && sample.notices.length ? sample.notices[0] : native || location.protocol === 'https:' ? '数据来自电脑本地采集 · 已加密传输' : '数据来自电脑本地采集 · 本机连接');
       byId('notice').title = (sample.notices || []).join('\n');
     }
-    if (showSettings) renderAbout();
+    if (showSettings && !byId('tab-about').classList.contains('hidden')) renderAbout();
   }
   function renderDisks(disks) {
     const parent = byId('disk-list'); parent.textContent = '';
@@ -229,6 +261,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.tab === name));
     });
     document.querySelector('.settings-body').scrollTop = 0;
+    if (name === 'about') renderAbout();
   }
   function renderAbout() {
     const info = byId('device-info'); info.textContent = '';
@@ -242,8 +275,9 @@
   function onDiscovery(devices) {
     byId('discover-button').disabled = false;
     const parent = byId('discovered-list'); parent.textContent = '';
+    if (showSettings && !byId('tab-connection').classList.contains('hidden')) document.querySelector('.settings-body').scrollTop = 0;
     if (!devices.length) { empty(parent, '未发现电脑。请确认采集端已启动、防火墙允许局域网访问；也可以直接扫码。'); return; }
-    devices.forEach(device => { const button = document.createElement('button'); button.textContent = device.name + ' · ' + device.host + (device.bluetoothAvailable ? ' · 蓝牙可用' : ''); button.addEventListener('click', () => { byId('host-input').value = device.host; setMessage('已选择电脑地址；首次连接仍需扫描该电脑的配对二维码。'); }); parent.append(button); });
+    devices.forEach(device => { const button = document.createElement('button'); button.textContent = device.name + ' · ' + device.host + (device.bluetoothAvailable ? ' · 蓝牙可用' : ''); button.addEventListener('click', () => { byId('host-input').value = device.host; byId('host-input').scrollIntoView({block:'center'}); notify('已选择电脑地址；首次连接仍需扫描该电脑的配对二维码。'); }); parent.append(button); });
   }
   function decodePairing(input) {
     if (input.startsWith('https://') && input.includes('#pair=')) { const value = input.slice(input.indexOf('#pair=') + 6).replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value), character => character.charCodeAt(0)))); }
@@ -297,8 +331,99 @@
     document.body.classList.toggle('compact', byId('compact-input').checked);
     savePref('theme', theme); savePref('accent', accent); savePref('compact', String(byId('compact-input').checked)); charts();
   }
+  let cutout = null;
+  function placeCutout() {
+    if (!cutout) return;
+    const { safe, cuts, margins } = cutout;
+    const root = document.documentElement;
+    const limits = [innerWidth, innerHeight, innerWidth, innerHeight];
+    const gaps = margins.slice();
+    const sides = [];
+    const known = [false, false, false, false];
+    for (const [x,y,r,b] of cuts) {
+      if (r <= x || b <= y || x >= innerWidth || y >= innerHeight || r <= 0 || b <= 0) continue;
+      const depths = [r,b,innerWidth-x,innerHeight-y];
+      const distances = [x,y,innerWidth-r,innerHeight-b];
+      const candidates = [0,1,2,3].filter(i => distances[i] <= 1 || (safe[i] && distances[i] < safe[i]));
+      const edge = (candidates.length ? candidates : [0,1,2,3]).sort((i,j) => depths[i]-depths[j])[0];
+      known[edge] = true;
+      if ((edge === 0 || edge === 2) && depths[edge] < limits[edge] / 4) {
+        sides.push({edge,y,b,depth:Math.max(depths[edge],safe[edge])});
+      } else gaps[edge] = Math.max(gaps[edge],safe[edge],depths[edge]);
+    }
+    ['left','top','right','bottom'].forEach((name,i) => {
+      if (!known[i]) gaps[i] = Math.max(gaps[i], safe[i]);
+      root.style.setProperty('--edge-' + name, Math.max(safe[i], gaps[i]) + 'px');
+      root.style.setProperty('--base-' + name, gaps[i] + 'px');
+    });
+    document.body.classList.add('adaptive-screen');
+    // 余量包含护屏在两次定位间可能发生的最大相对位移。
+    function avoid(el, box) {
+      const rect = el.getBoundingClientRect();
+      let left = 0, right = 0;
+      for (const hole of sides) {
+        if (rect.bottom <= hole.y - 10 || rect.top >= hole.b + 10) continue;
+        if (hole.edge === 0) left = Math.max(left, hole.depth + 11 - box.left);
+        else right = Math.max(right, hole.depth + 11 - (innerWidth - box.right));
+      }
+      el.style.setProperty('--avoid-left', Math.ceil(left) + 'px');
+      el.style.setProperty('--avoid-right', Math.ceil(right) + 'px');
+    }
+    document.querySelectorAll('.workspace>header,.workspace>.message-bar,.workspace>footer,.dashboard>.card').forEach(el => {
+      const box = el.getBoundingClientRect();
+      avoid(el,box);
+      if (el.classList.contains('primary')) {
+        el.querySelectorAll('.card-front > *').forEach(child => avoid(child,box));
+      }
+    });
+    positionPicker();
+    charts();
+  }
+  window.applyEdges = values => {
+    const px = value => Math.ceil((Number(value) || 0) / window.devicePixelRatio);
+    cutout = {
+      safe: values.slice(0,4).map(px),
+      margins: [5,6,7,8].map(i => px(values[i])),
+      cuts: (values[4] || []).map(rect => rect.map((v,i) => i < 2 ? Math.floor(v/window.devicePixelRatio) : px(v)))
+    };
+    requestAnimationFrame(placeCutout);
+  };
+  if (native) {
+    window.addEventListener('resize', placeCutout);
+    document.addEventListener('change', () => requestAnimationFrame(placeCutout));
+    document.addEventListener('input', () => requestAnimationFrame(placeCutout));
+    document.addEventListener('click', () => requestAnimationFrame(placeCutout));
+    document.addEventListener('scroll', e => {
+      if (e.target.classList && e.target.classList.contains('card-front')) requestAnimationFrame(placeCutout);
+    },true);
+  }
   async function boot() {
-    window.Pulse = { refreshChoices, onState, onConfiguration, onSample, onDiscovery, onPermissionMessage: value => notify(value.message, true), openSettings, back, notify, redraw: charts, getSnapshot: () => latest };
+    if (native) {
+      document.body.classList.add('mobile');
+      const actions = byId('scan-button').parentElement;
+      const access = document.createElement('button');
+      access.id = 'wifi-name-access';
+      access.className = 'outline-button hidden';
+      access.textContent = '显示 Wi-Fi 名称 · 需要精确位置权限并开启定位';
+      access.onclick = () => Android.requestWifiName();
+      actions.before(byId('mobile-status'), access);
+      setInterval(() => { if (!document.hidden) refreshLinkName(); }, 5000);
+      document.addEventListener('visibilitychange', refreshLinkName);
+      actions.after(byId('discovered-list'));
+      byId('mobile-status').classList.remove('hidden');
+      text('welcome-pair', '更多连接方式');
+      byId('quick-scan').classList.remove('hidden');
+      byId('quick-scan').onclick = () => Android.scanQr();
+      byId('brightness-input').addEventListener('input', () => {
+        text('brightness-value', Math.round(byId('brightness-input').value * 100) + '%');
+      });
+      byId('connection-button').setAttribute('aria-label', '查看连接状态与重连');
+      const labels = ['连接电脑','卡片布局','外观主题','屏幕保护','关于屏脉'];
+      document.querySelectorAll('.settings-tabs button').forEach((el,i) => { el.textContent = labels[i]; });
+    }
+    const showAbout = location.hash === '#about';
+    const showPairing = location.hash === '#connect';
+    window.Pulse = { refreshChoices, onState, onConfiguration, onSample, onDiscovery, onPermissionMessage: value => notify(value.message, true), openSettings, back, notify, redraw: () => cutout ? placeCutout() : charts(), getSnapshot: () => latest };
     const theme = pref('theme', 'dark'), accent = pref('accent', 'mint'); byId('theme-input').value = ['dark','light','oled'].includes(theme) ? theme : 'dark'; byId('accent-input').value = ['mint','blue','amber'].includes(accent) ? accent : 'mint'; byId('compact-input').checked = pref('compact', 'false') === 'true'; byId('burn-in-input').checked = pref('burn-in', 'true') === 'true'; appearance();
     ['pair-button', 'welcome-pair', 'connection-button'].forEach(id => byId(id).addEventListener('click', () => { selectTab('connection'); openSettings(); }));
     byId('settings-button').addEventListener('click', () => { selectTab('appearance'); openSettings(); });
@@ -319,7 +444,7 @@
     byId('scan-button').addEventListener('click', () => { if (native) window.Android.scanQr(); else { byId('pairing-input').focus(); notify('请使用安卓应用扫码'); } });
     byId('reconnect-button').addEventListener('click', () => { if (!configuration) return notify('请先配对电脑'); native ? window.Android.reconnect() : connectBrowser(); notify('正在重新连接'); });
     byId('disconnect-button').addEventListener('click', () => { if (native) window.Android.disconnect(); else { browserGeneration++; if (abort) abort.abort(); onState({ state: 'offline', message: '已断开连接' }); } });
-    byId('discover-button').addEventListener('click', () => { if (native) { byId('discover-button').disabled = true; window.Android.discover(); } else setMessage('请在手机应用中发现局域网电脑。'); });
+    byId('discover-button').addEventListener('click', () => { if (native) { byId('discover-button').disabled = true; text('discovered-list', '正在查找同一局域网中的电脑…'); window.Android.discover(); } else setMessage('请在手机应用中发现局域网电脑。'); });
     byId('copy-pairing').addEventListener('click', async () => { const pairing = localPairingText; try { await navigator.clipboard.writeText(pairing); notify('配对信息已复制，请只发送到自己的手机。'); } catch (_) { byId('pairing-input').parentElement.classList.remove('hidden'); byId('pairing-input').value = pairing; byId('pairing-input').select(); setMessage('请复制已选中的完整配对信息。'); } });
     byId('qr-image').addEventListener('error', () => notify('二维码加载失败，可复制配对信息', true));
     byId('theme-input').addEventListener('change', appearance); byId('accent-input').addEventListener('change', appearance); byId('compact-input').addEventListener('change', appearance);
@@ -332,7 +457,8 @@
     byId('protection-input').addEventListener('change', () => { byId('burn-in-input').checked = byId('protection-input').checked; savePref('burn-in', String(byId('protection-input').checked)); });
     if (native) {
       byId('permissions-button').classList.remove('hidden');
-      try { onConfiguration(JSON.parse(window.Android.getConfiguration())); byId('brightness-input').value = window.Android.getBrightness(); } catch (_) { onState({ state: 'error', message: '本地配对信息读取失败，请重新扫码' }); }
+      try { onConfiguration(JSON.parse(window.Android.getConfiguration())); byId('brightness-input').value = window.Android.getBrightness();
+        text('brightness-value', Math.round(byId('brightness-input').value * 100) + '%'); } catch (_) { onState({ state: 'error', message: '本地配对信息读取失败，请重新扫码' }); }
     } else {
       try {
         const response = await fetch('/api/local-config');
@@ -367,6 +493,9 @@
       requestWakeLock(); document.addEventListener('visibilitychange', requestWakeLock); document.addEventListener('pointerdown', requestWakeLock, { passive: true });
     }
     render(null); charts();
+    if (showAbout) { selectTab('about'); openSettings(); }
+    if (showPairing && !native) { selectTab('connection'); openSettings(); }
+    setupReleaseChecks();
     function updateClock() {
       const now = new Date(); text('clock', String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')); updateFreshness();
     }
@@ -382,6 +511,57 @@
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       } });
+  }
+  function setupReleaseChecks() {
+    const version = '1.1.0';
+    byId('release-page').onclick = () => Android.openReleases();
+    text('edition', (native ? 'Android 客户端' : 'Windows 服务端') + ' · v' + version);
+    if (!native) {
+      document.querySelector('.release-panel').classList.add('hidden');
+      byId('release-page').classList.add('hidden');
+      return;
+    }
+    const auto = byId('auto-release'), button = byId('check-release');
+    auto.checked = pref('auto-update', 'true') === 'true';
+    const key = 'checked-' + version;
+    const show = message => text('release-state', message);
+    show(pref(key + '-message', '尚未检查'));
+    async function check(manual) {
+      if (button.disabled || (!manual && (!auto.checked || document.hidden || Date.now() - Number(pref(key,'0')) < 86400000))) return;
+      button.disabled = true;
+      show('正在检查…');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        let release;
+          release = await new Promise((resolve, reject) => {
+            controller.signal.onabort = reject;
+            window.onRelease = raw => { try { resolve(JSON.parse(raw)); } catch (_) { reject(); } };
+            Android.queryRelease();
+          });
+        let message = '暂无正式版本';
+        if (release && !release.draft && !release.prerelease) {
+          if (!/^v\d+\.\d+\.\d+$/.test(release.tag_name)) throw new Error();
+          const tag = release.tag_name.slice(1);
+          const next = tag.split('.').map(Number), installed = version.split('.').map(Number);
+          const part = next.findIndex((v,i) => v !== installed[i]);
+          message = '已是最新版本';
+          if (part >= 0 && next[part] > installed[part]) {
+            const name = 'GlanceRelay-' + tag + (native ? '-android-universal.apk' : '-windows-x64.zip');
+            message = release.assets.some(asset => asset.name === name) ? '发现新版本 ' + tag : '新版暂无对应安装包';
+            if (message.startsWith('发现')) notify(message + '，请查看关于页');
+          }
+        }
+        show(message);
+        savePref(key, String(Date.now()));
+        savePref(key + '-message', message);
+      } catch (_) { show('检查失败，请稍后重试'); }
+      finally { clearTimeout(timer); window.onRelease = null; button.disabled = false; }
+    }
+    button.onclick = () => check(true);
+    auto.onchange = () => { savePref('auto-update', String(auto.checked)); check(false); };
+    setInterval(() => check(false), 3600000);
+    check(false);
   }
   boot().catch(() => { text('message', '页面初始化失败，请重新打开应用'); });
 })();

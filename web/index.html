@@ -62,31 +62,46 @@
     </div>
   </div>
   <div id="welcome" class="welcome-overlay">
-    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>在电脑托盘打开「监控与配对面板」，扫描二维码查看实时性能。</p><button id="welcome-pair" class="solid-button">连接我的电脑</button><small>请先在电脑上启动屏脉</small></div>
+    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>在电脑托盘打开「监控与配对面板」，扫描二维码查看实时性能。</p><button id="quick-scan" class="solid-button hidden">扫码连接</button><button id="welcome-pair" class="solid-button">连接我的电脑</button><small>请先在电脑上启动屏脉</small></div>
   </div>
   <div id="settings" class="modal-overlay hidden">
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="settings-header"><div><span class="eyebrow">屏脉</span><h2 id="settings-title">设置与连接</h2></div><button id="close-settings" class="icon-button" aria-label="关闭设置">✕</button></div>
-      <nav class="settings-tabs"><button data-tab="connection" class="active">连接</button><button data-tab="cards">卡片</button><button data-tab="appearance">主题</button><button data-tab="protection">护屏</button><button data-tab="about">设备</button></nav>
+      <nav class="settings-tabs" aria-label="设置分类"><button data-tab="connection" class="active">连接</button><button data-tab="cards">卡片</button><button data-tab="appearance">主题</button><button data-tab="protection">护屏</button><button data-tab="about">关于</button></nav>
       <div class="settings-body">
         <div id="tab-connection" class="tab-content">
-          <div id="desktop-pairing" class="desktop-pairing hidden"><img id="qr-image" alt="手机配对二维码"><div><h3>用手机扫码配对</h3><p>在 Android 版屏脉中打开配对，点击扫描二维码。</p><button id="copy-pairing" class="outline-button">复制配对信息</button></div></div>
+          <div id="mobile-status" role="status" class="hidden"></div><div id="desktop-pairing" class="desktop-pairing hidden"><img id="qr-image" alt="手机配对二维码"><div><h3>用手机扫码配对</h3><p>在 Android 版屏脉中打开配对，点击扫描二维码。</p><button id="copy-pairing" class="outline-button">复制配对信息</button></div></div>
           <div class="action-row"><button id="scan-button" class="solid-button">扫描二维码</button><button id="discover-button" class="outline-button">发现局域网电脑</button><button id="reconnect-button" class="outline-button">重新连接</button><button id="permissions-button" class="outline-button hidden">应用权限</button></div>
           <label class="field">配对信息<textarea id="pairing-input" rows="2" placeholder="粘贴电脑端复制的完整配对信息；已配对时可以留空"></textarea></label>
           <div class="form-row"><label class="field">连接方式<select id="mode-input"><option value="auto">自动 · 优先 Wi-Fi，蓝牙备用</option><option value="wifi">仅局域网 Wi-Fi</option><option value="bluetooth">仅蓝牙</option></select></label><label class="field">电脑局域网地址<input id="host-input" placeholder="扫码后自动填入"></label></div>
           <div class="form-row"><label class="field">电脑蓝牙地址<input id="bluetooth-input" placeholder="扫码后自动填入"></label><button id="save-connection" class="solid-button save-button">保存并连接</button><button id="disconnect-button" class="outline-button save-button">断开</button></div>
-          <p id="settings-message" class="settings-message">配对信息包含私密密钥，请只在自己的设备间传递。</p><div id="discovered-list" class="discovered-list"></div>
+          <p id="settings-message" class="settings-message">配对信息包含私密密钥，请只在自己的设备间传递。</p><div aria-live="polite" id="discovered-list" class="discovered-list"></div>
         </div>
         <div id="tab-cards" class="tab-content hidden"><div class="form-row"><label class="field">卡片组合<select id="card-preset"><option value="all">综合监控</option><option value="performance">CPU / GPU / 内存</option><option value="storage">网络 / 磁盘 / 进程</option><option value="custom">自定义布局</option></select></label><button id="reset-cards" class="outline-button">恢复默认布局</button></div><p class="settings-message">点击卡片翻转查看详情。每个位置可切换卡片，字体和显示状态独立保存。</p><div id="card-settings-list"></div></div>
         <div id="tab-appearance" class="tab-content hidden">
           <div class="form-row"><label class="field">主题<select id="theme-input"><option value="dark">深色</option><option value="oled">纯黑 · OLED</option><option value="light">浅色</option></select></label><label class="field">强调色<select id="accent-input"><option value="mint">薄荷绿</option><option value="blue">冰川蓝</option><option value="amber">琥珀金</option></select></label></div>
-          <label class="field">屏幕亮度<input id="brightness-input" type="range" min="0.08" max="1" step="0.01" value="0.55"></label>
+          <label class="field"><span>屏幕亮度 <output id="brightness-value" for="brightness-input"></output></span><input id="brightness-input" type="range" min="0.08" max="1" step="0.01" value="0.55"></label>
           <label class="check-field"><input type="checkbox" id="burn-in-input" checked>OLED 保护 · 像素移动、自动变暗与屏保</label>
           <label class="check-field"><input type="checkbox" id="compact-input">紧凑布局</label>
           <p class="settings-message">Android 应用在前台保持常亮，切到后台会停止连接。亮度只作用于本应用。</p>
         </div>
         <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
-        <div id="tab-about" class="tab-content hidden"><h3>屏脉 GlanceRelay 1.1.0</h3><p class="about-text">电脑本地采集，手机本地展示。Wi-Fi 使用证书固定的 HTTPS；蓝牙使用双向认证和 AES-GCM 加密。</p><dl id="device-info"></dl><p class="settings-message">部分温度、功耗和风扇指标依赖硬件与驱动权限；不可用时显示「—」。</p><div id="fan-list"></div><p class="settings-message">扫码引擎：ZXing Core 3.5.3，Apache-2.0 许可。电脑传感器：LibreHardwareMonitor，MPL-2.0 许可。其他组件及源代码详见发行包的第三方组件说明。</p></div>
+        <div id="tab-about" class="tab-content hidden">
+          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.1.0</span></div></div>
+          <div class="release-panel">
+            <button class="outline-button" id="check-release">检查更新</button>
+            <span id="release-state" role="status">尚未检查</span>
+            <label class="check-field"><input type="checkbox" id="auto-release">每天自动检查正式版</label>
+            <p class="settings-message">检查时仅向 GitHub 查询公开版本。下载和安装需手动完成。</p>
+          </div>
+          <p class="about-text">作者　AriesOxO　·　© 2026 AriesOxO</p>
+          <button class="outline-button" id="release-page">查看 GitHub 正式版本 ↗</button>
+          <details><summary>版权与第三方许可</summary>
+            <p class="about-text">屏脉自有代码采用 GNU GPL 第 3 版（GPL-3.0-only）。允许按协议修改和再分发，在适用法律允许的范围内不提供担保。第三方组件遵循各自许可。<br>协议全文见发行包 web/licenses/GPL-3.0.txt 或 www.gnu.org/licenses/gpl-3.0.txt<br>源码见 github.com/AriesOxO/GlanceRelay</p>
+            <p class="settings-message">ZXing Core · Apache-2.0<br>LibreHardwareMonitor · MPL-2.0<br>QRCoder、32feet、.NET · MIT<br>PawnIO · GPL-2.0-or-later 及官方例外<br>完整声明见发行包 THIRD_PARTY_NOTICES.md。</p>
+          </details>
+          <details open><summary>设备与连接</summary><dl id="device-info"></dl><div id="fan-list"></div><p class="settings-message">温度、功耗和风扇数据取决于硬件及驱动权限。</p></details>
+        </div>
       </div>
     </section>
     <div id="picker" class="hidden" role="group"><div id="picker-options"></div></div>

@@ -39,15 +39,70 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        FrameLayout layout = new FrameLayout(this); layout.setBackgroundColor(Color.BLACK);
-        SurfaceView preview = new SurfaceView(this); preview.getHolder().addCallback(this); layout.addView(preview, new FrameLayout.LayoutParams(-1, -1));
-        hint = new TextView(this); hint.setText("将电脑配对面板上的二维码放入画面中"); hint.setTextColor(Color.WHITE); hint.setTextSize(18); hint.setGravity(Gravity.CENTER); hint.setBackgroundColor(0xaa0b111b);
-        FrameLayout.LayoutParams text = new FrameLayout.LayoutParams(-1, 64, Gravity.BOTTOM); layout.addView(hint, text);
-        Button cancel = new Button(this); cancel.setText("取消"); cancel.setOnClickListener(v -> finish());
-        FrameLayout.LayoutParams button = new FrameLayout.LayoutParams(160, 64, Gravity.TOP | Gravity.RIGHT); layout.addView(cancel, button);
-        ScreenInsets.install(this, layout);
+        float density = getResources().getDisplayMetrics().density;
+        android.util.DisplayMetrics display = getResources().getDisplayMetrics();
+        int pad = Math.round(16 * density);
+        int width = Math.min((int)(display.widthPixels * .86), Math.round(540 * density));
+        int height = Math.min((int)(display.heightPixels * .82), Math.round(284 * density));
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        getWindow().setDimAmount(.68f);
+        FrameLayout panel = new FrameLayout(this);
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(0xff101d2c);
+        background.setCornerRadius(20 * density);
+        background.setStroke(Math.max(1, (int)density), 0xff30475f);
+        panel.setBackground(background);
+        int side = Math.min(height - 2 * pad, (int)(width * .46));
+        FrameLayout viewfinder = new FrameLayout(this);
+        viewfinder.setClipChildren(true);
+        FrameLayout.LayoutParams box = new FrameLayout.LayoutParams(side, side, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        box.leftMargin = pad;
+        panel.addView(viewfinder, box);
+        SurfaceView preview = new SurfaceView(this);
+        preview.getHolder().addCallback(this);
+        viewfinder.addView(preview, new FrameLayout.LayoutParams(-1, -1));
+        View frame = new View(this) {
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                android.graphics.Paint paint = new android.graphics.Paint(1);
+                paint.setColor(0xff54e3be);
+                paint.setStrokeWidth(3 * density);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                float edge = 8 * density, length = getWidth() * .13f;
+                for (int i = 0; i < 4; i++) {
+                    canvas.drawLine(edge, edge, edge + length, edge, paint);
+                    canvas.drawLine(edge, edge, edge, edge + length, paint);
+                    canvas.rotate(90, getWidth()/2f, getHeight()/2f);
+                }
+            }
+        };
+        viewfinder.addView(frame, new FrameLayout.LayoutParams(-1,-1));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        FrameLayout.LayoutParams area = new FrameLayout.LayoutParams(-1,-1);
+        area.setMargins(side + 2 * pad, pad, pad, pad);
+        panel.addView(scroll, area);
+        android.widget.LinearLayout column = new android.widget.LinearLayout(this);
+        column.setOrientation(android.widget.LinearLayout.VERTICAL);
+        scroll.addView(column);
+        TextView title = new TextView(this);
+        title.setText("扫码连接电脑");
+        title.setTextSize(20);
+        title.setTextColor(Color.WHITE);
+        column.addView(title);
+        hint = new TextView(this);
+        hint.setText("右键点击电脑托盘中的屏脉图标，选择「配对手机」，将二维码对准左侧取景框。");
+        hint.setTextColor(0xffbbccdf);
+        hint.setTextSize(14);
+        hint.setPadding(0,pad,0,pad);
+        column.addView(hint);
+        Button cancel = new Button(this);
+        cancel.setText("取消");
+        cancel.setTextColor(0xff54e3be);
+        cancel.setOnClickListener(v -> finish());
+        column.addView(cancel, new android.widget.LinearLayout.LayoutParams(-1, Math.round(48*density)));
+        setContentView(panel);
+        getWindow().setLayout(width, height);
     }
+
     @Override public void surfaceCreated(SurfaceHolder holder) {
         try {
             camera = android.hardware.Camera.open();

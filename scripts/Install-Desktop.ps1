@@ -1,6 +1,30 @@
 param([switch]$Background)
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$taskExecutable = Join-Path $taskRoot '电脑端\PulseDesk.exe'
+if (-not (Test-Path -LiteralPath $taskExecutable)) { $taskExecutable = Join-Path $taskRoot 'artifacts\desktop\PulseDesk.exe' }
+if (-not (Test-Path -LiteralPath $taskExecutable)) { throw '发行包缺少电脑采集端' }
+# 轻量版在停止现有采集进程或安装驱动之前检查运行环境。
+if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $taskExecutable) 'coreclr.dll'))) {
+    $taskRuntimeRoot = Join-Path $env:ProgramW6432 'dotnet'
+    $taskDotnet = Join-Path $taskRuntimeRoot 'dotnet.exe'
+    function Test-GlanceRuntime([string]$Framework) {
+        if (-not (Test-Path -LiteralPath $taskDotnet)) { return $false }
+        return [bool](@(& $taskDotnet --list-runtimes) -match ('^' + [regex]::Escape($Framework) + ' 8\.0\.\d+ '))
+    }
+    $taskRequirements = [ordered]@{
+        'Microsoft.WindowsDesktop.App' = 'Microsoft.DotNet.DesktopRuntime.8'
+        'Microsoft.AspNetCore.App' = 'Microsoft.DotNet.AspNetCore.8'
+    }
+    foreach ($taskFramework in $taskRequirements.Keys) {
+        if (Test-GlanceRuntime $taskFramework) { continue }
+        if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) { throw '未找到 WinGet，请改用轻量版 EXE 补齐依赖或使用离线版。' }
+        Write-Output "正在通过 WinGet 补装 $taskFramework 8.0 x64…"
+        & winget.exe install --exact --id $taskRequirements[$taskFramework] --source winget --architecture x64 --interactive
+        if (-not (Test-GlanceRuntime $taskFramework)) { throw "未检测到 $taskFramework 8.0 x64，已中止。可改用轻量版 EXE 或离线版。" }
+    }
+    if (-not (Test-GlanceRuntime 'Microsoft.NETCore.App')) { throw '缺少 .NET 8 基础运行时，请修复运行时或使用离线版。' }
+}
 $taskAdministrator = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $taskAdministrator) {
     $taskShell = (Get-Process -Id $PID).Path
@@ -12,9 +36,6 @@ if (-not $taskAdministrator) {
     Write-Output '管理员安装与启动流程已完成。'
     exit 0
 }
-$taskExecutable = Join-Path $taskRoot '电脑端\PulseDesk.exe'
-if (-not (Test-Path -LiteralPath $taskExecutable)) { $taskExecutable = Join-Path $taskRoot 'artifacts\desktop\PulseDesk.exe' }
-if (-not (Test-Path -LiteralPath $taskExecutable)) { throw '发行包缺少电脑采集端' }
 $taskDriver = Get-Service -Name PawnIO -ErrorAction SilentlyContinue
 $taskDriverLibrary = Join-Path $env:ProgramFiles 'PawnIO\PawnIOLib.dll'
 if (-not $taskDriver -or -not (Test-Path -LiteralPath $taskDriverLibrary)) {

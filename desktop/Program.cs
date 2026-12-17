@@ -36,21 +36,72 @@ internal static class Program
             var server = new Server(config, collector, bluetooth, certificate);
             services = [Task.Run(() => collector.RunAsync(stop.Token)), Task.Run(() => bluetooth.RunAsync(stop.Token)), Task.Run(() => server.RunAsync(stop.Token)), Task.Run(() => server.DiscoverAsync(stop.Token))];
             foreach (var task in services) _ = task.ContinueWith(t => { Log.Write("后台服务异常：" + t.Exception?.GetBaseException().Message); }, TaskContinuationOptions.OnlyOnFaulted);
-            var menu = new ContextMenuStrip();
-            menu.Items.Add("打开监控与配对面板", null, (_, _) => OpenPanel());
-            menu.Items.Add("复制手机配对信息", null, (_, _) => Clipboard.SetText(server.PairingText));
+            var menu = new ContextMenuStrip { AccessibleName = "屏脉服务端", ShowImageMargin = false, ShowCheckMargin = true };
+            var defaultFont = new Font(menu.Font, FontStyle.Bold);
+            var open = menu.Items.Add("打开监控面板(&O)", null, (_, _) => OpenPanel());
+            open.Font = defaultFont;
+            menu.Items.Add("配对手机(&P)…", null, (_, _) => Process.Start(new ProcessStartInfo($"http://127.0.0.1:{Configuration.LocalPort}/#connect") { UseShellExecute = true }));
+            menu.Items.Add(new ToolStripSeparator());
             var startup = new ToolStripMenuItem("登录 Windows 时自动启动") { Checked = IsStartupEnabled(), CheckOnClick = true };
             startup.CheckedChanged += (_, _) => { try { using var key = Registry.CurrentUser.CreateSubKey(RunKey); if (startup.Checked) key.SetValue("PulseDesk", $"\"{Environment.ProcessPath}\" --background"); else key.DeleteValue("PulseDesk", false); } catch { startup.Checked = false; } };
-            menu.Items.Add(startup);
-            menu.Items.Add("打开日志目录", null, (_, _) => Process.Start(new ProcessStartInfo(Configuration.StateDirectory) { UseShellExecute = true }));
+            var options = new ToolStripMenuItem("服务选项(&S)");
+            options.DropDownItems.Add(startup);
+            var check = new ToolStripMenuItem("检查更新");
+            var automatic = new ToolStripMenuItem("每天自动检查更新") { Checked = ReleaseCheck.Enabled, CheckOnClick = true };
+            menu.Items.Add(check);
+            options.DropDownItems.Add(automatic);
+            menu.Items.Add(options);
+            var download = menu.Items.Add("查看正式版本", null, (_, _) => Process.Start(new ProcessStartInfo("https://github.com/AriesOxO/GlanceRelay/releases") { UseShellExecute = true }));
+            options.DropDownItems.Add(new ToolStripSeparator());
+            options.DropDownItems.Add("打开日志目录(&L)", null, (_, _) => Process.Start(new ProcessStartInfo(Configuration.StateDirectory) { UseShellExecute = true }));
+            menu.Items.Remove(download);
+            options.DropDownItems.Add(download);
+            menu.Items.Add("关于屏脉(&A)…", null, (_, _) => Process.Start(new ProcessStartInfo($"http://127.0.0.1:{Configuration.LocalPort}/#about") { UseShellExecute = true }));
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("退出屏脉", null, (_, _) => ExitThread());
+            menu.Items.Add("退出屏脉(&X)", null, (_, _) => ExitThread());
+            foreach (ToolStripItem item in menu.Items)
+                if (item is ToolStripMenuItem) item.Padding = new Padding(5, 5, 9, 5);
+            menu.Disposed += (_, _) => defaultFont.Dispose();
             using (var stream = typeof(Program).Assembly.GetManifestResourceStream("GlanceRelay.ico")!)
                 trayIcon = new Icon(stream, SystemInformation.SmallIconSize);
             tray = new NotifyIcon { Icon = trayIcon, Text = "屏脉 · 电脑性能监控", Visible = true, ContextMenuStrip = menu };
-            tray.DoubleClick += (_, _) => OpenPanel();
+            tray.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenPanel(); };
+            tray.Disposed += (_, _) => menu.Dispose();
+            async Task CheckVersion(bool manual)
+            {
+                if (!check.Enabled || (!manual && !ReleaseCheck.Due)) return;
+                check.Enabled = false;
+                check.Text = "正在检查更新…";
+                var result = await ReleaseCheck.Query();
+                if (stop.IsCancellationRequested) return;
+                check.Enabled = true;
+                check.Text = "检查更新(&U) · " + result.Message;
+                check.AccessibleDescription = result.Message;
+                download.Text = result.Newer ? "下载新版（打开 GitHub）" : "查看正式版本";
+                if (manual || (result.Newer && automatic.Checked))
+                    tray.ShowBalloonTip(7000, "屏脉服务端 " + ReleaseCheck.Current, result.Message, ToolTipIcon.Info);
+            }
+            check.Click += async (_, _) => await CheckVersion(true);
+            automatic.Click += async (_, _) => {
+                try { ReleaseCheck.Enabled = automatic.Checked; }
+                catch { automatic.Checked = ReleaseCheck.Enabled; MessageBox.Show("更新偏好保存失败。", "屏脉"); }
+                if (automatic.Checked) await CheckVersion(false);
+            };
+            var updates = new System.Windows.Forms.Timer { Interval = 3600000 };
+            updates.Tick += async (_, _) => await CheckVersion(false);
+            updates.Start();
+            tray.Disposed += (_, _) => updates.Dispose();
+            var firstCheck = new System.Windows.Forms.Timer { Interval = 1800 };
+            firstCheck.Tick += async (_, _) => { firstCheck.Stop(); await CheckVersion(false); };
+            firstCheck.Start();
+            tray.Disposed += (_, _) => firstCheck.Dispose();
             timer = new System.Windows.Forms.Timer { Interval = 3000 };
-            timer.Tick += (_, _) => { var s = collector.Latest; if (s != null) tray.Text = $"屏脉 · CPU {s.Cpu.Usage:0}% · 内存 {s.Memory.Usage:0}%"; };
+            timer.Tick += (_, _) => {
+                var s = collector.Latest;
+                var state = s == null ? "正在采集" : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - s.Timestamp > 6500
+                    ? "采集数据已过期" : $"CPU {s.Cpu.Usage:0}% · 内存 {s.Memory.Usage:0}%";
+                tray.Text = $"屏脉 · {state}\n{(bluetooth.Available ? "蓝牙可用" : "蓝牙不可用")} · 双击打开监控";
+            };
             timer.Start();
             if (!background) _ = Task.Delay(1800).ContinueWith(_ => OpenPanel());
         }

@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+& (Join-Path $PSScriptRoot 'Build-Desktop.ps1') -FrameworkDependent
 $taskRelease = Join-Path $taskRoot ('artifacts\release-' + [guid]::NewGuid().ToString('N'))
 if (Test-Path -LiteralPath $taskRelease) {
     $taskResolved = (Resolve-Path -LiteralPath $taskRelease).Path
@@ -12,7 +13,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $taskRelease 'drivers') | O
 Copy-Item -LiteralPath (Join-Path $taskRoot '.tools\PawnIO_setup.exe'),(Join-Path $taskRoot 'installer\PawnIO.json') -Destination (Join-Path $taskRelease 'drivers')
 Copy-Item -Path (Join-Path $taskRoot 'artifacts\desktop\*') -Destination (Join-Path $taskRelease '电脑端') -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $taskRoot 'artifacts\GlanceRelay-1.1.0.apk') -Destination $taskRelease
-Copy-Item -LiteralPath (Join-Path $taskRoot 'README.md'),(Join-Path $taskRoot 'LICENSE.md'),(Join-Path $taskRoot 'CONTRIBUTING.md'),(Join-Path $taskRoot 'THIRD_PARTY_NOTICES.md') -Destination $taskRelease
+Copy-Item -LiteralPath (Join-Path $taskRoot 'README.md'),(Join-Path $taskRoot 'dashboard.png'),(Join-Path $taskRoot 'LICENSE.md'),(Join-Path $taskRoot 'CONTRIBUTING.md'),(Join-Path $taskRoot 'THIRD_PARTY_NOTICES.md') -Destination $taskRelease
 Copy-Item -LiteralPath (Join-Path $taskRoot 'ROADMAP.md') -Destination $taskRelease
 Copy-Item -LiteralPath (Join-Path $taskRoot 'docs'),(Join-Path $taskRoot 'licenses') -Destination $taskRelease -Recurse
 Copy-Item -LiteralPath (Join-Path $taskRoot 'scripts\Start-Desktop.ps1'),(Join-Path $taskRoot 'scripts\Allow-Lan.ps1') -Destination (Join-Path $taskRelease 'scripts')
@@ -31,3 +32,20 @@ Write-Output ('完整发行包已生成：' + $taskZip)
 
 & python -X utf8 (Join-Path $PSScriptRoot 'distribution.py') $taskVersion
 if ($LASTEXITCODE -ne 0) { throw '分包或验证失败' }
+Push-Location $taskRoot
+try {
+    $taskWix = Join-Path $taskRoot '.tools/wix4/wix.exe'
+    if (-not (Test-Path -LiteralPath $taskWix)) {
+        & ./.tools/dotnet/dotnet.exe tool install wix --version 4.0.6 --tool-path .tools/wix4
+        if ($LASTEXITCODE -ne 0) { throw '安装 WiX 失败' }
+    }
+    $taskExtensions = @(& $taskWix extension list)
+    foreach ($taskExtension in 'WixToolset.Bal.wixext','WixToolset.Netfx.wixext','WixToolset.UI.wixext') {
+        if ($taskExtensions -notcontains "$taskExtension 4.0.6") {
+            & $taskWix extension add "$taskExtension/4.0.6"
+            if ($LASTEXITCODE -ne 0) { throw "安装 $taskExtension 失败" }
+        }
+    }
+    & python -X utf8 scripts/installers.py
+    if ($LASTEXITCODE -ne 0) { throw 'Windows 安装包创建失败' }
+} finally { Pop-Location }

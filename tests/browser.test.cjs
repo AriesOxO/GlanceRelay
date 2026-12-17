@@ -16,7 +16,15 @@ function assert(value, name) { if (!value) throw new Error(name); passed++; cons
       const context = await browser.newContext({ viewport, ignoreHTTPSErrors: true, userAgent: agent || undefined });
       const page = await context.newPage(); const errors = []; page.on('pageerror', error => errors.push(error.message));
       assert(setup.pairingText.startsWith('pulsedesk://pair?data=') && !setup.browserPairingText, '仅提供安卓配对信息');
-      await page.goto(base);
+      await page.goto(base + '/#connect');
+      await page.waitForFunction(() => document.querySelector('#qr-image').naturalWidth > 0);
+      assert(await page.locator('#desktop-pairing').isVisible(), '托盘配对入口直接显示二维码');
+      await page.keyboard.press('Escape');
+      await page.goto(base + '/#about');
+      await page.reload();
+      await page.locator('#tab-about').waitFor({timeout:5000});
+      assert(!await page.locator('#check-release').isVisible(), '关于入口保留设备信息，更新由托盘管理');
+      await page.keyboard.press('Escape');
       const remote = 'https://127.0.0.1:47631';
       for (const path of ['/', '/app.js', '/api/browser/session']) {
         const response = await context.request.get(remote + path);

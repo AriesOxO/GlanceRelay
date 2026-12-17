@@ -34,18 +34,21 @@ def build(version):
             require(data[offset:offset+4] == b"PE\0\0" and struct.unpack_from("<H", data, offset+4)[0] == 0x8664,
                     "Windows 文件不属于 x64 架构")
         require(source.read(apk.name) == apk.read_bytes(), "完整包与正式 APK 不一致")
+        require(source.read("LICENSE.md").splitlines() == (root / "web/licenses/GPL-3.0.txt").read_bytes().splitlines(),
+                "发行包和客户端 GPL 原文不一致")
         with zipfile.ZipFile(apk) as app:
             require(app.testzip() is None and {"AndroidManifest.xml", "classes.dex"} <= set(app.namelist()), "APK 不完整")
             require(not any(n.startswith("lib/") or n.endswith(".so") for n in app.namelist()), "发现原生库，需要重新核对安卓架构")
             for name in ["index.html", "style.css", "app.js", "core.js", "features.js", "protection.js",
-                         "manifest.webmanifest", "sw.js", "icon.svg"]:
+                         "manifest.webmanifest", "sw.js", "icon.svg", "licenses/GPL-3.0.txt"]:
                 expected = (root / "web" / name).read_bytes()
                 require(source.read("电脑端/web/"+name) == app.read("assets/"+name) == expected,
                         "客户端资源不同步 " + name)
         require(not any(n.startswith(("web/", "mac/", "server/")) or n.endswith(".command") for n in names), "存在已停用的分发组件")
         for name in ["安装并启动电脑端.cmd", "drivers/PawnIO_setup.exe", "scripts/Install-Desktop.ps1"]:
             require(name in names, "缺少 " + name)
-        common = ("ROADMAP.md", "licenses/", "docs/", "README.md", "CONTRIBUTING.md", "LICENSE.md", "THIRD_PARTY_NOTICES.md")
+        require("电脑端/PresentationFramework.dll" not in names, "离线版意外包含 WPF")
+        common = ("dashboard.png", "ROADMAP.md", "licenses/", "docs/", "README.md", "CONTRIBUTING.md", "LICENSE.md", "THIRD_PARTY_NOTICES.md")
         groups = {
             "windows-x64": (("电脑端/", "drivers/", "scripts/", "安装并启动电脑端.cmd"), "解压整个目录，运行安装并启动电脑端.cmd。仅适用于 Windows x64。"),
         }
@@ -59,6 +62,27 @@ def build(version):
             with zipfile.ZipFile(dest) as check:
                 require(check.testzip() is None, "Windows 分包损坏")
             artifacts.append(dest)
+        lite = output / (prefix + "-windows-x64-lite.zip")
+        runtime = output / "desktop-lite"
+        require((runtime / "PulseDesk.exe").is_file() and not (runtime / "coreclr.dll").exists(), "轻量版发布目录有误")
+        with zipfile.ZipFile(lite, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+            archive.writestr("使用说明.txt", "需要 x64 的 .NET 8 桌面运行时与 ASP.NET Core 8 运行时。脚本使用 WinGet 补装缺少的运行时，也可使用轻量 EXE 或离线版。解压后运行安装并启动电脑端.cmd。")
+            for name in names:
+                if not name.startswith("电脑端/") and name != apk.name:
+                    archive.writestr(copy(source.getinfo(name)), source.read(name))
+            for path in sorted(runtime.rglob("*")):
+                if path.is_file():
+                    archive.write(path, "电脑端/" + path.relative_to(runtime).as_posix())
+        with zipfile.ZipFile(lite) as check:
+            require(check.testzip() is None, "轻量版归档损坏")
+            for name in ["电脑端/PulseDesk.exe", "电脑端/PulseDesk.runtimeconfig.json", "电脑端/LibreHardwareMonitorLib.dll",
+                         "电脑端/InTheHand.Net.Bluetooth.dll", "电脑端/web/index.html", "drivers/PawnIO_setup.exe", "安装并启动电脑端.cmd"]:
+                require(name in check.namelist(), "轻量版缺少 " + name)
+            for name in check.namelist():
+                if name.startswith("电脑端/web/"):
+                    require(check.read(name) == source.read(name), "轻量版资源不一致 " + name)
+            require(lite.stat().st_size < 10 * 1024 * 1024, "轻量版超过 10 MiB，请检查是否误打包了运行时")
+        artifacts.append(lite)
     android = output / (prefix + "-android-universal.apk")
     android.write_bytes(apk.read_bytes())
     artifacts.append(android)

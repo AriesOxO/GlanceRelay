@@ -436,3 +436,81 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 28px);
  bottom:calc(20px + env(safe-area-inset-bottom,0px));
 }
+.about-brand{display:flex;align-items:center;margin-bottom:14px}
+.about-brand img{margin-right:14px}
+.about-brand h3{font-size:20px;margin-bottom:4px}
+#edition{color:var(--muted)}
+.release-panel{background:var(--card);padding:14px;border:1px solid var(--border);border-radius:12px}
+#release-state{margin-left:10px;color:var(--accent)}
+#tab-about details{border-top:1px solid var(--border);margin-top:12px;padding-top:12px}
+#tab-about summary{cursor:pointer;font-size:14px}
+
+/* 横屏手机设置，左侧导航和右侧内容分别滚动。 */
+.mobile .settings-panel{display:grid;width:100%;height:100%;max-width:960px;max-height:620px;grid-template-columns:128px minmax(0,1fr);grid-template-rows:52px minmax(0,1fr)}
+.mobile .settings-header{grid-column:1/-1;padding:0 12px 0 18px;border-bottom:1px solid var(--border)}
+.mobile .settings-header h2{margin:0;font-size:17px}
+.mobile .settings-header .eyebrow{display:none}
+.mobile .settings-tabs{flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:auto;padding:10px 8px;background:var(--card);border:0;border-right:1px solid var(--border)}
+.mobile .settings-tabs button{font-size:14px;border:0;border-radius:12px;padding:0 8px;margin-bottom:4px}
+.mobile .settings-tabs button.active{background:var(--bg);color:var(--accent);box-shadow:inset 3px 0 var(--accent);font-weight:600}
+.mobile .settings-body{min-width:0;min-height:0;overscroll-behavior:contain;padding:14px 18px 24px}
+.mobile .settings-body button,.mobile .settings-tabs button,.mobile #close-settings,.mobile .header-right button,.mobile #picker-options button,.mobile .check-field,.mobile .card-visible-label,.mobile input[type=range],.mobile .welcome-card button,.mobile summary{min-height:48px;min-width:48px}
+.mobile .header-right button{background:none!important;border:0!important}
+.mobile .header-right .status-pill{color:var(--accent)}
+.mobile .header-right>*+*{margin-left:3px}
+.mobile .header-right svg{width:20px;height:20px}
+.mobile .settings-body .field input:not([type=range]){min-height:48px}
+.mobile .settings-body .field,.mobile .settings-body .choice,.mobile .settings-body textarea,.mobile .check-field,.mobile .settings-body button{font-size:14px}
+.mobile .settings-body .settings-message{line-height:1.6}
+.mobile .settings-body .check-field{padding:6px 0}
+.mobile .card-setting-row{padding:6px 0}
+.mobile #brightness-value{float:right;color:var(--accent);font-variant-numeric:tabular-nums}
+.mobile #mobile-status{padding:0 0 12px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.mobile #mobile-status.live{color:var(--accent)}
+.mobile #discovered-list:not(:empty){margin:0 0 12px;color:var(--muted)}
+.mobile #welcome-pair{background:transparent;color:var(--text);border:1px solid var(--border);margin-left:10px}
+.mobile .welcome-overlay{overflow:auto}
+.mobile .welcome-card{margin:auto}
+.mobile .settings-body summary{line-height:48px}
+.mobile .settings-body button:active,.mobile #picker-options button:active{background:var(--border);color:var(--text)}
+.mobile button:disabled{cursor:default}
+.mobile .toast{max-width:80vw;font-size:13px}
+@media(max-width:720px){
+ .mobile .settings-panel{grid-template-columns:104px minmax(0,1fr)}
+ .mobile .settings-body{padding:12px}
+ .mobile .settings-body button{padding-left:10px;padding-right:10px}
+ .mobile .card-setting-row{grid-template-columns:46px minmax(0,1fr) 80px}
+}
+@media(max-height:300px){
+ .mobile .settings-panel{grid-template-rows:48px minmax(0,1fr)}
+ .mobile .welcome-icon{display:none}
+}
+
+/* 小孔屏将背景延伸到屏幕边缘，内容与护屏位移保留独立余量。 */
+.mobile .shell,.mobile .modal-overlay,.mobile .welcome-overlay{
+ padding-left:max(var(--edge-left,0px),env(safe-area-inset-left,0px));
+ padding-right:max(var(--edge-right,0px),env(safe-area-inset-right,0px));
+ padding-top:max(var(--edge-top,0px),env(safe-area-inset-top,0px));
+ padding-bottom:max(var(--edge-bottom,0px),env(safe-area-inset-bottom,0px));
+}
+.mobile .settings-panel{width:calc(100% - 14px);height:calc(100% - 14px)}
+
+.mobile #connection-label{display:block;max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:isolate}
+.mobile #wifi-name-access{white-space:normal;margin-bottom:12px;text-align:left}
+.mobile #mobile-status{word-break:break-word}
+/* 全屏背景独立于安全距离，侧边缺口只移动相交内容。 */
+.mobile.adaptive-screen .shell{padding:var(--base-top) var(--base-right) var(--base-bottom) var(--base-left)}
+.mobile.adaptive-screen .workspace>header,.mobile.adaptive-screen .workspace>.message-bar,.mobile.adaptive-screen .workspace>footer{
+ padding-left:var(--avoid-left,0px);padding-right:var(--avoid-right,0px)
+}
+.mobile.adaptive-screen .card.secondary .card-inner,.mobile.adaptive-screen .card.primary.flipped .card-inner{
+ margin-left:var(--avoid-left,0px);width:calc(100% - var(--avoid-left,0px) - var(--avoid-right,0px))
+}
+.mobile.adaptive-screen .primary:not(.flipped) .card-front>*{
+ margin-left:var(--avoid-left,0px);margin-right:var(--avoid-right,0px)
+}
+.mobile.adaptive-screen .toast{
+ bottom:calc(16px + var(--edge-bottom));left:calc(50% + (var(--edge-left) - var(--edge-right))/2);
+ max-width:calc(100vw - var(--edge-left) - var(--edge-right) - 20px)
+}
+.mobile.adaptive-screen .screen-rest{padding:var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left)}

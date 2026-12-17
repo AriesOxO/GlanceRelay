@@ -1,7 +1,7 @@
 'use strict';
 (async () => {
   const setup = await (await fetch('http://127.0.0.1:47630/api/local-config')).json();
-  const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
+  const pages = await (await fetch('http://127.0.0.1:' + Number(process.env.PHONE_PORT || 9222) + '/json')).json();
   const page = pages.find(value => value.url === 'file:///android_asset/index.html');
   if (!page) throw new Error('未找到手机仪表盘页面');
   const socket = new WebSocket(page.webSocketDebuggerUrl);

@@ -25,6 +25,34 @@ final class ScreenInsets {
                 right = insets.getDisplayCutout().getSafeInsetRight();
                 bottom = insets.getDisplayCutout().getSafeInsetBottom();
             }
+            if (content instanceof android.webkit.WebView && Build.VERSION.SDK_INT >= 28) {
+                // 逐个保留缺口的物理边界，避免把两个缺口之间的可用区域一起舍弃。
+                org.json.JSONArray cuts = new org.json.JSONArray();
+                if (insets.getDisplayCutout() != null) {
+                    for (android.graphics.Rect rect : insets.getDisplayCutout().getBoundingRects()) {
+                        if (!rect.isEmpty()) cuts.put(new org.json.JSONArray().put(rect.left).put(rect.top).put(rect.right).put(rect.bottom));
+                    }
+                }
+                int[] margins = new int[4];
+                if (Build.VERSION.SDK_INT >= 30 && insets.getDisplayCutout() != null) {
+                    android.graphics.Insets waterfall = insets.getDisplayCutout().getWaterfallInsets();
+                    margins = new int[]{waterfall.left, waterfall.top, waterfall.right, waterfall.bottom};
+                }
+                if (Build.VERSION.SDK_INT >= 31) {
+                    for (int i = 0; i < 4; i++) {
+                        android.view.RoundedCorner corner = insets.getRoundedCorner(i);
+                        if (corner == null) continue;
+                        int edge = (int)Math.ceil(corner.getRadius() * (1 - Math.sqrt(.5)));
+                        margins[i] = Math.max(margins[i], edge);
+                        margins[(i+1)%4] = Math.max(margins[(i+1)%4], edge);
+                    }
+                }
+                org.json.JSONArray data = new org.json.JSONArray().put(left).put(top).put(right).put(bottom).put(cuts);
+                for (int value : margins) data.put(value);
+                frame.setPadding(0, 0, 0, 0);
+                ((MainActivity)activity).setSafeEdges(data.toString());
+                return insets;
+            }
             frame.setPadding(left, top, right, bottom);
             return insets;
         });
