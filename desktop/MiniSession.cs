@@ -11,10 +11,11 @@ public sealed class MiniSession
     private readonly byte[] prefix = RandomNumberGenerator.GetBytes(4);
     private byte[]? sessionKey;
     private ulong counter;
+    private readonly bool supportsPairingRequests;
     public bool Authenticated => sessionKey != null;
-    public MiniSession(Configuration configuration) { config = configuration; }
+    public MiniSession(Configuration configuration, bool supportsPairingRequests = false) { config = configuration; this.supportsPairingRequests = supportsPairingRequests; }
     public object Challenge => new { type = "challenge", protocol = 1, transportProtocol = 2,
-        serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce) };
+        serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce), pairingRequestProtocol = supportsPairingRequests ? 1 : 0 };
 
     public object Authenticate(string line)
     {

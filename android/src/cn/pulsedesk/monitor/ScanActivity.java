@@ -14,16 +14,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.BinaryBitmap;
-import com.google.zxing.DecodeHintType;
-import com.google.zxing.LuminanceSource;
-import com.google.zxing.MultiFormatReader;
-import com.google.zxing.PlanarYUVLuminanceSource;
-import com.google.zxing.common.HybridBinarizer;
 import java.util.Collections;
-import java.util.EnumMap;
-import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -38,7 +29,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
     private TextView hint;
     private SurfaceView preview;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final MultiFormatReader reader = new MultiFormatReader();
+    private final QrDecoder qrDecoder = new QrDecoder();
     private android.media.ToneGenerator successTone;
     private volatile boolean previewActive;
     private long lastFailure;
@@ -46,16 +37,12 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
     private boolean focusing;
     private View focusMarker;
     private final Runnable scanTimeout = () -> {
-        if (!finished && previewActive) failure("尚未识别到二维码。请放大电脑上的二维码，避免反光，让完整二维码进入取景框。点击画面或「重新对焦」后再试。");
+        if (!finished && previewActive) hint.setText("仍在识别，请在电脑上放大二维码并避开反光；也可返回，在手机发现电脑后申请连接。");
     };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
-        hints.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE));
-        hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
-        reader.setHints(hints);
         try { successTone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80); }
         catch (RuntimeException ignored) { }
         float density = getResources().getDisplayMetrics().density;
@@ -119,11 +106,13 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
         Button focus = new Button(this);
         focus.setText("重新对焦");
         focus.setTextColor(0xff54e3be);
+        styleButton(focus, density);
         focus.setOnClickListener(v -> focus(preview.getWidth()/2f, preview.getHeight()/2f));
         column.addView(focus, new android.widget.LinearLayout.LayoutParams(-1, Math.round(48*density)));
         Button cancel = new Button(this);
-        cancel.setText("取消");
+        cancel.setText("返回连接方式");
         cancel.setTextColor(0xff54e3be);
+        styleButton(cancel, density);
         cancel.setOnClickListener(v -> finish());
         column.addView(cancel, new android.widget.LinearLayout.LayoutParams(-1, Math.round(48*density)));
         setContentView(panel);
@@ -152,7 +141,8 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
             android.hardware.Camera.Size selected = parameters.getSupportedPreviewSizes().stream().min((a, b) -> Integer.compare(Math.abs(a.width - 1280) + Math.abs(a.height - 720), Math.abs(b.width - 1280) + Math.abs(b.height - 720))).get();
             parameters.setPreviewSize(selected.width, selected.height);
             java.util.List<String> modes = parameters.getSupportedFocusModes();
-            if (modes != null && modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) parameters.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+            if (modes != null && modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO)) parameters.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO);
+            else if (modes != null && modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) parameters.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
             else if (modes != null && modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_AUTO)) parameters.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_AUTO);
             camera.setParameters(parameters); camera.setPreviewDisplay(holder);
             int degrees = getWindowManager().getDefaultDisplay().getRotation() * 90;
@@ -172,7 +162,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
                 android.hardware.Camera.Size size = owner.getParameters().getPreviewSize(); byte[] copy = data.clone();
                 decoder.execute(() -> {
                     try {
-                        String value = decode(copy, size.width, size.height);
+                        String value = qrDecoder.decode(copy, size.width, size.height);
                         try { PairingData.parse(value); }
                         catch (Exception invalid) { runOnUiThread(() -> { if (!finished && previewActive) failure("识别失败：这不是有效的屏脉配对二维码，请打开电脑端的「配对手机」。"); }); return; }
                         runOnUiThread(() -> {
@@ -190,7 +180,8 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
             camera.startPreview();
             previewActive = true;
             main.removeCallbacks(scanTimeout);
-            main.postDelayed(scanTimeout, 6000);
+            main.postDelayed(scanTimeout, 10000);
+            main.postDelayed(() -> { if (previewActive && !finished && !focusing) focus(preview.getWidth()/2f, preview.getHeight()/2f); }, 400);
             android.util.Log.i("PulseDesk", "扫码相机预览已启动");
         } catch (Exception e) { release(); finished = true; hint.setText("相机无法启动，请改用粘贴配对信息"); tone(android.media.ToneGenerator.TONE_PROP_NACK, 180); Toast.makeText(this, "相机无法启动，请改用粘贴配对信息", Toast.LENGTH_LONG).show(); main.postDelayed(this::finish, 1200); }
     }
@@ -199,20 +190,10 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
     @Override protected void onResume() { super.onResume(); if (preview != null && preview.getHolder().getSurface().isValid()) startCamera(preview.getHolder()); }
     @Override protected void onPause() { release(); super.onPause(); }
     @Override protected void onDestroy() { finished = true; main.removeCallbacksAndMessages(null); release(); decoder.shutdownNow(); if (successTone != null) successTone.release(); super.onDestroy(); }
-    private String decode(byte[] data, int width, int height) throws Exception {
-        int side = Math.min(width, height);
-        LuminanceSource[] sources = {
-            new PlanarYUVLuminanceSource(data, width, height, (width - side) / 2, (height - side) / 2, side, side, false),
-            new PlanarYUVLuminanceSource(data, width, height, 0, 0, width, height, false),
-        };
-        for (LuminanceSource source : sources) {
-            for (int inverted = 0; inverted < 2; inverted++) {
-                try { return reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(inverted == 0 ? source : source.invert()))).getText(); }
-                catch (com.google.zxing.ReaderException ignored) { }
-                finally { reader.reset(); }
-            }
-        }
-        throw com.google.zxing.NotFoundException.getNotFoundInstance();
+    private void styleButton(Button button, float density) {
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(0xff111b28); background.setCornerRadius(10*density); background.setStroke(Math.max(1,Math.round(density)),0xff233043);
+        button.setBackground(background); button.setAllCaps(false); button.setTextSize(14);
     }
     private void focus(float x, float y) {
         if (camera == null || !previewActive || finished || focusing) return;
@@ -250,8 +231,8 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
                     focusMarker.setVisibility(View.INVISIBLE);
                     try {
                         android.hardware.Camera.Parameters current = target.getParameters();
-                        if (modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
-                            target.cancelAutoFocus(); current.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE); target.setParameters(current);
+                        if (modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO) || modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
+                            target.cancelAutoFocus(); current.setFocusMode(modes.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO) ? android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO : android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE); target.setParameters(current);
                         }
                     } catch (RuntimeException ignored) { }
                 }, 1200);

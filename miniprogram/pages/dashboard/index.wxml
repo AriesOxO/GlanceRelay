@@ -6,8 +6,8 @@
     </view>
     <view class="status-line"><text class="status {{state}}">{{message}}</text><text class="updated">{{updated}}</text></view>
     <view wx:if="{{!hasPairing}}" class="welcome">
-      <text class="welcome-title">让手机成为电脑仪表盘</text><text class="welcome-copy">电脑启动屏脉，手机与电脑接入同一局域网，再扫描电脑上的配对二维码。</text>
-      <button class="primary" bindtap="scan">扫描电脑配对二维码</button><button class="text-button" bindtap="openPairingInput">粘贴配对信息</button>
+      <text class="welcome-title">让手机成为电脑仪表盘</text><text class="welcome-copy">电脑启动屏脉后，发现附近电脑并申请连接，在电脑端同意即可。也可以扫码快速配对。</text>
+      <view class="welcome-actions"><button class="primary" bindtap="discoverWifi">发现附近电脑</button><button class="outline" bindtap="scan">扫描电脑配对二维码</button></view><button class="text-button" bindtap="openPairingInput">粘贴配对信息</button>
     </view>
     <view wx:else class="dashboard {{settings.visibleCount > 3 ? 'two-rows' : 'one-row'}} {{stale ? 'stale' : ''}}">
       <block wx:for="{{cards}}" wx:key="type">
@@ -51,8 +51,10 @@
       </view>
       <scroll-view scroll-y class="settings-content">
         <view wx:if="{{settingsTab === 'connection'}}" class="settings-section">
-          <view class="connection-summary"><view class="connection-identity"><text class="section-title">{{hasPairing ? name : '连接你的电脑'}}</text><text class="help">{{hasPairing ? host : '在电脑托盘菜单中打开“配对手机”，扫描二维码即可连接。'}}</text></view><text wx:if="{{hasPairing}}" class="connection-state {{state}}">{{message}}</text></view>
-          <view class="connection-actions"><button class="{{hasPairing ? 'outline' : 'primary'}}" bindtap="scan">{{hasPairing ? '更换电脑' : '扫描电脑配对二维码'}}</button><button wx:if="{{hasPairing}}" class="primary" bindtap="toggleConnection">{{state === 'connected' || state === 'connecting' || state === 'reconnecting' ? '断开' : '重新连接'}}</button><button class="text-button" bindtap="togglePairingInput">{{showPairingInput ? '收起配对信息' : '粘贴配对信息'}}</button></view>
+          <view class="connection-summary"><view class="connection-identity"><text class="section-title">{{hasPairing ? name : '连接你的电脑'}}</text><text class="help">{{hasPairing ? host : '发现附近电脑并申请，在电脑端同意后连接；也可以扫码快速配对。'}}</text></view><text wx:if="{{hasPairing}}" class="connection-state {{state}}">{{message}}</text></view>
+          <view class="connection-actions"><button wx:if="{{!hasPairing}}" class="primary" disabled="{{scanning}}" bindtap="discoverWifi">发现附近电脑</button><button class="outline" bindtap="scan">{{hasPairing ? '扫码更换电脑' : '扫码快速连接'}}</button><button wx:if="{{hasPairing}}" class="primary" bindtap="toggleConnection">{{state === 'connected' || state === 'connecting' || state === 'reconnecting' ? '断开' : '重新连接'}}</button><button class="text-button" bindtap="togglePairingInput">{{showPairingInput ? '收起配对信息' : '粘贴配对信息'}}</button></view>
+          <view class="connection-actions discovery-actions"><button wx:if="{{hasPairing}}" class="outline" disabled="{{scanning}}" bindtap="discoverWifi">发现其他电脑</button><button class="text-button" disabled="{{scanning}}" bindtap="discoverBluetooth">发现蓝牙电脑</button></view><text class="help">{{discoveryMessage}}</text>
+          <button wx:for="{{discoveredDevices}}" wx:key="id" class="discovered-device outline" data-id="{{item.id}}" bindtap="requestDiscovered"><text>{{item.name}}</text><text class="muted">{{item.transport === 'bluetooth' ? '蓝牙' : item.host}} · 连接</text></button>
           <view wx:if="{{showPairingInput}}" class="pairing-editor"><text class="help">粘贴电脑端复制的完整配对信息</text><textarea class="pairing-input" maxlength="8192" value="{{pairingInput}}" bindinput="inputPairing" placeholder="配对信息仅保存在本机" /><button class="outline" disabled="{{!pairingInput}}" bindtap="saveInput">保存并连接</button></view>
           <text class="label">连接方式</text><radio-group bindchange="preference" data-key="mode" class="choices segmented">
             <label class="{{settings.mode === 'auto' ? 'selected' : ''}}"><radio value="auto" checked="{{settings.mode === 'auto'}}" color="#188c72" />自动</label><label class="{{settings.mode === 'wifi' ? 'selected' : ''}}"><radio value="wifi" checked="{{settings.mode === 'wifi'}}" color="#188c72" />Wi-Fi</label><label class="{{settings.mode === 'bluetooth' ? 'selected' : ''}}"><radio value="bluetooth" checked="{{settings.mode === 'bluetooth'}}" color="#188c72" />蓝牙</label>
@@ -76,5 +78,6 @@
     </view>
   </view></view>
   <view wx:if="{{rest}}" class="rest" bindtap="wake"><text>屏幕休息中 · 轻触恢复</text></view>
+  <view wx:if="{{showPairingRequest}}" class="overlay pairing-request-overlay"><view class="privacy-panel"><text class="settings-title">{{pairingRequestState === 'error' ? '连接申请未完成' : '等待电脑确认'}}</text><text class="help">{{pairingRequestMessage}}</text><text wx:if="{{pairingRequestCode}}" class="request-code">{{pairingRequestCode}}</text><text class="help">请在电脑端核对相同申请码，再选择同意连接。</text><view class="connection-actions"><button class="outline" bindtap="cancelPairingRequest">{{pairingRequestState === 'error' ? '关闭' : '取消申请'}}</button><button wx:if="{{pairingRequestState === 'error'}}" class="primary" bindtap="startPairingRequest">重新申请</button></view></view></view>
   <view wx:if="{{showPrivacy}}" class="overlay privacy"><view class="privacy-panel"><text class="settings-title">隐私保护指引</text><text class="help">扫描配对二维码和连接附近设备前，请阅读隐私保护指引。我们使用相关权限连接你的电脑，展示本地性能数据。</text><button class="text-button" bindtap="openPrivacy">阅读隐私保护指引</button><button id="privacy-agree" class="primary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="agreePrivacy">同意并继续</button><button class="text-button" bindtap="rejectPrivacy">暂不同意</button></view></view>
 </view>

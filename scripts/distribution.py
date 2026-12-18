@@ -39,7 +39,7 @@ def build(version):
         with zipfile.ZipFile(apk) as app:
             require(app.testzip() is None and {"AndroidManifest.xml", "classes.dex"} <= set(app.namelist()), "APK 不完整")
             require(not any(n.startswith("lib/") or n.endswith(".so") for n in app.namelist()), "发现原生库，需要重新核对安卓架构")
-            for name in ["index.html", "style.css", "app.js", "core.js", "features.js", "protection.js",
+            for name in ["index.html", "style.css", "app.js", "core.js", "features.js", "protection.js", "pairing.js",
                          "manifest.webmanifest", "sw.js", "icon.svg", "licenses/GPL-3.0.txt"]:
                 expected = (root / "web" / name).read_bytes()
                 require(source.read("电脑端/web/"+name) == app.read("assets/"+name) == expected,
@@ -81,7 +81,14 @@ def build(version):
             for name in check.namelist():
                 if name.startswith("电脑端/web/"):
                     require(check.read(name) == source.read(name), "轻量版资源不一致 " + name)
-            require(lite.stat().st_size < 10 * 1024 * 1024, "轻量版超过 10 MiB，请检查是否误打包了运行时")
+            runtime_files = {"coreclr.dll", "clrjit.dll", "system.private.corelib.dll", "mscordaccore.dll"}
+            require(not any(Path(name).name.lower() in runtime_files for name in check.namelist()),
+                    "轻量版意外包含 .NET 运行时")
+            # BLE 的 Windows SDK 投影是应用依赖，独立检查预算，保留原主程序限制。
+            ble_size = sum(item.compress_size for item in check.infolist() if item.filename.startswith("电脑端/ble/"))
+            main_size = lite.stat().st_size - ble_size
+            require(main_size < 10 * 1024 * 1024, "轻量版主程序与公共资源超过 10 MiB")
+            require(ble_size < 8 * 1024 * 1024, "轻量版 BLE 依赖超过 8 MiB")
         artifacts.append(lite)
     android = output / (prefix + "-android-universal.apk")
     android.write_bytes(apk.read_bytes())

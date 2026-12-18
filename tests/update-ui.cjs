@@ -2,13 +2,15 @@ const path = require('node:path');
 process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.tools/browsers');
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
+const currentVersion = require('../package.json').version.split('.').map(Number);
+const nextVersion = [currentVersion[0], currentVersion[1], currentVersion[2] + 1].join('.');
 (async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ hasTouch:true, viewport:{width:840,height:390} });
     page.setDefaultTimeout(4500);
     page.on('pageerror', e => console.error(e.message));
-    await page.addInitScript(() => {
+    await page.addInitScript(nextVersion => {
       window.offers = [];
       window.Android = new Proxy({
         getConfiguration: () => 'null',
@@ -19,10 +21,10 @@ const assert = require('node:assert/strict');
           if (confirmed) offers.push(v);
           window.updateStatus(confirmed ? 'retry' : 'new', confirmed ? '下载未完成，请重试' : '发现新版本 ' + v);
         },
-        queryRelease: () => window.onRelease(JSON.stringify({tag_name:'v1.1.2',draft:false,prerelease:false,
-          assets:[{name:'GlanceRelay-1.1.2-android-universal.apk'}]}))
+        queryRelease: () => window.onRelease(JSON.stringify({tag_name:'v'+nextVersion,draft:false,prerelease:false,
+          assets:[{name:'GlanceRelay-'+nextVersion+'-android-universal.apk'}]}))
       }, {get:(obj,key)=>obj[key] || (()=>'')});
-    });
+    }, nextVersion);
     await page.goto(require('node:url').pathToFileURL(path.resolve('web/index.html')).href+'#about');
     await page.locator('#update-later').tap();
     assert.equal(await page.evaluate(()=>offers.length),0);
@@ -33,7 +35,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#install-release').innerText(),'立即安装');
     await page.locator('#install-release').tap();
     await page.keyboard.press('Escape');
-    assert.deepEqual(await page.evaluate(()=>offers),['1.1.2']);
+    assert.deepEqual(await page.evaluate(()=>offers),[nextVersion]);
     await page.screenshot({path:'artifacts/about-review.png'});
     await page.locator('[data-tab="cards"]').tap();
     for (const selector of ['[data-tab="cards"]','#close-settings','#connection-button']) {

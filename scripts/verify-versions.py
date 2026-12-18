@@ -1,4 +1,4 @@
-"""Check the shared product version before building every supported platform."""
+"""在构建各平台前检查统一产品版本。"""
 import json
 import os
 from pathlib import Path
@@ -8,13 +8,13 @@ import xml.etree.ElementTree as ET
 
 
 root = Path(__file__).resolve().parents[1]
-config = json.loads((root / 'package.json').read_text())
+config = json.loads((root / 'package.json').read_text(encoding='utf-8'))
 version = config['version']
 if not re.fullmatch(r'\d+\.\d+\.\d+', version):
     raise SystemExit('产品版本必须使用三段数字')
 if sorted(config['releasePlatforms']) != ['android', 'macos', 'windows']:
     raise SystemExit('统一构建必须包含 Windows、Android 与 macOS')
-lock = json.loads((root / 'package-lock.json').read_text())
+lock = json.loads((root / 'package-lock.json').read_text(encoding='utf-8'))
 versions = {'package-lock.json': lock['version'], 'package-lock.json root': lock['packages']['']['version']}
 for project in ['desktop/PulseDesk.csproj', 'macos/GlanceRelay.Server.csproj']:
     versions[project] = ET.parse(root / project).findtext('PropertyGroup/Version')
@@ -30,7 +30,7 @@ patterns = {
     'desktop/Configuration.cs': r'ToString\(3\) \?\? "([^"]+)"',
 }
 for file, pattern in patterns.items():
-    match = re.search(pattern, (root / file).read_text())
+    match = re.search(pattern, (root / file).read_text(encoding='utf-8'))
     versions[file] = match[1] if match else None
 for file, actual in versions.items():
     if actual != version:

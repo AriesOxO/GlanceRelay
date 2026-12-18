@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             try process.run(); server = process
-            updateTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.pollUpdateRequest() }
+            updateTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.pollUpdateRequest(); self?.pollPairingRequest() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in self?.checkUpdate(manual: false) }
             scheduleAutomaticUpdate()
             if !CommandLine.arguments.contains("--background") { waitForPanel(attempt: 0) }
@@ -75,7 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func waitForPanel(attempt: Int) {
-        guard !quitting, attempt < 40 else { return }
+        guard !quitting else { return }
+        if attempt >= 40 { fail("监控面板尚未就绪，请查看日志后重新启动。"); return }
         URLSession.shared.dataTask(with: URL(string: base + "api/health")!) { [weak self] _, response, _ in
             DispatchQueue.main.async {
                 guard let self, !self.quitting else { return }
@@ -86,7 +87,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private func fail(_ message: String) {
         let alert = NSAlert(); alert.messageText = "屏脉服务端"; alert.informativeText = message
-        alert.addButton(withTitle: "关闭"); NSApp.activate(ignoringOtherApps: true); alert.runModal()
+        alert.addButton(withTitle: "打开日志目录"); alert.addButton(withTitle: "退出屏脉")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { openLogs() }
         NSApp.terminate(nil)
     }
     private func stateDirectory() -> URL {
@@ -116,6 +119,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard FileManager.default.fileExists(atPath: request.path) else { return }
         do { try FileManager.default.removeItem(at: request); checkUpdate(manual: true) }
         catch { updateFailure("无法读取检查更新请求，请检查日志目录的权限。") }
+    }
+    private func pollPairingRequest() {
+        guard !quitting else { return }
+        let request = stateDirectory().appendingPathComponent("pairing-request")
+        guard FileManager.default.fileExists(atPath: request.path) else { return }
+        do { try FileManager.default.removeItem(at: request); pairPhone() }
+        catch { updateFailure("无法打开连接申请，请从菜单栏进入配对手机。") }
     }
     private func scheduleAutomaticUpdate() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3600) { [weak self] in

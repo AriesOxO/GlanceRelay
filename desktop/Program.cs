@@ -16,6 +16,18 @@ internal static class Program
         catch (Exception ex) { Log.Write("采集端启动失败：" + ex); MessageBox.Show("采集端启动失败，请查看本地日志。\n" + ex.Message, "屏脉", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
     public static void OpenPanel() => Process.Start(new ProcessStartInfo($"http://127.0.0.1:{Configuration.LocalPort}") { UseShellExecute = true });
+    private static async Task OpenPanelWhenReady(CancellationToken ct, Action unavailable)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(12));
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+        while (!timeout.IsCancellationRequested) {
+            try { using var reply = await http.GetAsync($"http://127.0.0.1:{Configuration.LocalPort}/api/health", timeout.Token);
+                if (reply.IsSuccessStatusCode) { if (!ct.IsCancellationRequested) OpenPanel(); return; } }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException) { }
+            try { await Task.Delay(200, timeout.Token); } catch (OperationCanceledException) { break; }
+        }
+        if (!ct.IsCancellationRequested) unavailable();
+    }
 
     private sealed class TrayContext : ApplicationContext
     {
@@ -34,7 +46,7 @@ internal static class Program
             var config = Configuration.Load(); certificate = Configuration.LoadCertificate();
             collector = new Collector(config); bluetooth = new BluetoothServer(config, collector);
             var server = new Server(config, collector, bluetooth, certificate);
-            var miniServer = new MiniServer(config, () => collector.Latest);
+            var miniServer = new MiniServer(config, () => collector.Latest, pairingRequests: server.PairingRequests);
             services = [Task.Run(() => collector.RunAsync(stop.Token)), Task.Run(() => bluetooth.RunAsync(stop.Token)), Task.Run(() => server.RunAsync(stop.Token)), Task.Run(() => server.DiscoverAsync(stop.Token)), Task.Run(() => miniServer.RunAsync(stop.Token)), Task.Run(() => MiniBluetoothHost.RunAsync(stop.Token))];
             foreach (var task in services) _ = task.ContinueWith(t => { Log.Write("后台服务异常：" + t.Exception?.GetBaseException().Message); }, TaskContinuationOptions.OnlyOnFaulted);
             var menu = new ContextMenuStrip { AccessibleName = "屏脉服务端", ShowImageMargin = false, ShowCheckMargin = true };
@@ -68,6 +80,10 @@ internal static class Program
             tray = new NotifyIcon { Icon = trayIcon, Text = "屏脉 · 电脑性能监控", Visible = true, ContextMenuStrip = menu };
             tray.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenPanel(); };
             tray.Disposed += (_, _) => menu.Dispose();
+            server.PairingRequests.Changed = () => menu.BeginInvoke(new Action(() => {
+                tray.ShowBalloonTip(6000, "屏脉 · 手机申请连接", "请在电脑面板核对申请并选择同意或拒绝。", ToolTipIcon.Info);
+                Process.Start(new ProcessStartInfo($"http://127.0.0.1:{Configuration.LocalPort}/#connect") { UseShellExecute = true });
+            }));
             async Task CheckVersion(bool manual)
             {
                 if (!check.Enabled || (!manual && !ReleaseCheck.Due)) return;
@@ -131,7 +147,9 @@ internal static class Program
                 tray.Text = $"屏脉 · {state}\n{(bluetooth.Available ? "蓝牙可用" : "蓝牙不可用")} · 双击打开监控";
             };
             timer.Start();
-            if (!background) _ = Task.Delay(1800).ContinueWith(_ => OpenPanel());
+            if (!background) _ = OpenPanelWhenReady(stop.Token, () => menu.BeginInvoke(new Action(() => {
+                if (!stop.IsCancellationRequested) MessageBox.Show("监控面板尚未就绪，请从托盘重新打开；仍失败时可在服务选项中查看日志。", "屏脉", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            })));
         }
         private static bool IsStartupEnabled() { using var key = Registry.CurrentUser.OpenSubKey(RunKey); return key?.GetValue("PulseDesk") != null; }
         protected override void ExitThreadCore()

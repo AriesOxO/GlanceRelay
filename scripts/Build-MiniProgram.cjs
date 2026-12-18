@@ -5,10 +5,10 @@ const { build } = require('esbuild');
 const root = path.resolve(__dirname, '..');
 async function main() {
   await build({ absWorkingDir: root, entryPoints: { crypto: 'miniprogram-src/crypto.js', core: 'web/core.js' },
-    bundle: true, platform: 'browser', format: 'cjs', target: 'es2018', outdir: 'miniprogram/lib',
+    bundle: true, platform: 'browser', format: 'cjs', target: 'es2020', outdir: 'miniprogram/lib',
     minify: true, legalComments: 'inline' });
   const licenses = path.join(root, 'miniprogram/licenses'); fs.mkdirSync(licenses, { recursive: true });
-  for (const library of ['ciphers', 'hashes']) fs.copyFileSync(path.join(root, 'node_modules/@noble', library, 'LICENSE'), path.join(licenses, 'noble-' + library + '-MIT.txt'));
+  for (const library of ['ciphers', 'hashes', 'curves']) fs.copyFileSync(path.join(root, 'node_modules/@noble', library, 'LICENSE'), path.join(licenses, 'noble-' + library + '-MIT.txt'));
   fs.copyFileSync(path.join(root, 'LICENSE.md'), path.join(licenses, 'GlanceRelay-GPL-3.0.md'));
   const output = path.join(root, 'artifacts/miniprogram-candidate'); fs.mkdirSync(output, { recursive: true });
   fs.cpSync(path.join(root, 'miniprogram'), path.join(output, 'miniprogram'), { recursive: true });

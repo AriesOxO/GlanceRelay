@@ -5,10 +5,13 @@ const { parsePairing } = require('../../lib/protocol');
 const { Connection } = require('../../lib/connection');
 const { ensureBluetooth, getBluetoothPermission } = require('../../lib/bluetooth-permission');
 const { call } = require('../../lib/transports');
+const { Discovery } = require('../../lib/discovery');
+const { PairingRequest } = require('../../lib/pairing-request');
 const pairingKey = 'glancerelay-pairing-v2'; const settingsKey = 'glancerelay-settings';
 Page({
   data: Object.assign({ state: 'offline', message: '请先配对电脑', name: '我的电脑', host: '', hasPairing: false, showSettings: false,
     settings: D.settings(), settingsTab: 'connection', showPairingInput: false, pairingInput: '', flipped: {}, showPrivacy: false, rest: false, dim: false, shift: '0px,0px',
+    scanning: false, discoveredDevices: [], discoveryMessage: '发现电脑后可申请连接，二维码是快捷方式。', showPairingRequest: false, pairingRequestState: '', pairingRequestMessage: '', pairingRequestCode: '',
     clock: '', updated: '尚未收到数据', screenStyle: '', headerStyle: '', bluetoothPermissionState: 'checking',
     bluetoothPermissionTitle: '正在检查蓝牙权限', bluetoothPermissionMessage: '首次进入将自动申请，用于连接附近的电脑。', bluetoothPermissionAction: '', cardOptions: [
       { type: 'cpu', title: '处理器' }, { type: 'gpu', title: '显卡' }, { type: 'memory', title: '内存' },
@@ -20,6 +23,14 @@ Page({
     catch (_) { this.setData({ message: '保存的配对信息不可用，请重新配对', state: 'error' }); }
     this.setData({ settings: D.settings(preferences) });
     this.connection = new Connection(wx, (state, message) => this.setData({ state, message }), (sample, kind) => this.acceptSample(sample, kind));
+    this.discovery = new Discovery(wx, result => { if (!this.unloaded) this.setData({ scanning: result.scanning, discoveryMessage: result.message, discoveredDevices: result.devices }); });
+    this.pairingRequest = new PairingRequest(wx, result => {
+      if (!this.unloaded) this.setData({ pairingRequestState: result.state, pairingRequestMessage: result.message, pairingRequestCode: result.code || '', showPairingRequest: result.state !== 'approved' });
+    }, pairing => {
+      if (!this.foreground || this.unloaded) return;
+      const settings = D.settings(Object.assign({}, this.data.settings, { mode: this.selectedDevice.transport || 'auto' }));
+      wx.setStorageSync(settingsKey, settings); this.setData({ settings }); this.savePairing(JSON.stringify(pairing));
+    });
     if (pairing) { this.pairing = pairing; this.setData({ name: pairing.name, host: pairing.host, hasPairing: true }); this.connection.configure(pairing, this.data.settings.mode); }
     this.privacyHandler = resolve => {
       if (!this.foreground || this.unloaded) return resolve({ event: 'disagree' });
@@ -35,9 +46,10 @@ Page({
   },
   onHide() {
     this.foreground = false; clearInterval(this.ticker); this.connection.hide(); this.rejectPrivacy();
+    this.discovery.stop(); this.pairingRequest.stop(); this.setData({ scanning: false, showPairingRequest: false });
     wx.setKeepScreenOn({ keepScreenOn: false, fail() {} });
   },
-  onUnload() { this.unloaded = true; this.foreground = false; clearInterval(this.ticker); this.connection.stop(); this.rejectPrivacy(); if (wx.offNeedPrivacyAuthorization) wx.offNeedPrivacyAuthorization(this.privacyHandler); },
+  onUnload() { this.unloaded = true; this.foreground = false; clearInterval(this.ticker); this.connection.stop(); this.discovery.stop(); this.pairingRequest.stop(); this.rejectPrivacy(); if (wx.offNeedPrivacyAuthorization) wx.offNeedPrivacyAuthorization(this.privacyHandler); },
   onResize() { this.updateLayout(); this.drawCharts(); },
   updateLayout() {
     if (!wx.getWindowInfo || !wx.getMenuButtonBoundingClientRect) return;
@@ -71,6 +83,20 @@ Page({
   openPairingInput() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection', showPairingInput: true }); },
   togglePairingInput() { this.wake(); this.setData({ showPairingInput: !this.data.showPairingInput, pairingInput: '' }); },
   toggleConnection() { if (['connected', 'connecting', 'reconnecting'].includes(this.data.state)) this.disconnect(); else this.reconnect(); },
+  discoverWifi() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection' }); this.discovery.start('wifi'); },
+  discoverBluetooth() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection' }); this.discovery.start('bluetooth'); },
+  requestDiscovered(event) {
+    this.wake(); this.selectedDevice=this.data.discoveredDevices.find(device=>device.id===event.currentTarget.dataset.id);if(!this.selectedDevice)return;
+    if(this.pairing&&this.data.state!=='error'&&(this.selectedDevice.serverId===this.pairing.serverId||this.selectedDevice.bleService===this.pairing.miniProgram.bleService)) {
+      try { const pairing=Object.assign({},this.pairing,{host:this.selectedDevice.host||this.pairing.host}),settings=D.settings(Object.assign({},this.data.settings,{mode:this.selectedDevice.transport}));
+        wx.setStorageSync(pairingKey,pairing);wx.setStorageSync(settingsKey,settings);this.pairing=pairing;this.discovery.stop();
+        this.setData({settings,host:pairing.host,scanning:false,discoveredDevices:[],showSettings:false,discoveryMessage:'已选择保存的电脑，正在重新连接'});this.connection.configure(pairing,settings.mode);
+      }catch(_){this.toast('连接设置保存失败，请重试');}return;
+    }
+    this.startPairingRequest();
+  },
+  startPairingRequest() { if (this.selectedDevice) { this.discovery.stop(); this.setData({ scanning: false, showPairingRequest: true }); this.pairingRequest.start(this.selectedDevice); } },
+  cancelPairingRequest() { this.pairingRequest.stop(); this.setData({ showPairingRequest: false }); },
   flipCard(event) { this.wake(); const type = event.currentTarget.dataset.type; this.setData({ ['flipped.' + type]: !this.data.flipped[type] }, () => this.drawCharts()); },
   scan() {
     this.wake(); wx.scanCode({ onlyFromCamera: true, scanType: ['qrCode'], success: result => this.savePairing(result.result),
@@ -82,7 +108,7 @@ Page({
     try {
       const pairing = parsePairing(input); wx.setStorageSync(pairingKey, pairing); this.pairing = pairing;
       this.latest = null; this.receivedAt = null; this.history = new C.History();
-      this.setData(Object.assign({ name: pairing.name, host: pairing.host, hasPairing: true, pairingInput: '', showPairingInput: false, showSettings: false }, D.view(null)));
+      this.setData(Object.assign({ name: pairing.name, host: pairing.host, hasPairing: true, pairingInput: '', showPairingInput: false, showSettings: false, discoveredDevices: [], discoveryMessage: '发现其他电脑后可申请连接' }, D.view(null)));
       this.connection.configure(pairing, this.data.settings.mode); this.toast('配对信息已保存');
     } catch (error) { this.toast(error.fatal ? error.message : '保存失败，请重试'); }
   },

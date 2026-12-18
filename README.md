@@ -20,6 +20,8 @@
 
 ## 按平台下载
 
+当前源码候选版已加入「发现电脑 → 申请连接 → 电脑同意」：Android 支持 Wi-Fi / 经典蓝牙，微信小程序支持 Windows 局域网，二维码仍可直接快速配对。此轮优化未发布，以下下载链接仍指向现有正式版。开发者可阅读 [小程序候选版指南](docs/development/微信小程序候选版.md) 和 [全端体验检查报告](docs/testing/全端体验检查报告.md) 查看构建方式与实测边界。
+
 所有端统一版本 **v1.2.2**。macOS：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
 
 以下链接对应 v1.2.2。只需选择一种对应平台的电脑端安装包和一个 APK，也可以下载[Windows 与 Android 组合包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt)。

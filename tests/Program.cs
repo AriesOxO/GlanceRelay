@@ -3,6 +3,10 @@ using System.Text;
 using System.Text.Json;
 using PulseDesk;
 
+if (args.Contains("--experience-qr"))
+{ Console.WriteLine(Convert.ToBase64String(QRCoder.PngByteQRCodeHelper.GetQRCode(Console.In.ReadToEnd(), QRCoder.QRCodeGenerator.ECCLevel.M, 7))); return; }
+if (args.Contains("--pairing-fixture")) { await PairingFixture.RunAsync(); return; }
+
 if (args.Contains("--mini-fixture") || args.Contains("--mini-live-fixture"))
 { await MiniProgramFixture.RunAsync(args.Contains("--mini-live-fixture")); return; }
 

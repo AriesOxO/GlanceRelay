@@ -109,8 +109,25 @@ internal sealed class BleServer
                 {
                     Log.Write("小程序 BLE 客户端请求认证挑战");
                     if (peer.Session != null) throw new InvalidDataException("会话重复初始化");
-                    peer.Session = new MiniSession(config); peer.ChallengedAt = DateTimeOffset.UtcNow;
+                    peer.Session = new MiniSession(config, true); peer.ChallengedAt = DateTimeOffset.UtcNow;
                     await Send(peer, peer.Session.Challenge, stopping);
+                }
+                else if (json.RootElement.GetProperty("type").GetString() == "pairRequest")
+                {
+                    if (peer.Session == null || peer.Session.Authenticated || DateTimeOffset.UtcNow - peer.ChallengedAt > TimeSpan.FromSeconds(10)) throw new InvalidDataException("连接申请状态无效");
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+                    var endpoint = $"http://127.0.0.1:{Configuration.LocalPort}/api/pairing/requests";
+                    using var response = await http.PostAsJsonAsync(endpoint, json.RootElement.Clone(), Configuration.JsonOptions, stopping);
+                    response.EnsureSuccessStatusCode(); var pending = await response.Content.ReadFromJsonAsync<JsonElement>(Configuration.JsonOptions, stopping);
+                    await Send(peer, new { type = "pairPending", request = pending }, stopping);
+                    var id = pending.GetProperty("id").GetString()!;
+                    try {
+                        while (!peer.Closed && !stopping.IsCancellationRequested) {
+                            var result = await http.GetFromJsonAsync<JsonElement>(endpoint + "/" + id, Configuration.JsonOptions, stopping);
+                            if (result.GetProperty("state").GetString() != "pending") { await Send(peer, new { type = "pairResult", request = result }, stopping); break; }
+                            await Task.Delay(500, stopping);
+                        }
+                    } finally { if (peer.Closed) { try { await http.PostAsync(endpoint + "/" + id + "/cancel", null, stopping); } catch { } } }
                 }
                 else
                 {

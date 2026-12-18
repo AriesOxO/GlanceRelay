@@ -14,6 +14,7 @@ public sealed class BluetoothServer : IDisposable
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
     private Process? helper;
     private int clients;
+    public PairingRequests? PairingRequests { get; set; }
     public string? Address { get; private set; }
     public bool Available { get; private set; }
     public string Status { get; private set; } = "蓝牙初始化中";
@@ -85,9 +86,13 @@ public sealed class BluetoothServer : IDisposable
                 using var stream = client.GetStream();
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
                 var serverNonce = RandomNumberGenerator.GetBytes(32);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "challenge", protocol = 1, serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce) }, Configuration.JsonOptions));
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "challenge", protocol = 1, serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce), pairingRequestProtocol = PairingRequests != null ? 1 : 0 }, Configuration.JsonOptions));
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(10000);
                 using var auth = JsonDocument.Parse(await ReadLineAsync(stream, 2048, timeout.Token));
+                if (auth.RootElement.GetProperty("type").GetString() == "pairRequest" && PairingRequests != null) {
+                    await PairingRequests.HandleStreamAsync(auth.RootElement, "bluetooth", message => writer.WriteLineAsync(JsonSerializer.Serialize(message, Configuration.JsonOptions)), ct, stream);
+                    return;
+                }
                 var clientNonce = Convert.FromBase64String(auth.RootElement.GetProperty("nonce").GetString()!);
                 var proof = Convert.FromBase64String(auth.RootElement.GetProperty("proof").GetString()!);
                 var key = Convert.FromBase64String(config.Token);

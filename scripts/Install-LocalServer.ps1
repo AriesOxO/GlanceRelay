@@ -62,6 +62,10 @@ try {
     }
     $taskInstaller = Join-Path $env:WINDIR 'System32\msiexec.exe'
     $taskArguments = @('/i',('"' + $taskPackage + '"'),'/qn','/norestart',('APPDIR="' + $taskInstallDirectory + '"'),'/l*v',('"' + $taskLog + '"'))
+    if ($taskPrevious.DisplayVersion -eq $taskManifest.version -and $taskPrevious.PSChildName -eq $taskManifest.productCode) {
+        # 本地修复保持产品版本，强制刷新同版本文件，避免 MSI 维护模式保留旧界面。
+        $taskArguments += @('REINSTALL=ALL','REINSTALLMODE=amus')
+    }
     $taskInstall = Start-Process -FilePath $taskInstaller -ArgumentList $taskArguments -WindowStyle Hidden -PassThru -Wait
     if ($taskInstall.ExitCode -notin 0,3010) { throw ('MSI 安装失败，退出码：' + $taskInstall.ExitCode) }
     $taskResult.installerExitCode = $taskInstall.ExitCode

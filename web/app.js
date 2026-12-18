@@ -61,6 +61,7 @@
     if (native && value.state === 'connected' && previousState !== 'connected') notify(value.message || '电脑连接成功');
     if (value.state === 'offline') { receivedAt = null; render(null); if (window.PulseFeatures) window.PulseFeatures.render(null, history); }
     updateFreshness();
+    if (window.PulsePairingUI) window.PulsePairingUI.updateState(value, configuration);
   }
   function onConfiguration(value) {
     configuration = value;
@@ -69,6 +70,7 @@
     if (value && latest && value.serverId !== latest.serverId) { latest = null; receivedAt = null; render(null); }
     byId('welcome').classList.toggle('hidden', !!value);
     if (value) {
+      text('discovered-list',''); text('bluetooth-devices','');
       text('computer-name', value.name || '我的电脑');
       byId('host-input').value = value.host || '';
       byId('bluetooth-input').value = value.bluetoothAddress || '';
@@ -76,7 +78,10 @@
       byId('pairing-input').value = '';
       refreshChoices();
       setMessage('配对信息已保存，正在连接电脑。');
+    } else {
+      text('computer-name','等待连接电脑'); byId('host-input').value='';byId('bluetooth-input').value='';byId('pairing-input').value='';
     }
+    if (window.PulsePairingUI) window.PulsePairingUI.updateState({ state: currentState }, configuration);
   }
   function onSample(value) {
     if (!history.append(value)) return;
@@ -265,7 +270,7 @@
     document.querySelector('.settings-tabs .active').focus();
     renderAbout();
   }
-  function back() { if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; byId('settings').classList.add('hidden');
+  function back() { if (window.PulsePairingUI && window.PulsePairingUI.back()) return true; if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; byId('settings').classList.add('hidden');
     if (opener) opener.focus();
     return true; } return window.PulseFeatures ? window.PulseFeatures.back() : false; }
   function selectTab(name) { document.querySelectorAll('.tab-content').forEach(element => element.classList.toggle('hidden', element.id !== 'tab-' + name)); document.querySelectorAll('[data-tab]').forEach(button => {
@@ -289,7 +294,11 @@
     const parent = byId('discovered-list'); parent.textContent = '';
     if (showSettings && !byId('tab-connection').classList.contains('hidden')) document.querySelector('.settings-body').scrollTop = 0;
     if (!devices.length) { empty(parent, '未发现电脑。请确认采集端已启动、防火墙允许局域网访问；也可以直接扫码。'); return; }
-    devices.forEach(device => { const button = document.createElement('button'); button.textContent = device.name + ' · ' + device.host + (device.bluetoothAvailable ? ' · 蓝牙可用' : ''); button.addEventListener('click', () => { byId('host-input').value = device.host; byId('host-input').scrollIntoView({block:'center'}); notify('已选择电脑地址；首次连接仍需扫描该电脑的配对二维码。'); }); parent.append(button); });
+    devices.forEach(device => { const button = document.createElement('button'); button.textContent = device.name + ' · ' + device.host + (device.bluetoothAvailable ? ' · 蓝牙可用' : '') + ' · 连接'; button.addEventListener('click', () => {
+      if(native && configuration && configuration.serverId===device.serverId && currentState!=='error') { byId('host-input').value=device.host;byId('mode-input').value='wifi';saveConnection();back();return; }
+      if (native && window.PulsePairingUI && window.PulsePairingUI.request(Object.assign({}, device, { transport: 'wifi' }))) return;
+      byId('host-input').value = device.host; byId('connection-details').open = true; byId('host-input').scrollIntoView({block:'center'}); notify('已选择电脑地址；请更新手机端后使用连接申请，或扫码配对。');
+    }); parent.append(button); });
   }
   function onBluetoothDiscovery(result) {
     byId('bluetooth-discover-button').disabled = !!result.scanning;
@@ -299,6 +308,8 @@
       const button = document.createElement('button');
       button.textContent = (device.name || '未命名蓝牙设备') + ' · ' + device.address + (device.configured ? ' · 已保存电脑' : device.paired ? ' · 已配对' : '') + (device.nearby ? ' · 附近发现' : '');
       button.addEventListener('click', () => {
+        if (native && !device.configured && window.PulsePairingUI && window.PulsePairingUI.request(Object.assign({}, device, { transport: 'bluetooth' }))) return;
+        byId('connection-details').open = true;
         byId('bluetooth-input').value = device.address;
         byId('mode-input').value = 'bluetooth';
         byId('mode-input').dispatchEvent(new Event('change'));
@@ -435,12 +446,12 @@
       access.className = 'outline-button hidden';
       access.textContent = '显示 Wi-Fi 名称 · 需要精确位置权限并开启定位';
       access.onclick = () => Android.requestWifiName();
-      actions.before(byId('mobile-status'), access);
+      byId('connection-details').append(access);
       setInterval(() => { if (!document.hidden) refreshLinkName(); }, 5000);
       document.addEventListener('visibilitychange', refreshLinkName);
       actions.after(byId('discovered-list'));
       byId('mobile-status').classList.remove('hidden');
-      text('welcome-pair', '更多连接方式');
+      text('welcome-pair', '发现附近电脑');
       byId('quick-scan').classList.remove('hidden');
       byId('bluetooth-discover-button').classList.remove('hidden');
       byId('quick-scan').onclick = () => Android.scanQr();
@@ -453,7 +464,7 @@
     }
     const showAbout = location.hash === '#about';
     const showPairing = location.hash === '#connect';
-    window.Pulse = { refreshChoices, onState, onConfiguration, onSample, onDiscovery, onBluetoothDiscovery, onPermissionMessage: value => notify(value.message, true), openSettings, back, notify, redraw: () => cutout ? placeCutout() : charts(), getSnapshot: () => latest };
+    window.Pulse = { refreshChoices, onState, onConfiguration, onSample, onDiscovery, onBluetoothDiscovery, onPairingRequest: value => window.PulsePairingUI && window.PulsePairingUI.onRequest(value), onPermissionMessage: value => notify(value.message, true), openSettings, back, notify, redraw: () => cutout ? placeCutout() : charts(), getSnapshot: () => latest };
     const theme = pref('theme', 'dark'), accent = pref('accent', 'mint'); byId('theme-input').value = ['dark','light','oled'].includes(theme) ? theme : 'dark'; byId('accent-input').value = ['mint','blue','amber'].includes(accent) ? accent : 'mint'; byId('compact-input').checked = pref('compact', 'false') === 'true'; byId('burn-in-input').checked = pref('burn-in', 'true') === 'true'; appearance();
     ['pair-button', 'welcome-pair', 'connection-button'].forEach(id => byId(id).addEventListener('click', () => { selectTab('connection'); openSettings(); }));
     byId('settings-button').addEventListener('click', () => { selectTab('appearance'); openSettings(); });
@@ -476,7 +487,7 @@
     byId('disconnect-button').addEventListener('click', () => { if (native) window.Android.disconnect(); else { browserGeneration++; if (abort) abort.abort(); onState({ state: 'offline', message: '已断开连接' }); } });
     byId('discover-button').addEventListener('click', () => { if (native) { byId('discover-button').disabled = true; text('discovered-list', '正在查找同一局域网中的电脑…'); window.Android.discover(); } else setMessage('请在手机应用中发现局域网电脑。'); });
     byId('bluetooth-discover-button').addEventListener('click', () => { if (native && window.Android.discoverBluetooth) { byId('bluetooth-discover-button').disabled = true; text('bluetooth-devices', '正在扫描附近蓝牙设备…'); window.Android.discoverBluetooth(); } });
-    byId('copy-pairing').addEventListener('click', async () => { const pairing = localPairingText; try { await navigator.clipboard.writeText(pairing); notify('配对信息已复制，请只发送到自己的手机。'); } catch (_) { byId('pairing-input').parentElement.classList.remove('hidden'); byId('pairing-input').value = pairing; byId('pairing-input').select(); setMessage('请复制已选中的完整配对信息。'); } });
+    byId('copy-pairing').addEventListener('click', async () => { const pairing = localPairingText; try { await navigator.clipboard.writeText(pairing); notify('配对信息已复制，请只发送到自己的手机。'); } catch (_) { byId('connection-details').classList.remove('hidden'); byId('connection-details').open = true; byId('pairing-input').parentElement.classList.remove('hidden'); byId('pairing-input').value = pairing; byId('pairing-input').select(); setMessage('请复制已选中的完整配对信息。'); } });
     byId('qr-image').addEventListener('error', () => notify('二维码加载失败，可复制配对信息', true));
     byId('theme-input').addEventListener('change', appearance); byId('accent-input').addEventListener('change', appearance); byId('compact-input').addEventListener('change', appearance);
     byId('burn-in-input').addEventListener('change', () => { savePref('burn-in', String(byId('burn-in-input').checked)); byId('protection-input').checked = byId('burn-in-input').checked; byId('protection-input').dispatchEvent(new Event('change')); });
@@ -525,6 +536,7 @@
       requestWakeLock(); document.addEventListener('visibilitychange', requestWakeLock); document.addEventListener('pointerdown', requestWakeLock, { passive: true });
     }
     render(null); charts();
+    if (window.PulsePairingUI) window.PulsePairingUI.init({ native, getConfiguration: () => configuration, getLocalToken: () => localConfigToken, getState: () => currentState, selectTab, openSettings });
     if (showAbout) { selectTab('about'); openSettings(); }
     if (showPairing && !native) { selectTab('connection'); openSettings(); }
     setupReleaseChecks();

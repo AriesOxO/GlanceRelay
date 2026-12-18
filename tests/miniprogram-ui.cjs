@@ -28,13 +28,17 @@ function runtime(modules, template, pageSource) {
       bleWrite: '4f903ce3-e2d0-4e3e-9b4b-f79be9027733', bleNotify: '4f903ce3-e2d0-4e3e-9b4b-f79be9027734' } };
   const saved = new Map(); const sockets = []; let definition; let page;
   const api = {
-    authSetting: {}, authorizationRequests: 0, settingsOpened: 0,
+    authSetting: {}, authorizationRequests: 0, settingsOpened: 0, scanRequests: 0,
     getSetting(options) { options.success({ authSetting: this.authSetting }); },
     authorize(options) { this.authorizationRequests++; this.authSetting[options.scope] = true; options.success({}); },
     openSetting(options) { this.settingsOpened++; this.authSetting['scope.bluetooth'] = true; options.success({ authSetting: this.authSetting }); },
     getStorageSync: name => saved.get(name), setStorageSync: (name, value) => saved.set(name, value), removeStorageSync: name => saved.delete(name),
     setKeepScreenOn() {}, getWindowInfo: () => ({ pixelRatio: devicePixelRatio }), showToast: options => { window.lastToast = options.title; },
-    showModal: options => options.success({ confirm: true }), scanCode: options => options.success({ result: JSON.stringify(pairing) }),
+    showModal: options => options.success({ confirm: true }), scanCode: options => { api.scanRequests++; options.success({ result: JSON.stringify(pairing) }); },
+    createUDPSocket() {
+      let handler,closed=false;
+      return {onMessage(fn){handler=fn;},onError(){},bind(){},send(){setTimeout(()=>{if(!closed)handler({message:B.buffer(B.utf8(JSON.stringify({protocol:1,os:'windows',serverId:pairing.serverId,name:pairing.name,miniProgramPort:47633,pairingRequestProtocol:1}))),remoteInfo:{address:'127.0.0.1'}});},0);},close(){closed=true;}};
+    },
     getRandomValues: options => options.success({ randomValues: crypto.getRandomValues(new Uint8Array(options.length)).buffer }),
     onNeedPrivacyAuthorization() {}, offNeedPrivacyAuthorization() {}, openPrivacyContract() {},
     createSelectorQuery() { return { in() { return this; }, selectAll() { return this; }, fields() { return this; }, exec(callback) {
@@ -43,9 +47,16 @@ function runtime(modules, template, pageSource) {
     createTCPSocket() {
       let timer; let closed = false; let sequence = 0; let counter = 0;
       const socket = { onMessage: fn => { socket.message = fn; }, onError: fn => { socket.error = fn; }, onClose: fn => { socket.closedEvent = fn; },
-        connect() { setTimeout(() => emit({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce) }), 0); },
+        connect() { setTimeout(() => emit({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce), pairingRequestProtocol: 1 }), 0); },
         write(bytes) {
           const auth = JSON.parse(B.text(new Uint8Array(bytes))); const clientNonce = B.unbase64(auth.nonce);
+          if(auth.type==='pairRequest'){
+            const privateKey=new Uint8Array(32).fill(9),serverPublic=B.concat(Uint8Array.from('3059301306072a8648ce3d020106082a8648ce3d030107034200'.match(/../g),v=>parseInt(v,16)),G.p256.getPublicKey(privateKey,false));
+            const clientPublic=B.unbase64(auth.publicKey),label=B.utf8('GR-PAIR-1'),code=B.hex(G.sha256(B.concat(label,clientPublic,clientNonce,serverPublic))).slice(0,12).toUpperCase();
+            const pending={id:'a'.repeat(40),code,state:'pending',serverPublicKey:B.base64(serverPublic)};emit({type:'pairPending',request:pending});
+            api.approvePairing=()=>{const shared=G.p256.getSharedSecret(privateKey,clientPublic.slice(26),false).slice(1,33),key=G.sha256(B.concat(label,clientNonce,shared,clientPublic,serverPublic)),nonce=new Uint8Array(12).fill(7);
+              emit({type:'pairResult',request:Object.assign({},pending,{state:'approved',envelope:{serverPublicKey:pending.serverPublicKey,nonce:B.base64(nonce),ciphertext:B.base64(G.gcm(key,nonce,B.utf8('GR-PAIR-1:'+pending.id+':'+code)).encrypt(B.utf8(JSON.stringify(pairing))))}})});};return;
+          }
           if (!B.equal(B.unbase64(auth.proof), P.proof(key, 'PD2-client', serverNonce, clientNonce))) return socket.error();
           const sessionKey = P.proof(key, 'PD2-session', serverNonce, clientNonce);
           emit({ type: 'welcome', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, proof: B.base64(P.proof(key, 'PD2-server', clientNonce, serverNonce)) });
@@ -126,8 +137,17 @@ async function main() {
     check(await page.evaluate(() => window.previewAPI.authorizationRequests === 1), '首次进入自动申请蓝牙权限');
     check(await page.getByText('让手机成为电脑仪表盘', { exact: true }).isVisible(), '未配对显示操作入口');
     check(await page.locator('.brand-icon').evaluate(node => node.complete && node.naturalWidth === 144), '项目图标正常加载');
-    await page.getByRole('button', { name: '扫描电脑配对二维码', exact: true }).click();
+    await page.getByRole('button', { name: '发现附近电脑', exact: true }).click();
+    await page.waitForFunction(() => window.previewPage.data.discoveredDevices.length === 1);
+    check(await page.locator('.discovered-device').isVisible(), '无需扫码即可发现电脑');
+    await page.locator('.discovered-device').click(); await page.waitForFunction(() => window.previewPage.data.pairingRequestState === 'pending');
+    check(await page.locator('.request-code').isVisible() && await page.evaluate(() => !window.previewPage.data.hasPairing), '等待电脑确认时不提前保存配对');
+    await page.evaluate(() => window.previewAPI.approvePairing());
     await page.waitForFunction(() => window.previewPage.data.state === 'connected');
+    check(await page.evaluate(() => window.previewAPI.scanRequests === 0 && window.previewPage.data.hasPairing), '电脑同意后自动配对并连接，无需扫描');
+    await page.getByRole('button',{name:'设置',exact:true}).click();await page.getByRole('button',{name:'发现其他电脑',exact:true}).click();await page.waitForFunction(()=>window.previewPage.data.discoveredDevices.length===1);
+    await page.locator('.discovered-device').click();await page.waitForFunction(()=>window.previewPage.data.state==='connected');
+    check(await page.evaluate(()=>!window.previewPage.data.showPairingRequest&&!window.previewPage.data.showSettings),'已配对电脑发现后直接重连，无需重复申请');
     check(await page.locator('.cpu .metric-value').textContent() === '0%', '认证后页面显示真实零值');
     check(await page.locator('.cpu .card-header .muted').textContent() === '— °C', '缺失温度显示破折号');
     for (const [width, height] of [[844, 390], [880, 360], [720, 320], [568, 280]]) {

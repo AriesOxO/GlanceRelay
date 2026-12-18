@@ -27,6 +27,10 @@ using var collector = new Collector(config);
 using var bluetooth = new BluetoothServer(config, collector);
 var server = new Server(config, collector, bluetooth, certificate);
 server.RequestUpdate = MacUpdates.Request;
+server.PairingRequests.Changed = () => {
+    var path = Path.Combine(Configuration.StateDirectory, "pairing-request");
+    File.WriteAllText(path, "pending"); if (OperatingSystem.IsMacOS()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+};
 var services = new[] { collector.RunAsync(stop.Token), server.RunAsync(stop.Token), server.DiscoverAsync(stop.Token), bluetooth.RunAsync(stop.Token) };
 var exitCode = 0;
 try { await await Task.WhenAny(services); }

@@ -11,6 +11,7 @@
   <script src="core.js" defer></script>
   <script src="features.js" defer></script>
   <script src="protection.js" defer></script>
+  <script src="pairing.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -21,7 +22,7 @@
         <div class="identity"><span class="eyebrow">屏脉 · 系统监控</span><h1 id="computer-name">等待连接电脑</h1></div>
         <div class="header-right"><button id="connection-button" class="status-pill"><i id="status-dot"></i><span id="connection-label">未配对</span></button><time id="clock">--:--</time><button id="pair-button" aria-label="配对" class="text-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4m-7-1v1m7-7v1"/></svg><span id="pair-button-label">配对</span></button><button id="fullscreen-button" class="icon-button" aria-label="全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="settings-button" class="icon-button" aria-label="打开设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span>设置</span></button></div>
       </header>
-      <div id="message-bar" class="message-bar"><span id="message">扫描电脑面板上的二维码，开始监控</span><span id="freshness">等待数据</span></div>
+      <div id="message-bar" class="message-bar"><span id="message">发现电脑并申请连接，或扫码快速配对</span><span id="freshness">等待数据</span></div>
       <main class="dashboard" id="dashboard">
         <section class="card primary cpu-card" data-card="cpu">
           <div class="card-heading"><h2><i class="metric-dot cpu-dot"></i>处理器</h2><span id="cpu-temperature" class="temperature">— °C</span></div>
@@ -62,20 +63,24 @@
     </div>
   </div>
   <div id="welcome" class="welcome-overlay">
-    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>在电脑托盘打开「监控与配对面板」，扫描二维码查看实时性能。</p><button id="quick-scan" class="solid-button hidden">扫码连接</button><button id="welcome-pair" class="solid-button">连接我的电脑</button><small>请先在电脑上启动屏脉</small></div>
+    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>发现附近电脑并申请连接，在电脑端同意后查看实时性能。也可以扫码快速配对。</p><button id="quick-scan" class="solid-button hidden">扫码连接</button><button id="welcome-pair" class="solid-button">连接我的电脑</button><small>请先在电脑上启动屏脉</small></div>
   </div>
   <div id="settings" class="modal-overlay hidden">
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="settings-header"><div><span class="eyebrow">屏脉</span><h2 id="settings-title">设置与连接</h2></div><button id="close-settings" class="icon-button" aria-label="关闭设置">✕</button></div>
+      <div class="settings-header"><div><h2 id="settings-title">设置</h2><span class="settings-subtitle">调整连接与仪表盘</span></div><button id="close-settings" class="outline-button" aria-label="关闭设置">完成</button></div>
       <nav class="settings-tabs" aria-label="设置分类"><button data-tab="connection" class="active">连接</button><button data-tab="cards">卡片</button><button data-tab="appearance">主题</button><button data-tab="protection">护屏</button><button data-tab="about">关于</button></nav>
       <div class="settings-body">
         <div id="tab-connection" class="tab-content">
-          <div id="mobile-status" role="status" class="hidden"></div><div id="desktop-pairing" class="desktop-pairing hidden"><img id="qr-image" alt="手机配对二维码"><div><h3>用手机扫码配对</h3><p>在 Android 版屏脉或微信小程序中点击扫描电脑配对二维码。</p><button id="copy-pairing" class="outline-button">复制配对信息</button></div></div>
-          <div class="action-row"><button id="scan-button" class="solid-button">扫描二维码</button><button id="discover-button" class="outline-button">发现局域网电脑</button><button id="bluetooth-discover-button" class="outline-button hidden">查找蓝牙服务端</button><button id="reconnect-button" class="outline-button">重新连接</button><button id="permissions-button" class="outline-button hidden">应用权限</button></div>
+          <div id="pairing-requests" class="pairing-requests hidden" aria-live="polite"></div>
+          <div id="mobile-status" role="status" class="hidden"></div><div id="desktop-pairing" class="desktop-pairing hidden"><button id="enlarge-qr" class="qr-button" aria-label="放大手机配对二维码"><img id="qr-image" alt="手机配对二维码"></button><div><h3>连接你的手机</h3><p id="pairing-instructions">手机发现电脑后可申请连接，电脑确认后即可使用。也可以扫码快速配对。</p><div class="qr-actions"><button id="copy-pairing" class="outline-button">复制配对信息</button><button id="view-qr" class="text-button">放大二维码</button></div></div></div>
+          <div class="action-row connection-main-actions"><button id="discover-button" class="solid-button">发现附近电脑</button><button id="bluetooth-discover-button" class="outline-button hidden">查找蓝牙电脑</button><button id="scan-button" class="outline-button">扫描二维码</button><button id="reconnect-button" class="solid-button">重新连接</button><button id="disconnect-button" class="outline-button">断开</button></div>
+          <p id="connection-feedback" role="status" class="connection-feedback hidden"></p>
+          <div aria-live="polite" id="discovered-list" class="discovered-list"></div><div aria-live="polite" id="bluetooth-devices" aria-label="附近屏脉服务端" class="discovered-list"></div>
+          <details id="connection-details" class="connection-details"><summary>连接其他电脑与高级设置</summary><div class="discovery-actions action-row"></div><button id="permissions-button" class="outline-button hidden">应用权限</button>
           <label class="field">配对信息<textarea id="pairing-input" rows="2" placeholder="粘贴电脑端复制的完整配对信息；已配对时可以留空"></textarea></label>
-          <div class="form-row"><label class="field">连接方式<select id="mode-input"><option value="auto">自动 · 优先 Wi-Fi，蓝牙备用</option><option value="wifi">仅局域网 Wi-Fi</option><option value="bluetooth">仅蓝牙</option></select></label><label class="field">电脑局域网地址<input id="host-input" placeholder="扫码后自动填入"></label></div>
-          <div class="form-row"><label class="field">电脑蓝牙地址<input id="bluetooth-input" placeholder="扫码后自动填入"></label><button id="save-connection" class="solid-button save-button">保存并连接</button><button id="disconnect-button" class="outline-button save-button">断开</button></div>
-          <p id="settings-message" class="settings-message">配对信息包含私密密钥，请只在自己的设备间传递。</p><div aria-live="polite" id="discovered-list" class="discovered-list"></div><div aria-live="polite" id="bluetooth-devices" aria-label="附近屏脉服务端" class="discovered-list"></div>
+          <div class="form-row"><label class="field">连接方式<select id="mode-input"><option value="auto">自动 · 优先 Wi-Fi，蓝牙备用</option><option value="wifi">仅局域网 Wi-Fi</option><option value="bluetooth">仅蓝牙</option></select></label><label class="field">电脑局域网地址<input id="host-input" placeholder="配对后自动填入"></label></div>
+          <div class="form-row"><label class="field">电脑蓝牙地址<input id="bluetooth-input" placeholder="配对后自动填入"></label><button id="save-connection" class="solid-button save-button">保存并连接</button></div>
+          </details><p id="settings-message" class="settings-message">首次连接可在手机发现电脑后申请，二维码是快捷方式。</p>
         </div>
         <div id="tab-cards" class="tab-content hidden"><div class="form-row"><label class="field">卡片组合<select id="card-preset"><option value="all">综合监控</option><option value="performance">CPU / GPU / 内存</option><option value="storage">网络 / 磁盘 / 进程</option><option value="custom">自定义布局</option></select></label><button id="reset-cards" class="outline-button">恢复默认布局</button></div><p class="settings-message">点击卡片翻转查看详情。每个位置可切换卡片，字体和显示状态独立保存。</p><div id="card-settings-list"></div></div>
         <div id="tab-appearance" class="tab-content hidden">
@@ -113,6 +118,8 @@
     </section>
     <div id="picker" class="hidden" role="group"><div id="picker-options"></div></div>
   </div>
+  <dialog id="pair-request-dialog" aria-labelledby="pair-request-title"><h3 id="pair-request-title">等待电脑确认</h3><p id="pair-request-message"></p><code id="pair-request-code"></code><p class="settings-message">请在电脑端核对相同申请码，再选择同意连接。</p><div class="dialog-actions"><button id="pair-request-cancel" class="outline-button">取消申请</button><button id="pair-request-retry" class="solid-button hidden">重新申请</button></div></dialog>
+  <dialog id="qr-dialog" aria-labelledby="qr-dialog-title"><div class="settings-header"><h3 id="qr-dialog-title">扫码快速配对</h3><button id="close-qr" class="outline-button">完成</button></div><img id="large-qr-image" alt="放大的手机配对二维码"><p class="settings-message">将完整二维码放入手机取景框，保持稳定并避开反光。</p></dialog>
   <dialog id="update-dialog" aria-labelledby="update-title" aria-describedby="update-copy">
     <div class="about-brand"><img src="icon.svg" width="42" height="42" alt=""><h3 id="update-title">发现新版本</h3></div>
     <p id="update-copy"></p>

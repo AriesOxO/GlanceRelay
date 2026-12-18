@@ -188,6 +188,7 @@ async function main() {
     const module = { exports: {} }; vm.runInNewContext(fs.readFileSync(path.resolve('miniprogram/lib/crypto.js'), 'utf8'), {
       module, exports: module.exports, Uint8Array, Uint32Array, Int32Array, ArrayBuffer, DataView });
     const data = Uint8Array.from([1, 2, 3]); const nonce = new Uint8Array(12); const aad = B.utf8('PD1');
+    assert.equal(module.exports.p256.getPublicKey(key,false).length,65);
     const cipher = module.exports.gcm(key, nonce, aad).encrypt(data);
     assert.deepEqual(module.exports.gcm(key, nonce, aad).decrypt(cipher), data);
     assert.equal(B.hex(module.exports.hmac(module.exports.sha256, key, data)), crypto.createHmac('sha256', key).update(data).digest('hex'));

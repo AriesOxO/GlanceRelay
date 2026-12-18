@@ -24,3 +24,4 @@ Android 无广告、统计或云端 SDK。ZXing 的许可声明在 Android 设�
 PawnIO 安装器保持官方签名且未修改，安装时使用官方正常模式，不选择非受限版本。项目不修改驱动或其模块。Playwright 仅作为开发测试依赖，不进入运行时发行包。
 
 小程序的 noble 原始 MIT 许可位于 `miniprogram/licenses/`，构建时从锁定版本的 npm 包复制。esbuild 0.25.12 仅作为开发构建依赖，不进入小程序运行时。BLE 组件通过 Windows SDK 的 C#/WinRT 投影调用系统接口，保留发布目录中微软附带的许可文件。
+微信小程序连接申请新增 `@noble/curves` 1.9.7（MIT），用于 P-256 临时密钥交换。许可随小程序候选包保留在 `miniprogram/licenses/noble-curves-MIT.txt`。

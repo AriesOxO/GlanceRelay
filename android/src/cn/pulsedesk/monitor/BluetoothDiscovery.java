@@ -70,7 +70,7 @@ final class BluetoothDiscovery {
                 if (BluetoothAdapter.checkBluetoothAddress(address)) {
                     add(adapter.getRemoteDevice(address), Short.MIN_VALUE, false);
                     JSONObject target = devices.get(address);
-                    if (target != null) { target.put("configured", true); target.put("name", configuration.optString("name", "已配对电脑")); }
+                    if (target != null) { target.put("configured", true); target.put("name", configuration.optString("name", "已配对电脑")); servers.add(address); }
                 }
             }
             IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_FOUND);
@@ -80,7 +80,7 @@ final class BluetoothDiscovery {
             else activity.registerReceiver(receiver, filter);
             registered = true;
             inquiry = adapter.startDiscovery(); scanning = inquiry;
-            if (!inquiry) { stop(); report("无法开始扫描，请确认蓝牙和附近设备权限已开启。"); return; }
+            if (!inquiry) { stop(); report(servers.isEmpty() ? "无法开始扫描，请在应用前台确认蓝牙权限；Android 11 及以下还需开启系统定位。" : "附近扫描暂不可用，已保存的电脑仍可连接；可在前台开启系统定位后重试扫描。"); return; }
             report("正在查找附近屏脉服务端…Mac 请打开系统蓝牙设置，保持电脑可被发现。");
             main.postDelayed(inquiryTimeout, 15000);
         } catch (Exception error) { stop(); report("蓝牙扫描失败，请检查附近设备权限；Android 11 及以下还需开启定位。"); }

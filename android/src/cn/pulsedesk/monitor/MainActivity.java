@@ -34,6 +34,7 @@ import javax.crypto.spec.GCMParameterSpec;
 public class MainActivity extends Activity {
     private WebView web;
     private ConnectionManager connection;
+    private final PairingClient pairingClient = new PairingClient(this);
     private SharedPreferences preferences;
     private JSONObject configuration;
     private final AppUpdate updates = new AppUpdate(this);
@@ -113,7 +114,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immerse(); }
     @Override protected void onResume() { super.onResume(); foreground = true; updates.resume(); immerse(); if (web != null) { web.onResume(); if (pageReady) web.evaluateJavascript("window.PulseProtection && PulseProtection.resume()", null); } if (pageReady && configuration != null && connectionWanted) connection.start(configuration); }
-    @Override protected void onPause() { foreground = false; updates.pause(); bluetoothDiscovery.stop(); connection.stop(); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onPause() { foreground = false; updates.pause(); pairingClient.cancel(); bluetoothDiscovery.stop(); connection.stop(); if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { connection.destroy(); web.removeJavascriptInterface("Android"); web.destroy(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (pageReady) acceptDebugIntent(intent); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.Pulse ? Pulse.back() : false", value -> { if ("false".equals(value)) MainActivity.super.onBackPressed(); }); }
@@ -185,6 +186,7 @@ public class MainActivity extends Activity {
             if (foreground) connection.start(parsed);
         } catch (Exception e) { state("error", "", e instanceof IllegalArgumentException ? e.getMessage() : "配对信息解析失败，请重新扫码或粘贴完整内容", 0); }
     }
+    void saveApprovedPairing(String input) { saveConfiguration(input); }
     private void persistConfiguration(JSONObject value) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, storageKey());
         byte[] encrypted = cipher.doFinal(value.toString().getBytes(StandardCharsets.UTF_8));
@@ -342,6 +344,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void discoverBluetooth() { runOnUiThread(() -> MainActivity.this.discoverBluetooth()); }
         @JavascriptInterface public void reconnect() { connectionWanted = true; if (configuration != null) connection.start(configuration); }
         @JavascriptInterface public void disconnect() { connectionWanted = false; connection.stop(); state("offline", "", "已断开连接", 0); }
+        @JavascriptInterface public void requestPairing(String device) { pairingClient.request(device); }
+        @JavascriptInterface public void cancelPairing() { pairingClient.cancel(); }
         @JavascriptInterface public void brightness(float value) { runOnUiThread(() -> setBrightness(value)); }
         @JavascriptInterface public void temporaryBrightness(float value) { runOnUiThread(() -> MainActivity.this.temporaryBrightness(value)); }
         @JavascriptInterface public void openPermissions() { runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName())))); }

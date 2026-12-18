@@ -83,6 +83,8 @@ jobs:
         run: npm run build:mini
       - name: 验证小程序协议与真实 TCP 服务
         run: node tests/miniprogram.test.cjs --skip-live
+      - name: 验证电脑确认配对与跨端加密
+        run: node tests/pairing-request.test.cjs
       - name: 为正式标签准备 Android 签名
         if: github.event_name != 'pull_request' && (needs.scope.outputs.release_tag != '' || github.ref == 'refs/heads/main')
         env:

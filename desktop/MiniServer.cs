@@ -12,10 +12,11 @@ public sealed class MiniServer
     private readonly TcpListener listener;
     private readonly HashSet<Task> handlers = new();
     private int clients;
+    private readonly PairingRequests? pairingRequests;
     public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
 
-    public MiniServer(Configuration configuration, Func<Snapshot?> getLatest, int port = Configuration.MiniProgramPort)
-    { config = configuration; latest = getLatest; listener = new TcpListener(IPAddress.Any, port); }
+    public MiniServer(Configuration configuration, Func<Snapshot?> getLatest, int port = Configuration.MiniProgramPort, PairingRequests? pairingRequests = null)
+    { config = configuration; latest = getLatest; listener = new TcpListener(IPAddress.Any, port); this.pairingRequests = pairingRequests; }
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -51,7 +52,7 @@ public sealed class MiniServer
                 client.NoDelay = true;
                 using var stream = client.GetStream();
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
-                var session = new MiniSession(config);
+                var session = new MiniSession(config, pairingRequests != null);
                 async Task Send(object message) => await writer.WriteLineAsync(
                     JsonSerializer.Serialize(message, Configuration.JsonOptions).AsMemory(), ct)
                     .WaitAsync(TimeSpan.FromSeconds(8), ct);
@@ -59,6 +60,12 @@ public sealed class MiniServer
                 using var authTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 authTimeout.CancelAfter(10000);
                 var line = await ReadLineAsync(stream, 4096, authTimeout.Token);
+                using (var request = JsonDocument.Parse(line)) {
+                    if (request.RootElement.GetProperty("type").GetString() == "pairRequest" && pairingRequests != null) {
+                        await pairingRequests.HandleStreamAsync(request.RootElement, (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "mini", Send, ct, stream);
+                        return;
+                    }
+                }
                 await Send(session.Authenticate(line));
                 long sequence = -1;
                 while (!ct.IsCancellationRequested)
