@@ -16,7 +16,7 @@ last_updated: 2026-12-18
 | 需求 | [扩展与兼容需求](requirements/扩展与兼容需求.md) | 已定型 |
 | 设计 | [架构与协议](design/架构与协议.md) | 已定型 |
 | 开发 | [构建与运行](development/构建与运行.md) | 已定型 |
-| 开发 | [macOS 构建与运行](development/macOS-构建与运行.md) | 双架构安装包 |
+| 开发 | [macOS 构建与运行](development/macOS-构建与运行.md) | 双架构安装包与 GitHub 自动发布 |
 | 测试 | [验证报告](testing/验证报告.md) | 已定型 |
 | 测试 | [macOS 验证报告](testing/macOS-验证报告.md) | 本机安装验证通过 |
 | 测试 | [兼容与交互验收](testing/兼容与交互验收.md) | 已定型 |

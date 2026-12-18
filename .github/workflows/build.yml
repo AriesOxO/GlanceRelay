@@ -5,13 +5,19 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '重新构建并发布已有 Mac 标签（如 v1.2.0）；留空仅构建'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-${{ github.workflow }}-${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.release_tag == '' }}
 
 jobs:
   scope:
@@ -19,23 +25,28 @@ jobs:
     outputs:
       windows_android: ${{ steps.platforms.outputs.windows_android }}
       macos: ${{ steps.platforms.outputs.macos }}
+      source_sha: ${{ steps.platforms.outputs.source_sha }}
+      release_tag: ${{ steps.platforms.outputs.release_tag }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
           persist-credentials: false
       - id: platforms
         env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
         run: |
           python3 - <<'PY'
-          import json, os
+          import json, os, re, subprocess
           from pathlib import Path
           config = json.loads(Path('package.json').read_text())
           platforms = config.get('releasePlatforms', ['windows', 'android'])
-          if os.environ['REF_TYPE'] == 'tag' and os.environ['REF_NAME'] != 'v' + config['version']:
+          tag = os.environ['RELEASE_TAG']
+          if tag and (not re.fullmatch(r'v\d+\.\d+\.\d+', tag) or tag != 'v' + config['version']):
               raise SystemExit('版本与标签不符')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('source_sha=' + subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), file=output)
+              print('release_tag=' + tag, file=output)
               print('windows_android=' + str('windows' in platforms or 'android' in platforms).lower(), file=output)
               print('macos=' + str('macos' in platforms).lower(), file=output)
           PY
@@ -129,6 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: ${{ needs.scope.outputs.source_sha }}
           persist-credentials: false
       - name: 验证共享前端
         run: |
@@ -148,3 +160,76 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+  publish_macos:
+    needs: [scope, macos]
+    if: needs.scope.outputs.macos == 'true' && needs.scope.outputs.release_tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.scope.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: GlanceRelay-macos-${{ github.run_id }}
+          path: verified
+      - name: 复核 GitHub 构建产物并自动发布 Mac 正式版
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.scope.outputs.release_tag }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+
+          def gh(*args):
+              return subprocess.check_output(['gh', *args], text=True)
+
+          tag = os.environ['RELEASE_TAG']
+          version = tag[1:]
+          directory = Path('verified')
+          packages = [f'GlanceRelay-{version}-macos-{arch}.pkg' for arch in ['arm64', 'x64']]
+          checksum = f'GlanceRelay-{version}-macos-SHA256SUMS.txt'
+          names = packages + [checksum]
+          if sorted(path.name for path in directory.iterdir()) != sorted(names):
+              raise SystemExit('构建产物必须恰好包含双架构安装包与 SHA-256 清单')
+          digests = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in names}
+          lines = (directory / checksum).read_text().splitlines()
+          expected = [digests[name] + '  ' + name for name in packages]
+          if sorted(lines) != sorted(expected):
+              raise SystemExit('安装包 SHA-256 校验失败')
+          notes = Path('.github') / (tag + '.md')
+          if not notes.is_file():
+              raise SystemExit('缺少发布说明')
+          releases = json.loads(gh('release', 'list', '--limit', '1000', '--json', 'tagName,isDraft'))
+          existing = next((release for release in releases if release['tagName'] == tag), None)
+          if existing and not existing['isDraft']:
+              raise SystemExit('版本已公开发布，拒绝覆盖')
+          title = '屏脉 GlanceRelay ' + tag + ' · macOS 服务端'
+          if existing:
+              draft = json.loads(gh('release', 'view', tag, '--json', 'assets'))
+              if any(asset['name'] not in names for asset in draft['assets']):
+                  raise SystemExit('草稿存在本次构建以外的资产')
+          else:
+              gh('release', 'create', tag, '--verify-tag', '--draft', '--title', title, '--notes-file', str(notes))
+          gh('release', 'upload', tag, *(str(directory / name) for name in names), '--clobber')
+          draft = json.loads(gh('release', 'view', tag, '--json', 'assets,isDraft'))
+          assets = draft['assets']
+          if not draft['isDraft'] or sorted(asset['name'] for asset in assets) != sorted(names):
+              raise SystemExit('远端草稿状态或资产数量不符')
+          for asset in assets:
+              path = directory / asset['name']
+              if asset['digest'] != 'sha256:' + digests[path.name] or asset['size'] != path.stat().st_size:
+                  raise SystemExit('远端安装包完整性校验失败：' + path.name)
+          gh('release', 'edit', tag, '--verify-tag', '--draft=false', '--latest', '--prerelease=false',
+             '--title', title, '--notes-file', str(notes))
+          release = json.loads(gh('release', 'view', tag, '--json', 'isDraft,url'))
+          if release['isDraft']:
+              raise SystemExit('发布未完成')
+          print('GitHub Actions 自动构建并发布成功：' + release['url'])
+          PY
