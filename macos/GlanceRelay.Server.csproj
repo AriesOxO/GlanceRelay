@@ -18,6 +18,7 @@
     <Compile Include="../desktop/BrowserSession.cs" Link="BrowserSession.cs" />
     <Compile Include="../desktop/Log.cs" Link="Log.cs" />
     <Compile Include="../desktop/Protocol.cs" Link="Protocol.cs" />
+    <Compile Include="../desktop/ReleaseCheck.cs" Link="ReleaseCheck.cs" />
     <Content Include="../web/**" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

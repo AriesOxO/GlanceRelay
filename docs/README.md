@@ -16,7 +16,7 @@ last_updated: 2026-12-19
 | 需求 | [扩展与兼容需求](requirements/扩展与兼容需求.md) | 已定型 |
 | 设计 | [架构与协议](design/架构与协议.md) | 已定型 |
 | 开发 | [构建与运行](development/构建与运行.md) | 全平台统一版本与发布 |
-| 开发 | [macOS 构建与运行](development/macOS-构建与运行.md) | 双架构安装包、蓝牙与 GitHub 自动发布 |
+| 开发 | [macOS 构建与运行](development/macOS-构建与运行.md) | 双架构安装包、应用图标、蓝牙与原生检查更新 |
 | 测试 | [验证报告](testing/验证报告.md) | 已定型 |
-| 测试 | [macOS 验证报告](testing/macOS-验证报告.md) | 本机安装验证通过 |
+| 测试 | [macOS 验证报告](testing/macOS-验证报告.md) | 1.2.2 本机安装与更新入口验证，待界面确认 |
 | 测试 | [兼容与交互验收](testing/兼容与交互验收.md) | 已定型 |

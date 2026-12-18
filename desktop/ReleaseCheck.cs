@@ -26,10 +26,15 @@ internal static class ReleaseCheck
 
     internal static string PackageSuffix()
     {
+        if (OperatingSystem.IsMacOS()) return System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture switch {
+            System.Runtime.InteropServices.Architecture.Arm64 => "macos-arm64.pkg",
+            System.Runtime.InteropServices.Architecture.X64 => "macos-x64.pkg",
+            _ => throw new PlatformNotSupportedException("不支持此 Mac 架构")
+        };
         var root = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         var lite = !File.Exists(Path.Combine(AppContext.BaseDirectory, "coreclr.dll"));
         var extension = ".exe";
-        if (root != null && File.Exists(Path.Combine(root.FullName, "Uninstall.json"))) {
+        if (OperatingSystem.IsWindows() && root != null && File.Exists(Path.Combine(root.FullName, "Uninstall.json"))) {
             using var metadata = JsonDocument.Parse(File.ReadAllText(Path.Combine(root.FullName, "Uninstall.json")));
             var code = Guid.Parse(metadata.RootElement.GetProperty("productCode").GetString()!);
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(

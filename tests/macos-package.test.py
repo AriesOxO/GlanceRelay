@@ -48,6 +48,9 @@ for architecture, native in [('arm64', 'arm64'), ('x64', 'x86_64')]:
         app = expanded / 'server.pkg/Payload/GlanceRelay.app'
         properties = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
         check(architecture + ' 应用版本与菜单栏入口', properties['CFBundleShortVersionString'] == version and properties['LSUIElement'])
+        icon = app / 'Contents/Resources' / properties.get('CFBundleIconFile', '')
+        check(architecture + ' 应用图标存在且完整', icon.is_file() and icon.read_bytes()[:4] == b'icns'
+              and icon.read_bytes() == (root / 'macos/GlanceRelay.icns').read_bytes())
         check(architecture + ' 蓝牙权限说明', bool(properties.get('NSBluetoothAlwaysUsageDescription')))
         for executable in ['MacOS/GlanceRelay', 'MacOS/GlanceRelay.Metrics', 'MacOS/GlanceRelay.Bluetooth', 'Resources/server/GlanceRelay.Server']:
             check(architecture + ' ' + Path(executable).name + ' 原生架构', command('/usr/bin/lipo', '-archs', str(app / 'Contents' / executable)).strip() == native)

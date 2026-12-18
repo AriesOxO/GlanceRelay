@@ -27,6 +27,7 @@ for task_cpu in $task_architectures; do
     if [ "$task_cpu" = x64 ]; then task_target=x86_64; fi
     task_app="artifacts/macos-$task_cpu/GlanceRelay.app"
     mkdir -p "$task_app/Contents/MacOS" "$task_app/Contents/Resources/server"
+    cp macos/GlanceRelay.icns "$task_app/Contents/Resources/GlanceRelay.icns"
     xcrun swiftc -O -target "$task_target-apple-macos13.0" -framework AppKit \
         macos/native/Main.swift -o "$task_app/Contents/MacOS/GlanceRelay"
     xcrun swiftc -O -target "$task_target-apple-macos13.0" -framework IOBluetooth -framework Network \
@@ -53,6 +54,7 @@ info = {
     'CFBundleName': 'GlanceRelay', 'CFBundleDisplayName': '屏脉 GlanceRelay',
     'CFBundleIdentifier': 'cn.pulsedesk.glancerelay', 'CFBundleExecutable': 'GlanceRelay',
     'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version, 'CFBundleVersion': version,
+    'CFBundleIconFile': 'GlanceRelay.icns',
     'LSMinimumSystemVersion': '13.0', 'LSUIElement': True, 'NSHighResolutionCapable': True,
     'NSLocalNetworkUsageDescription': '向已配对的 Android 手机提供电脑性能数据和局域网发现。',
     'NSBluetoothAlwaysUsageDescription': '扫描并连接已配对的 Android 手机，提供加密性能监控数据。',

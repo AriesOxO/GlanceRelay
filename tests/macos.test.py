@@ -45,7 +45,7 @@ def check(name, condition):
     print('通过：' + name, flush=True)
 
 
-def request(path, token=None, remote=False, method='GET', cookie=None, host=None):
+def request(path, token=None, remote=False, method='GET', cookie=None, host=None, extra_headers=None):
     if remote:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.check_hostname = False
@@ -60,6 +60,8 @@ def request(path, token=None, remote=False, method='GET', cookie=None, host=None
     else:
         connection = http.client.HTTPConnection('127.0.0.1', 47630, timeout=8)
     headers = {}
+    if extra_headers:
+        headers.update(extra_headers)
     if token is not None:
         headers['Authorization'] = 'Bearer ' + token
     if cookie:
@@ -133,6 +135,12 @@ try:
     identity = json.loads(body)
     pairing = identity['pairing']
     token = pairing['token']
+    update_headers = {'X-GlanceRelay': 'check'}
+    check('更新入口拒绝未认证请求', request('/api/browser/update', method='POST', extra_headers=update_headers)[0] == 401)
+    check('更新入口不向手机开放', request('/api/browser/update', token, remote=True, method='POST', extra_headers=update_headers)[0] == 404)
+    check('更新入口要求明确检查标记', request('/api/browser/update', token, method='POST')[0] == 404)
+    check('本机更新请求交给菜单栏', request('/api/browser/update', token, method='POST', extra_headers=update_headers)[0] == 200
+          and (report_dir / 'state/update-request').read_text() == 'check')
     check('Android 配对格式与 SHA-256 指纹', identity['pairingText'].startswith('pulsedesk://pair?data=') and len(pairing['certificate']) == 64
           and pairing['version'] == health['version'])
     check('未认证请求拒绝访问', request('/api/snapshot', remote=True)[0] == 401)

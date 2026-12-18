@@ -7,6 +7,9 @@ if (!OperatingSystem.IsMacOS())
     return 1;
 }
 
+if (args.Length > 0 && args[0] is "--check-update" or "--download-update")
+    return await MacUpdates.RunAsync(args);
+
 var config = Configuration.Load();
 using var singleton = new FileStream(Path.Combine(Configuration.StateDirectory, "collector.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
 if (Native.flock(singleton.SafeFileHandle.DangerousGetHandle().ToInt32(), 2 | 4) != 0)
@@ -23,6 +26,7 @@ using var certificate = Configuration.LoadCertificate();
 using var collector = new Collector(config);
 using var bluetooth = new BluetoothServer(config, collector);
 var server = new Server(config, collector, bluetooth, certificate);
+server.RequestUpdate = MacUpdates.Request;
 var services = new[] { collector.RunAsync(stop.Token), server.RunAsync(stop.Token), server.DiscoverAsync(stop.Token), bluetooth.RunAsync(stop.Token) };
 var exitCode = 0;
 try { await await Task.WhenAny(services); }

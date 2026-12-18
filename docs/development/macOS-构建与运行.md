@@ -1,7 +1,7 @@
 ---
 category: 开发
 status: 双架构构建与自动发布
-references: [../../macos/GlanceRelay.Server.csproj, ../../macos/native/Telemetry.swift, ../../scripts/Build-Mac.sh, ../../tests/macos.test.py, ../../.github/workflows/build.yml]
+references: [../../macos/GlanceRelay.Server.csproj, ../../macos/native/Telemetry.swift, ../../macos/native/Main.swift, ../../macos/MacUpdates.cs, ../../desktop/ReleaseCheck.cs, ../../scripts/Build-Mac.sh, ../../tests/macos.test.py, ../../.github/workflows/build.yml]
 last_updated: 2026-12-19
 ---
 
@@ -56,13 +56,19 @@ gh workflow run build.yml --ref main -f release_tag=v1.2.1
 
 ## 运行与配对
 
-双击本机架构对应的 `.pkg`，在系统安装器中完成安装；管理员授权只在 macOS 系统提示框内输入。安装后打开 `/Applications/GlanceRelay.app`。升级前退出屏脉，安装不删除用户配置。开发时可执行 `./scripts/Start-Mac.sh` 打开构建目录中的应用。应用位于菜单栏，可打开面板、配对 Android、查看关于信息和日志、退出服务。选择“配对 Android 手机”，在手机扫描二维码；使用同一局域网中的自动或 Wi-Fi 模式。Mac 支持经典蓝牙 RFCOMM 传输：允许应用访问蓝牙，首次扫描时从菜单选择“蓝牙连接设置…”并保持系统蓝牙设置打开，让 Android 能发现电脑。手机在“设置 → 连接”选择“查找蓝牙服务端”，列表按屏脉专用蓝牙服务过滤其他设备，点击目标电脑后保存手动蓝牙模式；仍需该电脑二维码中的密钥完成身份认证。
+双击本机架构对应的 `.pkg`，在系统安装器中完成安装；管理员授权只在 macOS 系统提示框内输入。安装后打开 `/Applications/GlanceRelay.app`。升级前退出屏脉，安装不删除用户配置。开发时可执行 `./scripts/Start-Mac.sh` 打开构建目录中的应用。应用位于菜单栏，可打开面板、配对 Android、检查更新、查看关于信息和日志、退出服务。选择“配对 Android 手机”，在手机扫描二维码；使用同一局域网中的自动或 Wi-Fi 模式。Mac 支持经典蓝牙 RFCOMM 传输：允许应用访问蓝牙；首次发现电脑时若需要系统配对，可手动打开 macOS 蓝牙设置。手机在“设置 → 连接”选择“查找蓝牙服务端”，列表按屏脉专用蓝牙服务过滤其他设备，点击目标电脑后保存手动蓝牙模式；仍需该电脑二维码中的密钥完成身份认证。
 
 本机面板只绑定 `127.0.0.1:47630`；手机使用 TCP `47631` 的 HTTPS 与 UDP `47632` 的发现。macOS 请求本地网络或防火墙访问时，允许此应用与自己的测试设备通信。
 
 电脑名称读取 macOS 系统设置中的 `ComputerName`，旧配置中的默认主机名在启动时自动迁移；手工设置的自定义名称保留。
 
 配置、证书及日志保存于 `~/Library/Application Support/GlanceRelay/`。配置目录权限为 `700`，密钥文件为 `600`，重启及覆盖应用保留配对身份。`GLANCERELAY_STATE_DIR`、`GLANCERELAY_METRICS` 和 `GLANCERELAY_BLUETOOTH` 用于隔离开发验证，不应指向不可信目录或程序。
+
+## 图标与检查更新
+
+应用包包含 `macos/GlanceRelay.icns`，并通过 `CFBundleIconFile` 声明应用图标。图标源为 `web/icon.svg`；修改后使用已准备的 Playwright 环境运行 `node scripts/build-icon.cjs --mac` 重新生成。正常 Mac 构建直接复制图标文件，无需安装浏览器。应用保持菜单栏运行方式。
+
+菜单栏提供“检查更新…”和“每天自动检查更新”；本机网页“关于”页的按钮也会触发原生检查。设置与每日成功检查时间保存于现有配置目录。更新复用 Windows 的正式版查询、接口限流回退及 SHA-256 校验，按当前进程架构选择 `macos-arm64.pkg` 或 `macos-x64.pkg`。发现新版本后先询问用户，确认后下载并校验，打开系统安装器并退出服务；失败时提供重试或正式版本页入口。手机不能调用此安装入口。
 
 ## 采集能力
 

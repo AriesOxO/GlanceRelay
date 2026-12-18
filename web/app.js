@@ -558,12 +558,7 @@
       window.open('https://github.com/AriesOxO/GlanceRelay', '_blank', 'noopener');
     if (!native) {
       auto.closest('label').classList.add('hidden');
-      if (mac) {
-        show('请从版本发布页下载对应架构的 Mac 安装包更新');
-        button.classList.add('hidden');
-        return;
-      }
-      show('自动更新检查可在托盘的服务选项中设置');
+      show(mac ? '自动更新检查可在 Mac 菜单栏中设置' : '自动更新检查可在托盘的服务选项中设置');
       button.onclick = async () => {
         button.disabled = true;
         try {
@@ -571,8 +566,8 @@
             method: 'POST', headers: { 'X-GlanceRelay': 'check', Authorization: 'Bearer ' + localConfigToken }
           });
           if (!response.ok) throw new Error();
-          show('请查看 Windows 托盘的更新提示');
-        } catch (_) { show('请从 Windows 托盘检查更新'); }
+          show(mac ? '请查看 Mac 菜单栏的更新提示' : '请查看 Windows 托盘的更新提示');
+        } catch (_) { show(mac ? '请从 Mac 菜单栏检查更新' : '请从 Windows 托盘检查更新'); }
         finally { button.disabled = false; }
       };
       return;

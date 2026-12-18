@@ -55,7 +55,12 @@ function check(name, condition) { if (!condition) throw new Error(name); passed+
   await page.locator('[data-tab=about]').click();
   const edition = await page.locator('#edition').textContent();
   check('关于页显示 macOS 服务端与正确版本', edition.includes('macOS 服务端') && edition.includes('v' + JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version));
-  check('本地构建版隐藏 Windows 更新按钮', !(await page.locator('#check-release').isVisible()));
+  check('Mac 关于页提供检查更新入口', await page.locator('#check-release').isVisible());
+  const requests = page.waitForResponse(response => response.url().endsWith('/api/browser/update'));
+  await page.locator('#check-release').click();
+  check('Mac 网页更新请求由本机服务接收', (await requests).status() === 200);
+  await page.waitForFunction(() => document.getElementById('release-state').textContent.includes('Mac 菜单栏的更新提示'));
+  check('Mac 更新请求传递到菜单栏', fs.existsSync(path.join(directory, 'state/update-request')));
   await page.locator('[data-tab=appearance]').click();
   await page.locator('#theme-input').selectOption('light');
   check('Mac 面板可切换主题', await page.evaluate(() => document.documentElement.classList.contains('light')));

@@ -2,12 +2,14 @@
 // 使用现有浏览器工具栅格化矢量图，小尺寸简化波峰和端点。
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(root, '.tools/browsers');
 const { chromium } = require('playwright');
 (async () => {
   const svg = fs.readFileSync(path.join(root, 'web/icon.svg'), 'utf8');
-  const sizes = [16,20,24,32,40,48,64,96,128,256];
+  const mac = process.argv.includes('--mac');
+  const sizes = mac ? [16,32,64,128,256,512,1024] : [16,20,24,32,40,48,64,96,128,256];
   const table = Buffer.alloc(6 + sizes.length * 16);
   table.writeUInt16LE(1, 2);
   table.writeUInt16LE(sizes.length, 4);
@@ -29,6 +31,16 @@ const { chromium } = require('playwright');
       table.writeUInt32LE(offset,pos+12);
       frames.push(png);
       offset += png.length;
+    }
+    if (mac) {
+      const directory = path.join(root, '.tools/macos/GlanceRelay.iconset');
+      fs.mkdirSync(directory, { recursive: true });
+      for (const size of [16,32,128,256,512]) {
+        fs.writeFileSync(path.join(directory, 'icon_' + size + 'x' + size + '.png'), frames[sizes.indexOf(size)]);
+        fs.writeFileSync(path.join(directory, 'icon_' + size + 'x' + size + '@2x.png'), frames[sizes.indexOf(size * 2)]);
+      }
+      execFileSync('/usr/bin/iconutil', ['-c', 'icns', directory, '-o', path.join(root, 'macos/GlanceRelay.icns')]);
+      return;
     }
     fs.writeFileSync(path.join(root,'desktop/GlanceRelay.ico'),Buffer.concat([table,...frames]));
     fs.mkdirSync(path.join(root,'artifacts'),{recursive:true});
