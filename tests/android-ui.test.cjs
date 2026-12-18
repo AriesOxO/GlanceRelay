@@ -36,7 +36,8 @@ function check(name, result) { if (!result) throw new Error(name); passed++; con
   check('扫码按钮调用原生相机', await page.evaluate(() => scanRequests === 1));
   await page.locator('#bluetooth-discover-button').click();
   check('附近蓝牙扫描启动并禁用重复点击', await page.evaluate(() => discoveryRequests === 1 && document.getElementById('bluetooth-discover-button').disabled));
-  await page.evaluate(() => Pulse.onBluetoothDiscovery({ scanning: false, message: '扫描完成', devices: [{ name: '测试 Mac', address: '12:34:56:78:9A:BC' }] }));
+  await page.evaluate(() => Pulse.onBluetoothDiscovery({ scanning: false, message: '扫描完成', devices: [{ name: '测试 Mac', address: '12:34:56:78:9A:BC', server: true }, { name: '测试耳机', address: '98:76:54:32:10:AB', server: false }] }));
+  check('附近列表隐藏非屏脉蓝牙设备', await page.locator('#bluetooth-devices button').count() === 1 && !(await page.locator('#bluetooth-devices').textContent()).includes('测试耳机'));
   check('扫描完成后可再次扫描', !(await page.locator('#bluetooth-discover-button').isDisabled()));
   await page.locator('#bluetooth-devices button').click();
   check('未配对时提示二维码认证并保留蓝牙选择', await page.evaluate(() => saved.length === 0 && document.getElementById('toast').textContent.includes('二维码') && document.getElementById('bluetooth-input').value === '12:34:56:78:9A:BC'));
