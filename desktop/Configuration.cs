@@ -13,7 +13,7 @@ public sealed class Configuration
     public const int LocalPort = 47630;
     public const int DiscoveryPort = 47632;
     public static string Os => OperatingSystem.IsMacOS() ? "macos" : "windows";
-    public static string Version => typeof(Configuration).Assembly.GetName().Version?.ToString(3) ?? "1.2.1";
+    public static string Version => typeof(Configuration).Assembly.GetName().Version?.ToString(3) ?? "1.2.2";
     public static readonly Guid BluetoothService = new("4f903ce3-e2d0-4e3e-9b4b-f79be9027731");
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     public string ServerId { get; set; } = Guid.NewGuid().ToString("N");

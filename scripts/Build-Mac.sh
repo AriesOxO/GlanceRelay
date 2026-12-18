@@ -13,6 +13,15 @@ case "$task_arch" in
 esac
 task_version="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
 mkdir -p artifacts .tools/macos
+python3 - <<'PY'
+import plistlib
+from pathlib import Path
+Path('.tools/macos/bluetooth-info.plist').write_bytes(plistlib.dumps({
+    'CFBundleIdentifier': 'cn.pulsedesk.glancerelay.bluetooth',
+    'CFBundleName': '屏脉蓝牙服务',
+    'NSBluetoothAlwaysUsageDescription': '连接已配对的 Android 手机，提供加密性能监控数据。',
+}))
+PY
 for task_cpu in $task_architectures; do
     task_target=arm64
     if [ "$task_cpu" = x64 ]; then task_target=x86_64; fi
@@ -20,6 +29,9 @@ for task_cpu in $task_architectures; do
     mkdir -p "$task_app/Contents/MacOS" "$task_app/Contents/Resources/server"
     xcrun swiftc -O -target "$task_target-apple-macos13.0" -framework AppKit \
         macos/native/Main.swift -o "$task_app/Contents/MacOS/GlanceRelay"
+    xcrun swiftc -O -target "$task_target-apple-macos13.0" -framework IOBluetooth -framework Network \
+        -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker .tools/macos/bluetooth-info.plist \
+        macos/native/Bluetooth.swift -o "$task_app/Contents/MacOS/GlanceRelay.Bluetooth"
     for task_source in SensorsBridge HardwareSensors; do
         xcrun clang -O2 -Wall -Wextra -target "$task_target-apple-macos13.0" \
             -c "macos/native/$task_source.c" -o ".tools/macos/$task_source-$task_cpu.o"
@@ -43,6 +55,7 @@ info = {
     'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version, 'CFBundleVersion': version,
     'LSMinimumSystemVersion': '13.0', 'LSUIElement': True, 'NSHighResolutionCapable': True,
     'NSLocalNetworkUsageDescription': '向已配对的 Android 手机提供电脑性能数据和局域网发现。',
+    'NSBluetoothAlwaysUsageDescription': '扫描并连接已配对的 Android 手机，提供加密性能监控数据。',
 }
 (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
 for source in ['LICENSE.md', 'THIRD_PARTY_NOTICES.md']:
@@ -59,6 +72,7 @@ PY
     done < <(find "$task_app/Contents/Resources/server" -name '*.dylib' -print0)
     codesign --force --sign - --entitlements macos/Entitlements.plist "$task_app/Contents/Resources/server/GlanceRelay.Server"
     codesign --force --sign - "$task_app/Contents/MacOS/GlanceRelay.Metrics"
+    codesign --force --sign - "$task_app/Contents/MacOS/GlanceRelay.Bluetooth"
     codesign --force --sign - "$task_app"
     codesign --verify --deep --strict "$task_app"
     task_package_dir=".tools/macos/package-$task_cpu"

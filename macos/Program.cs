@@ -21,8 +21,9 @@ using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, contex
 using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, context => { context.Cancel = true; stop.Cancel(); });
 using var certificate = Configuration.LoadCertificate();
 using var collector = new Collector(config);
-var server = new Server(config, collector, new BluetoothServer(), certificate);
-var services = new[] { collector.RunAsync(stop.Token), server.RunAsync(stop.Token), server.DiscoverAsync(stop.Token) };
+using var bluetooth = new BluetoothServer(config, collector);
+var server = new Server(config, collector, bluetooth, certificate);
+var services = new[] { collector.RunAsync(stop.Token), server.RunAsync(stop.Token), server.DiscoverAsync(stop.Token), bluetooth.RunAsync(stop.Token) };
 var exitCode = 0;
 try { await await Task.WhenAny(services); }
 catch (OperationCanceledException) when (stop.IsCancellationRequested) { }

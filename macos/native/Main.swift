@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.button?.toolTip = "屏脉 · Mac 性能监控"
         let menu = NSMenu()
         for (title, action) in [("打开监控面板", #selector(openPanel)), ("配对 Android 手机…", #selector(pairPhone)),
-                                ("关于屏脉…", #selector(about)), ("打开日志目录", #selector(openLogs))] {
+                                ("蓝牙连接设置…", #selector(bluetoothSettings)), ("关于屏脉…", #selector(about)), ("打开日志目录", #selector(openLogs))] {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
             entry.target = self; menu.addItem(entry)
         }
@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             process.currentDirectoryURL = resources
             var environment = ProcessInfo.processInfo.environment
             environment["GLANCERELAY_METRICS"] = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/GlanceRelay.Metrics").path
+            environment["GLANCERELAY_BLUETOOTH"] = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/GlanceRelay.Bluetooth").path
             process.environment = environment
             let folder = stateDirectory()
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -80,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openPanel() { NSWorkspace.shared.open(URL(string: base)!) }
     @objc private func pairPhone() { NSWorkspace.shared.open(URL(string: base + "#connect")!) }
     @objc private func about() { NSWorkspace.shared.open(URL(string: base + "#about")!) }
+    @objc private func bluetoothSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!) }
     @objc private func openLogs() { NSWorkspace.shared.open(stateDirectory()) }
     @objc private func exitApp() { NSApp.terminate(nil) }
     func applicationWillTerminate(_ notification: Notification) {

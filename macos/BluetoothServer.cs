@@ -1,9 +1,128 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
 namespace PulseDesk;
 
-// macOS currently uses the same authenticated HTTPS transport as Android Wi-Fi mode.
-public sealed class BluetoothServer
+public sealed class BluetoothServer : IDisposable
 {
-    public string? Address => null;
-    public bool Available => false;
-    public string Status => "macOS 服务端请使用局域网连接";
+    private readonly Configuration config;
+    private readonly Collector collector;
+    private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+    private Process? helper;
+    private int clients;
+    public string? Address { get; private set; }
+    public bool Available { get; private set; }
+    public string Status { get; private set; } = "蓝牙初始化中";
+    public BluetoothServer(Configuration configuration, Collector telemetry) { config = configuration; collector = telemetry; }
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        listener.Start();
+        var nativeTask = NativeAsync(((IPEndPoint)listener.LocalEndpoint).Port, ct);
+        using var registration = ct.Register(Dispose);
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var client = await listener.AcceptTcpClientAsync(ct);
+                if (Interlocked.Increment(ref clients) > 4) { Interlocked.Decrement(ref clients); client.Dispose(); continue; }
+                _ = HandleAsync(client, ct);
+            }
+        }
+        catch (Exception) when (ct.IsCancellationRequested) { }
+        finally { Dispose(); try { await nativeTask; } catch (OperationCanceledException) { } }
+    }
+
+    private async Task NativeAsync(int port, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var path = Environment.GetEnvironmentVariable("GLANCERELAY_BLUETOOTH")
+                    ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../MacOS/GlanceRelay.Bluetooth"));
+                using var process = new Process { StartInfo = new ProcessStartInfo(path) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true } };
+                process.StartInfo.ArgumentList.Add(port.ToString());
+                process.Start(); helper = process;
+                using var cancellation = ct.Register(() => { try { if (!process.HasExited) process.Kill(); } catch { } });
+                try
+                {
+                    var errors = process.StandardError.ReadToEndAsync(ct);
+                    while (await process.StandardOutput.ReadLineAsync(ct) is { } line)
+                    {
+                        if (line.Length > 8192) throw new InvalidDataException("蓝牙状态消息过长");
+                        using var value = JsonDocument.Parse(line);
+                        var available = value.RootElement.GetProperty("available").GetBoolean();
+                        var address = value.RootElement.GetProperty("address").GetString();
+                        Address = string.IsNullOrEmpty(address) ? null : address;
+                        Status = value.RootElement.GetProperty("status").GetString() ?? "蓝牙暂不可用";
+                        Available = available && Address != null;
+                    }
+                    await process.WaitForExitAsync(ct); await errors;
+                }
+                finally { try { if (!process.HasExited) process.Kill(); } catch { } }
+            }
+            catch (Exception error) when (!ct.IsCancellationRequested)
+            {
+                Status = "蓝牙暂不可用，请检查 Mac 蓝牙权限或使用 Wi-Fi";
+                Log.Write("Mac 蓝牙服务暂不可用：" + error.GetType().Name);
+            }
+            finally { Available = false; helper = null; }
+            if (!ct.IsCancellationRequested) await Task.Delay(15000, ct);
+        }
+    }
+
+    private async Task HandleAsync(TcpClient client, CancellationToken ct)
+    {
+        using (client)
+        {
+            try
+            {
+                using var stream = client.GetStream();
+                using var writer = new StreamWriter(stream, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
+                var serverNonce = RandomNumberGenerator.GetBytes(32);
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "challenge", protocol = 1, serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce) }, Configuration.JsonOptions));
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(10000);
+                using var auth = JsonDocument.Parse(await ReadLineAsync(stream, 2048, timeout.Token));
+                var clientNonce = Convert.FromBase64String(auth.RootElement.GetProperty("nonce").GetString()!);
+                var proof = Convert.FromBase64String(auth.RootElement.GetProperty("proof").GetString()!);
+                var key = Convert.FromBase64String(config.Token);
+                if (clientNonce.Length != 32 || auth.RootElement.GetProperty("type").GetString() != "auth"
+                    || !CryptographicOperations.FixedTimeEquals(proof, Protocol.Proof(key, "PD1-client", serverNonce, clientNonce))) return;
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "welcome", protocol = 1, serverId = config.ServerId, proof = Convert.ToBase64String(Protocol.Proof(key, "PD1-server", clientNonce, serverNonce)) }, Configuration.JsonOptions));
+                var sessionKey = Protocol.Proof(key, "PD1-session", serverNonce, clientNonce);
+                var prefix = RandomNumberGenerator.GetBytes(4); ulong counter = 0; long last = -1;
+                while (!ct.IsCancellationRequested)
+                {
+                    var sample = collector.Latest;
+                    if (sample != null && sample.Sequence != last)
+                    {
+                        var encrypted = Protocol.Encrypt(sessionKey, prefix, counter++, JsonSerializer.Serialize(sample, Configuration.JsonOptions));
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(encrypted, Configuration.JsonOptions).AsMemory(), ct).WaitAsync(TimeSpan.FromSeconds(8), ct);
+                        last = sample.Sequence;
+                    }
+                    await Task.Delay(200, ct);
+                }
+            }
+            catch (Exception error) { if (!ct.IsCancellationRequested) Log.Write("Mac 蓝牙连接已断开：" + error.GetType().Name); }
+            finally { Interlocked.Decrement(ref clients); }
+        }
+    }
+
+    private static async Task<string> ReadLineAsync(Stream stream, int limit, CancellationToken ct)
+    {
+        var buffer = new byte[1]; using var output = new MemoryStream();
+        while (output.Length < limit)
+        {
+            if (await stream.ReadAsync(buffer.AsMemory(), ct) == 0) throw new IOException("连接已关闭");
+            if (buffer[0] == '\n') return Encoding.UTF8.GetString(output.ToArray()).TrimEnd('\r');
+            output.WriteByte(buffer[0]);
+        }
+        throw new InvalidDataException("认证消息过长");
+    }
+    public void Dispose() { listener.Stop(); try { if (helper is { HasExited: false }) helper.Kill(); } catch { } }
 }

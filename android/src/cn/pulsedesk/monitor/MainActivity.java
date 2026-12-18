@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
     private SharedPreferences preferences;
     private JSONObject configuration;
     private final AppUpdate updates = new AppUpdate(this);
+    private final BluetoothDiscovery bluetoothDiscovery = new BluetoothDiscovery(this);
     private boolean pageReady;
     void updateStatus(String state, String message) {
         runOnUiThread(() -> {
@@ -112,7 +113,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immerse(); }
     @Override protected void onResume() { super.onResume(); foreground = true; updates.resume(); immerse(); if (web != null) { web.onResume(); if (pageReady) web.evaluateJavascript("window.PulseProtection && PulseProtection.resume()", null); } if (pageReady && configuration != null && connectionWanted) connection.start(configuration); }
-    @Override protected void onPause() { foreground = false; updates.pause(); connection.stop(); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onPause() { foreground = false; updates.pause(); bluetoothDiscovery.stop(); connection.stop(); if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { connection.destroy(); web.removeJavascriptInterface("Android"); web.destroy(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (pageReady) acceptDebugIntent(intent); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.Pulse ? Pulse.back() : false", value -> { if ("false".equals(value)) MainActivity.super.onBackPressed(); }); }
@@ -138,7 +139,21 @@ public class MainActivity extends Activity {
         try { JSONObject value = new JSONObject(); value.put("state", state); value.put("transport", transport); value.put("message", message); value.put("attempt", attempt); emit("onState", value); }
         catch (Exception ignored) { }
     }
-    public void sample(JSONObject sample) { emit("onSample", sample); }
+    public void sample(JSONObject sample) {
+        runOnUiThread(() -> {
+            if (configuration != null && configuration.optString("serverId").equals(sample.optString("serverId"))) {
+                String name = sample.optString("name");
+                if (!name.trim().isEmpty() && !name.equals(configuration.optString("name"))) {
+                    try {
+                        configuration.put("name", name);
+                        persistConfiguration(configuration);
+                        emit("onConfiguration", configuration);
+                    } catch (Exception ignored) { }
+                }
+            }
+            emit("onSample", sample);
+        });
+    }
     public void emit(String event, Object value) {
         runOnUiThread(() -> { if (pageReady && web != null) web.evaluateJavascript("window.Pulse && Pulse." + event + "(" + value.toString() + ")", null); });
     }
@@ -162,25 +177,20 @@ public class MainActivity extends Activity {
     }
     private void saveConfiguration(String input) {
         try {
-            if (input.length() > 8192) throw new IllegalArgumentException("配对信息过长");
-            if (input.startsWith("https://") && input.contains("#pair=")) input = new String(Base64.decode(input.substring(input.indexOf("#pair=") + 6), Base64.URL_SAFE | Base64.NO_WRAP), StandardCharsets.UTF_8);
-            else if (input.startsWith("pulsedesk://pair?data=")) input = new String(Base64.decode(input.substring(22), Base64.URL_SAFE | Base64.NO_WRAP), StandardCharsets.UTF_8);
-            JSONObject parsed = new JSONObject(input);
-            if (parsed.optInt("protocol") != 1 || Base64.decode(parsed.getString("token"), Base64.NO_WRAP).length != 32 || !parsed.getString("certificate").matches("[a-fA-F0-9]{64}") || !parsed.getString("serverId").matches("[a-fA-F0-9]{32}")) throw new IllegalArgumentException("配对信息无效，请从电脑重新扫码");
-            String host = parsed.getString("host");
-            if (!host.matches("[a-zA-Z0-9.\\-]{1,253}") || parsed.getInt("port") < 1 || parsed.getInt("port") > 65535) throw new IllegalArgumentException("电脑地址或端口无效");
-            String mode = parsed.optString("mode", "auto");
-            if (!"auto".equals(mode) && !"wifi".equals(mode) && !"bluetooth".equals(mode)) throw new IllegalArgumentException("连接模式无效");
-            parsed.put("mode", mode);
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, storageKey());
-            byte[] encrypted = cipher.doFinal(parsed.toString().getBytes(StandardCharsets.UTF_8));
-            byte[] combined = new byte[12 + encrypted.length]; System.arraycopy(cipher.getIV(), 0, combined, 0, 12); System.arraycopy(encrypted, 0, combined, 12, encrypted.length);
-            preferences.edit().putString("configuration", Base64.encodeToString(combined, Base64.NO_WRAP)).apply();
+            JSONObject parsed = PairingData.parse(input);
+            persistConfiguration(parsed);
             configuration = parsed;
             connectionWanted = true;
             emit("onConfiguration", parsed);
             if (foreground) connection.start(parsed);
         } catch (Exception e) { state("error", "", e instanceof IllegalArgumentException ? e.getMessage() : "配对信息解析失败，请重新扫码或粘贴完整内容", 0); }
+    }
+    private void persistConfiguration(JSONObject value) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, storageKey());
+        byte[] encrypted = cipher.doFinal(value.toString().getBytes(StandardCharsets.UTF_8));
+        byte[] combined = new byte[12 + encrypted.length]; System.arraycopy(cipher.getIV(), 0, combined, 0, 12);
+        System.arraycopy(encrypted, 0, combined, 12, encrypted.length);
+        preferences.edit().putString("configuration", Base64.encodeToString(combined, Base64.NO_WRAP)).apply();
     }
     private void setBrightness(float value) {
         float brightness = Math.max(.08f, Math.min(1f, value));
@@ -206,11 +216,19 @@ public class MainActivity extends Activity {
             for (int result : results) granted &= result == PackageManager.PERMISSION_GRANTED;
             if (granted && configuration != null) connection.start(configuration);
             else { connection.stop(); state("error", "", "附近设备权限未允许，可在系统设置中开启或改用 Wi-Fi", 0); }
+        } else if (code == 44) {
+            boolean granted = results.length > 0;
+            for (int result : results) granted &= result == PackageManager.PERMISSION_GRANTED;
+            if (granted) bluetoothDiscovery.start(configuration);
+            else emitBluetoothMessage("蓝牙扫描权限未允许，请在应用权限中开启附近设备；旧版 Android 需要定位权限。");
         }
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == 42 && result == RESULT_OK && data != null) saveConfiguration(data.getStringExtra("pairing"));
+        if (request == 42 && result == RESULT_OK && data != null) {
+            android.widget.Toast.makeText(this, "扫码成功，正在连接电脑", android.widget.Toast.LENGTH_SHORT).show();
+            saveConfiguration(data.getStringExtra("pairing"));
+        }
     }
     public synchronized boolean ensureBluetoothPermission() {
         if (Build.VERSION.SDK_INT >= 31 && (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED)) {
@@ -218,6 +236,19 @@ public class MainActivity extends Activity {
             return false;
         }
         return true;
+    }
+    private void discoverBluetooth() {
+        String[] permissions = Build.VERSION.SDK_INT >= 31
+            ? new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN}
+            : new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+        for (String permission : permissions) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) { requestPermissions(permissions, 44); return; }
+        }
+        bluetoothDiscovery.start(configuration);
+    }
+    private void emitBluetoothMessage(String message) {
+        try { JSONObject result = new JSONObject(); result.put("devices", new JSONArray()); result.put("scanning", false); result.put("message", message); emit("onBluetoothDiscovery", result); }
+        catch (Exception ignored) { }
     }
 
     public final class Bridge {
@@ -308,6 +339,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void saveConfiguration(String value) { runOnUiThread(() -> MainActivity.this.saveConfiguration(value)); }
         @JavascriptInterface public void scanQr() { runOnUiThread(() -> scan()); }
         @JavascriptInterface public void discover() { connection.discover(); }
+        @JavascriptInterface public void discoverBluetooth() { runOnUiThread(() -> MainActivity.this.discoverBluetooth()); }
         @JavascriptInterface public void reconnect() { connectionWanted = true; if (configuration != null) connection.start(configuration); }
         @JavascriptInterface public void disconnect() { connectionWanted = false; connection.stop(); state("offline", "", "已断开连接", 0); }
         @JavascriptInterface public void brightness(float value) { runOnUiThread(() -> setBrightness(value)); }

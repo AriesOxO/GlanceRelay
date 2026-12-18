@@ -2,7 +2,7 @@
 category: 开发
 status: 双架构构建与自动发布
 references: [../../macos/GlanceRelay.Server.csproj, ../../macos/native/Telemetry.swift, ../../scripts/Build-Mac.sh, ../../tests/macos.test.py, ../../.github/workflows/build.yml]
-last_updated: 2026-12-18
+last_updated: 2026-12-19
 ---
 
 # macOS 构建与运行
@@ -11,7 +11,7 @@ last_updated: 2026-12-18
 
 支持 macOS 13 以上的 Intel x64 与 Apple Silicon arm64 服务端，使用现有 Android 8.0 以上客户端。当前不开发 iPhone 客户端。
 
-`macos/` 链接已有配置、HTTPS、二维码、浏览器会话与协议模型；采集器由 Swift / C 原生实现，菜单栏使用 AppKit，不引用 Windows Forms、LibreHardwareMonitor 或 PawnIO。
+`macos/` 链接已有配置、HTTPS、二维码、浏览器会话与协议模型；`native/Bluetooth.swift` 注册 SDP 服务并桥接 RFCOMM 到随机本机回环端口，`BluetoothServer.cs` 验证身份并加密快照；采集器由 Swift / C 原生实现，菜单栏使用 AppKit，不引用 Windows Forms、LibreHardwareMonitor 或 PawnIO。
 
 ```mermaid
 flowchart LR
@@ -20,6 +20,8 @@ flowchart LR
     C --> H[真实快照与五分钟历史]
     H --> W[本机网页仪表盘]
     H --> A[HTTPS / Android 客户端]
+    S --> B[IOBluetooth RFCOMM 原生桥]
+    B --> A
     M --> Q[本机二维码配对]
     Q --> A
 ```
@@ -34,7 +36,7 @@ flowchart LR
 ./scripts/Build-Mac.sh x64     # 仅 Intel
 ```
 
-产物位于 `artifacts/macos-{arm64,x64}/GlanceRelay.app`，安装包为 `artifacts/GlanceRelay-1.2.1-macos-{arm64,x64}.pkg`，哈希写入 `GlanceRelay-1.2.1-macos-SHA256SUMS.txt`。每个包自带对应架构的 .NET 与 ASP.NET Core 运行时。此入口只构建 Mac 应用和 Mac 安装包。安装包固定安装到 `/Applications/GlanceRelay.app`，注册 `cn.pulsedesk.glancerelay.server` 收据，不搜索或覆盖开发目录中的应用。
+产物位于 `artifacts/macos-{arm64,x64}/GlanceRelay.app`，安装包为 `artifacts/GlanceRelay-1.2.2-macos-{arm64,x64}.pkg`，哈希写入 `GlanceRelay-1.2.2-macos-SHA256SUMS.txt`。每个包自带对应架构的 .NET 与 ASP.NET Core 运行时。此入口只构建 Mac 应用和 Mac 安装包。安装包固定安装到 `/Applications/GlanceRelay.app`，注册 `cn.pulsedesk.glancerelay.server` 收据，不搜索或覆盖开发目录中的应用。
 
 程序使用本地临时签名，仅用于源码构建与本地验证；正式分发还需 Developer ID 签名及 Apple 公证。
 
@@ -54,13 +56,13 @@ gh workflow run build.yml --ref main -f release_tag=v1.2.1
 
 ## 运行与配对
 
-双击本机架构对应的 `.pkg`，在系统安装器中完成安装；管理员授权只在 macOS 系统提示框内输入。安装后打开 `/Applications/GlanceRelay.app`。升级前退出屏脉，安装不删除用户配置。开发时可执行 `./scripts/Start-Mac.sh` 打开构建目录中的应用。应用位于菜单栏，可打开面板、配对 Android、查看关于信息和日志、退出服务。选择“配对 Android 手机”，在手机扫描二维码；使用同一局域网中的自动或 Wi-Fi 模式。Mac 当前不提供蓝牙传输。
+双击本机架构对应的 `.pkg`，在系统安装器中完成安装；管理员授权只在 macOS 系统提示框内输入。安装后打开 `/Applications/GlanceRelay.app`。升级前退出屏脉，安装不删除用户配置。开发时可执行 `./scripts/Start-Mac.sh` 打开构建目录中的应用。应用位于菜单栏，可打开面板、配对 Android、查看关于信息和日志、退出服务。选择“配对 Android 手机”，在手机扫描二维码；使用同一局域网中的自动或 Wi-Fi 模式。Mac 支持经典蓝牙 RFCOMM 传输：允许应用访问蓝牙，首次扫描时从菜单选择“蓝牙连接设置…”并保持系统蓝牙设置打开，让 Android 能发现电脑。手机在“设置 → 连接”扫描附近蓝牙，点击目标电脑后保存手动蓝牙模式；仍需该电脑二维码中的密钥完成身份认证。
 
 本机面板只绑定 `127.0.0.1:47630`；手机使用 TCP `47631` 的 HTTPS 与 UDP `47632` 的发现。macOS 请求本地网络或防火墙访问时，允许此应用与自己的测试设备通信。
 
 电脑名称读取 macOS 系统设置中的 `ComputerName`，旧配置中的默认主机名在启动时自动迁移；手工设置的自定义名称保留。
 
-配置、证书及日志保存于 `~/Library/Application Support/GlanceRelay/`。配置目录权限为 `700`，密钥文件为 `600`，重启及覆盖应用保留配对身份。`GLANCERELAY_STATE_DIR` 和 `GLANCERELAY_METRICS` 用于隔离开发验证，不应指向不可信目录或程序。
+配置、证书及日志保存于 `~/Library/Application Support/GlanceRelay/`。配置目录权限为 `700`，密钥文件为 `600`，重启及覆盖应用保留配对身份。`GLANCERELAY_STATE_DIR`、`GLANCERELAY_METRICS` 和 `GLANCERELAY_BLUETOOTH` 用于隔离开发验证，不应指向不可信目录或程序。
 
 ## 采集能力
 

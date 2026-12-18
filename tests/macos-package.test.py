@@ -48,7 +48,8 @@ for architecture, native in [('arm64', 'arm64'), ('x64', 'x86_64')]:
         app = expanded / 'server.pkg/Payload/GlanceRelay.app'
         properties = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
         check(architecture + ' 应用版本与菜单栏入口', properties['CFBundleShortVersionString'] == version and properties['LSUIElement'])
-        for executable in ['MacOS/GlanceRelay', 'MacOS/GlanceRelay.Metrics', 'Resources/server/GlanceRelay.Server']:
+        check(architecture + ' 蓝牙权限说明', bool(properties.get('NSBluetoothAlwaysUsageDescription')))
+        for executable in ['MacOS/GlanceRelay', 'MacOS/GlanceRelay.Metrics', 'MacOS/GlanceRelay.Bluetooth', 'Resources/server/GlanceRelay.Server']:
             check(architecture + ' ' + Path(executable).name + ' 原生架构', command('/usr/bin/lipo', '-archs', str(app / 'Contents' / executable)).strip() == native)
         command('/usr/bin/codesign', '--verify', '--deep', '--strict', str(app))
         check(architecture + ' 包内应用签名有效', True)

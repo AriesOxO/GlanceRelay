@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-把旧手机横放在显示器旁，游戏、渲染或编译时，随时查看电脑性能及网络速率。Windows 采集硬件数据，Android 每秒更新仪表盘。Windows 支持局域网或蓝牙；macOS 新增 Intel 与 Apple Silicon 服务端，通过局域网连接现有 Android 客户端。无需注册账号。
+把旧手机横放在显示器旁，游戏、渲染或编译时，随时查看电脑性能及网络速率。Windows 采集硬件数据，Android 每秒更新仪表盘。Windows 支持局域网或蓝牙；macOS 新增 Intel 与 Apple Silicon 服务端，通过局域网或蓝牙连接现有 Android 客户端。无需注册账号。
 
 **[下载最新版本](https://github.com/AriesOxO/GlanceRelay/releases/latest)** · [首次配对](#首次配对) · [连接排查](#连接问题) · [从源码开始](#从源码开始) · [路线图](ROADMAP.md)
 
@@ -12,24 +12,24 @@
 
 ## 首次配对
 
-1. **电脑端**　下载 [Windows x64 轻量安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.exe)，选择安装位置。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击“继续安装”。从开始菜单打开屏脉，按提示完成 PawnIO 驱动检查。
-2. **手机端**　在 Android 8.0 或更高版本安装 [手机 APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-android-universal.apk)。让手机和电脑接入同一局域网，电脑可以使用网线。
+1. **电脑端**　下载 [Windows x64 轻量安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.exe)，选择安装位置。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击“继续安装”。从开始菜单打开屏脉，按提示完成 PawnIO 驱动检查。
+2. **手机端**　在 Android 8.0 或更高版本安装 [手机 APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-android-universal.apk)。让手机和电脑接入同一局域网，电脑可以使用网线。
 3. **扫码**　右键单击 Windows 托盘中的屏脉图标，选择“配对手机”。在手机点“配对” → “扫描二维码”，允许相机权限并扫描电脑上的二维码。无法扫码时，在电脑点“复制配对信息”，通过可信渠道传到手机，在“设置 → 连接”粘贴并点“保存并连接”。请勿公开二维码或配对信息。
 4. **确认连接**　看到已连接状态和持续刷新的曲线后，横放手机。在“设置 → 卡片”选择关注的指标，在“护屏”中调整长时间显示选项。个别传感器显示“—”时，先检查硬件支持和采集端权限。
-5. **切换蓝牙**　自动模式优先使用 Wi-Fi，局域网不可达时尝试蓝牙，网络恢复后定期尝试切回。只想用蓝牙时，打开两端蓝牙，允许手机访问附近设备，在“设置 → 连接”选择“仅蓝牙”并保存。
+5. **切换蓝牙**　自动模式优先使用 Wi-Fi，局域网不可达时尝试蓝牙，网络恢复后定期尝试切回。只想用蓝牙时，打开两端蓝牙，允许手机访问附近设备，在“设置 → 连接”选择“仅蓝牙”，点击“扫描附近蓝牙”，选择目标电脑并保存。Mac 首次扫描需保持系统蓝牙设置打开。
 
 ## 按平台下载
 
-所有端统一版本 **v1.2.1**。macOS：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
+所有端统一版本 **v1.2.2**。macOS：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
 
-以下链接对应 v1.2.1。只需选择一种对应平台的电脑端安装包和一个 APK，也可以下载[Windows 与 Android 组合包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-SHA256SUMS.txt)。
+以下链接对应 v1.2.2。只需选择一种对应平台的电脑端安装包和一个 APK，也可以下载[Windows 与 Android 组合包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt)。
 
 | 格式 | 联网轻量版 | 离线完整版 | 适用场景 |
 | --- | --- | --- | --- |
-| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
-| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
-| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
-| APK | [android-universal.apk](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-android-universal.apk) | 同一文件 | Android 8.0 及以上 |
+| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
+| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
+| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
+| APK | [android-universal.apk](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-android-universal.apk) | 同一文件 | Android 8.0 及以上 |
 
 ZIP 用户请完整解压后双击 `安装并启动电脑端.cmd`。缺少 WinGet 时建议选择离线版。
 
@@ -70,7 +70,7 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 ./scripts/Build-All.ps1
 ```
 
-生成的 `artifacts/GlanceRelay-1.2.1-bundle.zip` 包含电脑端和安卓安装包。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
+生成的 `artifacts/GlanceRelay-1.2.2-bundle.zip` 包含电脑端和安卓安装包。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
 
 主分支推送、版本标签、拉取请求及手动运行会触发自动构建。进入成功的工作流运行页面，在产物区下载测试包，保留 14 天。正式版本由 GitHub Actions 在推送匹配版本的标签后统一构建 Windows、Mac 双架构和 Android，核验各端版本、固定 Android 签名和文件哈希后，在同一个 Release 自动发布全部文件和统一 SHA-256 清单。通信协议独立保持为 `1`。普通测试构建使用临时安卓签名，不能覆盖其他签名的安装版本。日常使用请保留原签名，避免卸载丢失配对。
 
@@ -84,9 +84,9 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 python3 tests/macos.test.py     # 先退出服务端，再执行隔离验证
 ```
 
-脚本校验并准备仓库固定版本的 .NET SDK，生成 `artifacts/GlanceRelay-1.2.1-macos-{x64,arm64}.pkg` 安装包与 SHA-256 清单。仅构建单一架构可传入 `arm64` 或 `x64`。双击对应架构的安装包，按系统提示安装到 `/Applications/GlanceRelay.app`，打开应用后从菜单栏选择“配对 Android 手机”，两端接入同一局域网，手机使用自动或 Wi-Fi 模式。Mac 包包含运行时，不需要另装 .NET，也不会构建 Windows 或 Android。
+脚本校验并准备仓库固定版本的 .NET SDK，生成 `artifacts/GlanceRelay-1.2.2-macos-{x64,arm64}.pkg` 安装包与 SHA-256 清单。仅构建单一架构可传入 `arm64` 或 `x64`。双击对应架构的安装包，按系统提示安装到 `/Applications/GlanceRelay.app`，打开应用后从菜单栏选择“配对 Android 手机”，两端接入同一局域网，手机使用自动或 Wi-Fi 模式。Mac 包包含运行时，不需要另装 .NET，也不会构建 Windows 或 Android。
 
-Mac 版读取真实 CPU 使用率、内存、网络、磁盘和进程信息，并通过 SMC、IOHID、IOReport 和 IORegistry 采集可用的 CPU/GPU 温度、功耗、频率、GPU 负载及风扇转速。频率按活动状态驻留时间加权，Apple Silicon 共享内存不冒充独立显存；硬件或系统未提供有效读数时返回 `null`，无风扇的机型返回空列表。暂不支持蓝牙及自动安装更新。配置与证书位于 `~/Library/Application Support/GlanceRelay/`。本地包使用临时签名，尚未经过 Apple 公证；Intel 包仍需实机运行验收。详见 [Mac 构建指南](docs/development/macOS-构建与运行.md)。暂不开发 iPhone 客户端。
+Mac 版读取真实 CPU 使用率、内存、网络、磁盘和进程信息，并通过 SMC、IOHID、IOReport 和 IORegistry 采集可用的 CPU/GPU 温度、功耗、频率、GPU 负载及风扇转速。频率按活动状态驻留时间加权，Apple Silicon 共享内存不冒充独立显存；硬件或系统未提供有效读数时返回 `null`，无风扇的机型返回空列表。支持经典蓝牙 RFCOMM，首次扫描请打开 Mac 系统蓝牙设置并允许应用访问蓝牙。暂不支持自动安装更新。配置与证书位于 `~/Library/Application Support/GlanceRelay/`。本地包使用临时签名，尚未经过 Apple 公证；Intel 包仍需实机运行验收。详见 [Mac 构建指南](docs/development/macOS-构建与运行.md)。暂不开发 iPhone 客户端。
 
 ## 更新与兼容
 
@@ -96,6 +96,7 @@ Mac 版读取真实 CPU 使用率、内存、网络、磁盘和进程信息，�
 
 - Wi-Fi：设备须在可互通的局域网；电脑 HTTPS 端口为 TCP 47631，自动发现为 UDP 47632。本机面板仅监听 `127.0.0.1:47630`。
 - 如防火墙阻止访问，可在管理员 PowerShell 中运行 `scripts/Allow-Lan.ps1`，只允许专用网络的本地子网。
+- 扫码：成功与失败均有文字和提示音，声音遵循系统通知音量。点击画面或“重新对焦”可辅助对焦；识别超时请放大电脑二维码、避免反光。
 - 蓝牙：电脑与手机的蓝牙须开启。配对二维码包含电脑蓝牙地址；蓝牙开启后重新扫码可更新地址。应用级认证不依赖手动系统配对。
 - 更换电脑网卡或 IP 后，在手机连接设置中修改地址；更换电脑身份或证书后重新扫码。
 - 配对二维码和复制的信息包含私密密钥，只在自己的设备之间传递，不提交到仓库或公开分享。

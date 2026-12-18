@@ -71,11 +71,11 @@
       <div class="settings-body">
         <div id="tab-connection" class="tab-content">
           <div id="mobile-status" role="status" class="hidden"></div><div id="desktop-pairing" class="desktop-pairing hidden"><img id="qr-image" alt="手机配对二维码"><div><h3>用手机扫码配对</h3><p>在 Android 版屏脉中打开配对，点击扫描二维码。</p><button id="copy-pairing" class="outline-button">复制配对信息</button></div></div>
-          <div class="action-row"><button id="scan-button" class="solid-button">扫描二维码</button><button id="discover-button" class="outline-button">发现局域网电脑</button><button id="reconnect-button" class="outline-button">重新连接</button><button id="permissions-button" class="outline-button hidden">应用权限</button></div>
+          <div class="action-row"><button id="scan-button" class="solid-button">扫描二维码</button><button id="discover-button" class="outline-button">发现局域网电脑</button><button id="bluetooth-discover-button" class="outline-button hidden">扫描附近蓝牙</button><button id="reconnect-button" class="outline-button">重新连接</button><button id="permissions-button" class="outline-button hidden">应用权限</button></div>
           <label class="field">配对信息<textarea id="pairing-input" rows="2" placeholder="粘贴电脑端复制的完整配对信息；已配对时可以留空"></textarea></label>
           <div class="form-row"><label class="field">连接方式<select id="mode-input"><option value="auto">自动 · 优先 Wi-Fi，蓝牙备用</option><option value="wifi">仅局域网 Wi-Fi</option><option value="bluetooth">仅蓝牙</option></select></label><label class="field">电脑局域网地址<input id="host-input" placeholder="扫码后自动填入"></label></div>
           <div class="form-row"><label class="field">电脑蓝牙地址<input id="bluetooth-input" placeholder="扫码后自动填入"></label><button id="save-connection" class="solid-button save-button">保存并连接</button><button id="disconnect-button" class="outline-button save-button">断开</button></div>
-          <p id="settings-message" class="settings-message">配对信息包含私密密钥，请只在自己的设备间传递。</p><div aria-live="polite" id="discovered-list" class="discovered-list"></div>
+          <p id="settings-message" class="settings-message">配对信息包含私密密钥，请只在自己的设备间传递。</p><div aria-live="polite" id="discovered-list" class="discovered-list"></div><div aria-live="polite" id="bluetooth-devices" class="discovered-list"></div>
         </div>
         <div id="tab-cards" class="tab-content hidden"><div class="form-row"><label class="field">卡片组合<select id="card-preset"><option value="all">综合监控</option><option value="performance">CPU / GPU / 内存</option><option value="storage">网络 / 磁盘 / 进程</option><option value="custom">自定义布局</option></select></label><button id="reset-cards" class="outline-button">恢复默认布局</button></div><p class="settings-message">点击卡片翻转查看详情。每个位置可切换卡片，字体和显示状态独立保存。</p><div id="card-settings-list"></div></div>
         <div id="tab-appearance" class="tab-content hidden">
@@ -87,7 +87,7 @@
         </div>
         <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
         <div id="tab-about" class="tab-content hidden">
-          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.2.1</span></div></div>
+          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.2.2</span></div></div>
           <div class="release-panel">
             <div class="update-row">
               <div><strong>版本更新</strong><span id="release-state" role="status">尚未检查</span></div>

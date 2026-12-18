@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>GlanceRelay.Server</AssemblyName>
-    <Version>1.2.1</Version>
+    <Version>1.2.2</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
@@ -17,6 +17,7 @@
     <Compile Include="../desktop/Telemetry.cs" Link="Telemetry.cs" />
     <Compile Include="../desktop/BrowserSession.cs" Link="BrowserSession.cs" />
     <Compile Include="../desktop/Log.cs" Link="Log.cs" />
+    <Compile Include="../desktop/Protocol.cs" Link="Protocol.cs" />
     <Content Include="../web/**" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

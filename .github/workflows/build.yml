@@ -36,6 +36,23 @@ jobs:
         name: 验证全部平台的统一版本
         run: python3 scripts/verify-versions.py
 
+  frontend:
+    needs: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.scope.outputs.source_sha }}
+          persist-credentials: false
+      - run: npm ci
+      - name: 准备浏览器验收环境
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .tools/browsers
+        run: npx playwright install --with-deps chromium
+      - name: 验证 Android 连接设置交互
+        run: node tests/android-ui.test.cjs
+
   build:
     needs: scope
     runs-on: windows-2022
@@ -61,21 +78,21 @@ jobs:
       - name: 验证认证与加密
         run: ./.tools/dotnet/dotnet.exe run --project tests/SelfTests.csproj -c Release
       - name: 为正式标签准备 Android 签名
-        if: needs.scope.outputs.release_tag != ''
+        if: github.event_name != 'pull_request' && (needs.scope.outputs.release_tag != '' || github.ref == 'refs/heads/main')
         env:
           RELEASE_TAG: ${{ needs.scope.outputs.release_tag }}
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($env:RELEASE_TAG -cne "v$version" -or $version -notmatch '^\d+\.\d+\.\d+$') { throw '版本与标签不符' }
+          if (($env:RELEASE_TAG -and $env:RELEASE_TAG -cne "v$version") -or $version -notmatch '^\d+\.\d+\.\d+$') { throw '版本与标签不符' }
           if (!$env:KEYSTORE -or !$env:PASSWORD) { throw '缺少正式签名' }
           [IO.File]::WriteAllBytes('.tools/pulsedesk.keystore',[Convert]::FromBase64String($env:KEYSTORE))
           [IO.File]::WriteAllText('.tools/signing-password',$env:PASSWORD)
       - name: 构建双端并校验安装包
         run: ./scripts/Build-All.ps1
       - name: 校验正式签名证书
-        if: needs.scope.outputs.release_tag != ''
+        if: github.event_name != 'pull_request' && (needs.scope.outputs.release_tag != '' || github.ref == 'refs/heads/main')
         run: |
           $signer = (Get-ChildItem .tools/android-build-tools -Recurse -Filter apksigner.bat | Select-Object -First 1).FullName
           $apk = (Get-Item artifacts/*-android-universal.apk).FullName
@@ -127,7 +144,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [scope, build, macos]
+    needs: [scope, build, macos, frontend]
     if: needs.scope.outputs.release_tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20

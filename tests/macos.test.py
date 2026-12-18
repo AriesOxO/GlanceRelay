@@ -127,7 +127,7 @@ try:
     _, body, _ = request('/api/health')
     health = json.loads(body)
     computer_name = subprocess.check_output(['/usr/sbin/scutil', '--get', 'ComputerName'], text=True).strip()
-    check('macOS 服务发现与协议版本', health['os'] == 'macos' and health['protocol'] == 1 and not health['bluetoothAvailable']
+    check('macOS 服务发现与协议版本', health['os'] == 'macos' and health['protocol'] == 1 and isinstance(health['bluetoothAvailable'], bool)
           and health['version'] == json.loads((root / 'package.json').read_text())['version'])
     _, body, _ = request('/api/local-config')
     identity = json.loads(body)
