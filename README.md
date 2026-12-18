@@ -12,24 +12,24 @@
 
 ## 首次配对
 
-1. **电脑端**　下载 [Windows x64 轻量安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.exe)，选择安装位置。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击“继续安装”。从开始菜单打开屏脉，按提示完成 PawnIO 驱动检查。
-2. **手机端**　在 Android 8.0 或更高版本安装 [手机 APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-android-universal.apk)。让手机和电脑接入同一局域网，电脑可以使用网线。
+1. **电脑端**　下载 [Windows x64 轻量安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.exe)，选择安装位置。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击“继续安装”。从开始菜单打开屏脉，按提示完成 PawnIO 驱动检查。
+2. **手机端**　在 Android 8.0 或更高版本安装 [手机 APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-android-universal.apk)。让手机和电脑接入同一局域网，电脑可以使用网线。
 3. **扫码**　右键单击 Windows 托盘中的屏脉图标，选择“配对手机”。在手机点“配对” → “扫描二维码”，允许相机权限并扫描电脑上的二维码。无法扫码时，在电脑点“复制配对信息”，通过可信渠道传到手机，在“设置 → 连接”粘贴并点“保存并连接”。请勿公开二维码或配对信息。
 4. **确认连接**　看到已连接状态和持续刷新的曲线后，横放手机。在“设置 → 卡片”选择关注的指标，在“护屏”中调整长时间显示选项。个别传感器显示“—”时，先检查硬件支持和采集端权限。
 5. **切换蓝牙**　自动模式优先使用 Wi-Fi，局域网不可达时尝试蓝牙，网络恢复后定期尝试切回。只想用蓝牙时，打开两端蓝牙，允许手机访问附近设备，在“设置 → 连接”选择“仅蓝牙”，点击“扫描附近蓝牙”，选择目标电脑并保存。Mac 首次扫描需保持系统蓝牙设置打开。
 
 ## 按平台下载
 
-所有端统一版本 **v1.2.2**。macOS：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
+当前正式版统一为 **v1.2.1**；1.2.2 正在真机验收，尚未发布。macOS：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
 
-以下链接对应 v1.2.2。只需选择一种对应平台的电脑端安装包和一个 APK，也可以下载[Windows 与 Android 组合包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt)。
+以下链接对应已发布的 v1.2.1。只需选择一种对应平台的电脑端安装包和一个 APK，也可以下载[Windows 与 Android 组合包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-SHA256SUMS.txt)。
 
 | 格式 | 联网轻量版 | 离线完整版 | 适用场景 |
 | --- | --- | --- | --- |
-| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
-| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
-| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
-| APK | [android-universal.apk](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-android-universal.apk) | 同一文件 | Android 8.0 及以上 |
+| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
+| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
+| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
+| APK | [android-universal.apk](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-android-universal.apk) | 同一文件 | Android 8.0 及以上 |
 
 ZIP 用户请完整解压后双击 `安装并启动电脑端.cmd`。缺少 WinGet 时建议选择离线版。
 

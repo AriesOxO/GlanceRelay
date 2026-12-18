@@ -8,9 +8,9 @@ Turn an Android phone into a live second screen for a Windows PC. GlanceRelay sh
 
 ## Download
 
-All supported applications use **v1.2.2**. macOS: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt).
+The current public release is **v1.2.1**. Version 1.2.2 is undergoing device validation and has not been released. macOS: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-SHA256SUMS.txt).
 
-Windows: [light EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.exe) · [offline EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.exe). Android: [universal APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-android-universal.apk). All files are available in the same [release](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.2.2).
+Windows: [light EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.exe) · [offline EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.exe). Android: [universal APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-android-universal.apk). All files are available in the same [release](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.2.1).
 
 - **Windows light EXE** for most users. It can download missing .NET 8 dependencies after confirmation.
 - **Windows offline EXE** includes the runtime and works without internet access.
