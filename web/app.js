@@ -518,7 +518,11 @@
       } });
   }
   function setupReleaseChecks() {
-    const version = !native && configuration && configuration.version || '1.1.1';
+    const bundledVersion = '1.2.1';
+    let version = !native && configuration && configuration.version || bundledVersion;
+    if (native && window.Android.clientInfo) {
+      try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}
+    }
     const auto = byId('auto-release'), button = byId('check-release'), install = byId('install-release');
     const show = message => text('release-state', message);
     const mac = !native && configuration && configuration.os === 'macos';

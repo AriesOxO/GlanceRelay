@@ -8,16 +8,16 @@ Turn an Android phone into a live second screen for a Windows PC. GlanceRelay sh
 
 ## Download
 
-macOS v1.2.0: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.0/GlanceRelay-1.2.0-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.0/GlanceRelay-1.2.0-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.0/GlanceRelay-1.2.0-macos-SHA256SUMS.txt).
+All supported applications use **v1.2.1**. macOS: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-SHA256SUMS.txt).
 
-Windows and Android downloads remain available in [v1.1.1](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.1.1).
+Windows: [light EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64-lite.exe) · [offline EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-windows-x64.exe). Android: [universal APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.1/GlanceRelay-1.2.1-android-universal.apk). All files are available in the same [release](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.2.1).
 
 - **Windows light EXE** for most users. It can download missing .NET 8 dependencies after confirmation.
 - **Windows offline EXE** includes the runtime and works without internet access.
 - **MSI** packages support managed installation.
 - **Android APK** requires Android 8.0 or later.
 
-Use the matching Mac or Windows package and the existing Android APK. Verify downloads with `SHA256SUMS.txt`.
+Use the matching Mac or Windows installer and the Android APK. Verify downloads with `SHA256SUMS.txt`.
 
 ## Quick start
 
@@ -50,6 +50,8 @@ Unsupported or unavailable sensors are shown as `—`.
 
 See the [build and run guide](docs/development/构建与运行.md), [verification report](docs/testing/验证报告.md), and [contribution guide](CONTRIBUTING.md).
 
+Official version tags trigger GitHub Actions to build Windows, both Mac architectures and Android from the same commit. The workflow checks application versions, the existing Android signing certificate, package contents and remote file digests before publishing one complete release with a shared SHA-256 manifest. Product versions are unified; the communication protocol remains `1`. Local installers are for verification and are not uploaded to releases.
+
 ### macOS server
 
 On macOS 13+, with Apple Command Line Tools and Python 3 installed:
@@ -60,7 +62,7 @@ On macOS 13+, with Apple Command Line Tools and Python 3 installed:
 python3 tests/macos.test.py  # Quit the application before testing
 ```
 
-The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.2.0-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Bluetooth and automatic updates are currently unavailable. The applications use ad-hoc signing; the installers are unsigned and have not been notarized. Intel packages still require hardware validation. Configuration lives in `~/Library/Application Support/GlanceRelay/`. An iPhone client is outside the current scope.
+The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.2.1-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Bluetooth and automatic updates are currently unavailable. The applications use ad-hoc signing; the installers are unsigned and have not been notarized. Intel packages still require hardware validation. Configuration lives in `~/Library/Application Support/GlanceRelay/`. An iPhone client is outside the current scope.
 
 ## License
 

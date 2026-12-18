@@ -302,7 +302,7 @@ public class MainActivity extends Activity {
             }, "查询正式版本").start();
         }
         @JavascriptInterface public String clientInfo() {
-            try { JSONObject value = new JSONObject(); value.put("platform", "android"); value.put("native", true); value.put("version", Build.VERSION.RELEASE); value.put("model", Build.MODEL); value.put("debug", debug); return value.toString(); } catch (Exception ignored) { return "{}"; }
+            try { JSONObject value = new JSONObject(); value.put("platform", "android"); value.put("native", true); value.put("version", Build.VERSION.RELEASE); value.put("appVersion", getPackageManager().getPackageInfo(getPackageName(), 0).versionName); value.put("model", Build.MODEL); value.put("debug", debug); return value.toString(); } catch (Exception ignored) { return "{}"; }
         }
         @JavascriptInterface public String getConfiguration() { return configuration == null ? "null" : configuration.toString(); }
         @JavascriptInterface public void saveConfiguration(String value) { runOnUiThread(() -> MainActivity.this.saveConfiguration(value)); }

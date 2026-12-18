@@ -11,6 +11,7 @@ $taskIcon = [Drawing.Icon]::ExtractAssociatedIcon((Join-Path $taskArtifacts 'des
 if (!$taskIcon) { throw '无法加载电脑端图标' }
 $taskIcon.Dispose()
 $taskAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $taskArtifacts 'desktop/PulseDesk.dll')))
+if ($taskAssembly.GetName().Version.ToString(3) -cne $taskVersion) { throw 'Windows 程序版本与产品版本不一致' }
 $taskStream = $taskAssembly.GetManifestResourceStream('GlanceRelay.ico')
 if (!$taskStream) { throw '托盘图标未嵌入' }
 try {

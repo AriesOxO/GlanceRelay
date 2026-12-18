@@ -1,6 +1,7 @@
 param([switch]$DebugMode)
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$taskVersion = (Get-Content -Raw (Join-Path $taskRoot 'package.json') | ConvertFrom-Json).version
 $taskPlatform = Get-ChildItem -LiteralPath (Join-Path $taskRoot '.tools\android-platform') -Filter android.jar -Recurse | Select-Object -First 1
 $taskTools = (Get-ChildItem -LiteralPath (Join-Path $taskRoot '.tools\android-build-tools') -Filter aapt2.exe -Recurse | Select-Object -First 1).Directory.FullName
 $taskZxing = Join-Path $taskRoot '.tools\java-libs\zxing-core-3.5.3.jar'
@@ -50,7 +51,7 @@ if (-not (Test-Path -LiteralPath $taskKeyStore)) {
     if ($LASTEXITCODE -ne 0) { throw '本地 APK 签名密钥创建失败' }
 }
 $taskSuffix = if ($DebugMode) { '-debug' } else { '' }
-$taskApk = Join-Path $taskArtifacts ('GlanceRelay-1.1.1' + $taskSuffix + '.apk')
+$taskApk = Join-Path $taskArtifacts ('GlanceRelay-' + $taskVersion + $taskSuffix + '.apk')
 try {
     & (Join-Path $taskTools 'apksigner.bat') sign --ks $taskKeyStore --ks-key-alias pulsedesk --ks-pass env:PULSEDESK_STORE_PASSWORD --out $taskApk $taskAligned
     if ($LASTEXITCODE -ne 0) { throw 'Android APK 签名失败' }

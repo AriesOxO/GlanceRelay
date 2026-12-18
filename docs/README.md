@@ -7,7 +7,7 @@ last_updated: 2026-12-18
 
 # 屏脉 GlanceRelay 文档索引
 
-目标是将电脑的真实性能数据展示在 Android 仪表盘上。Windows x64 支持局域网或蓝牙；macOS v1.2.0 Intel x64 与 Apple Silicon arm64 服务端使用局域网。
+目标是将电脑的真实性能数据展示在 Android 仪表盘上。Windows x64 支持局域网或蓝牙；macOS Intel x64 与 Apple Silicon arm64 服务端使用局域网。自 v1.2.1 起，所有现有端统一产品版本并由 GitHub Actions 构建发布，通信协议保持 `1`。
 
 技术栈：.NET 8 / Windows Forms / ASP.NET Core、LibreHardwareMonitor / PawnIO、Android Java / WebView、原生 HTML / CSS / JavaScript。安装环境准备程序使用 Windows 自带 .NET Framework / WinForms。Playwright 仅用于开发验收。
 
@@ -15,7 +15,7 @@ last_updated: 2026-12-18
 | --- | --- | --- |
 | 需求 | [扩展与兼容需求](requirements/扩展与兼容需求.md) | 已定型 |
 | 设计 | [架构与协议](design/架构与协议.md) | 已定型 |
-| 开发 | [构建与运行](development/构建与运行.md) | 已定型 |
+| 开发 | [构建与运行](development/构建与运行.md) | 全平台统一版本与发布 |
 | 开发 | [macOS 构建与运行](development/macOS-构建与运行.md) | 双架构安装包与 GitHub 自动发布 |
 | 测试 | [验证报告](testing/验证报告.md) | 已定型 |
 | 测试 | [macOS 验证报告](testing/macOS-验证报告.md) | 本机安装验证通过 |

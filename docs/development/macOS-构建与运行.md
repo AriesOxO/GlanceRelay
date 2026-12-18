@@ -34,23 +34,23 @@ flowchart LR
 ./scripts/Build-Mac.sh x64     # 仅 Intel
 ```
 
-产物位于 `artifacts/macos-{arm64,x64}/GlanceRelay.app`，安装包为 `artifacts/GlanceRelay-1.2.0-macos-{arm64,x64}.pkg`，哈希写入 `GlanceRelay-1.2.0-macos-SHA256SUMS.txt`。每个包自带对应架构的 .NET 与 ASP.NET Core 运行时。此入口只构建 Mac 应用和 Mac 安装包。安装包固定安装到 `/Applications/GlanceRelay.app`，注册 `cn.pulsedesk.glancerelay.server` 收据，不搜索或覆盖开发目录中的应用。
+产物位于 `artifacts/macos-{arm64,x64}/GlanceRelay.app`，安装包为 `artifacts/GlanceRelay-1.2.1-macos-{arm64,x64}.pkg`，哈希写入 `GlanceRelay-1.2.1-macos-SHA256SUMS.txt`。每个包自带对应架构的 .NET 与 ASP.NET Core 运行时。此入口只构建 Mac 应用和 Mac 安装包。安装包固定安装到 `/Applications/GlanceRelay.app`，注册 `cn.pulsedesk.glancerelay.server` 收据，不搜索或覆盖开发目录中的应用。
 
 程序使用本地临时签名，仅用于源码构建与本地验证；正式分发还需 Developer ID 签名及 Apple 公证。
 
 ## GitHub 自动发布
 
-正式安装包由 `.github/workflows/build.yml` 在 GitHub Actions 中构建、校验并发布。本地构建仅用于安装验证，不将本地安装包上传到 Release。`package.json` 的 `releasePlatforms: ["macos"]` 使本次流程仅构建 Mac。
+正式安装包由 `.github/workflows/build.yml` 在 GitHub Actions 中构建、校验并发布。本地构建仅用于安装验证，不将本地安装包上传到 Release。自 v1.2.1 起，正式工作流统一构建 Windows、Android 和 Mac；`Build-Mac.sh` 仍是本地仅构建 Mac 的入口。
 
-新版本先同步 `package.json`、锁文件和 Mac 项目版本，准备 `.github/v<版本>.md` 发布说明，再推送对应 `v<版本>` 标签。Actions 构建 arm64 与 x64 `.pkg`，运行共享前端与安装包检查，复核 SHA-256 清单，上传到草稿并核对远端文件摘要，全部通过后公开发布。
+新版本同步所有端的产品版本，准备 `.github/v<版本>.md` 发布说明，再推送对应 `v<版本>` 标签。Actions 并行构建 Windows/Android 和 Mac 双架构，完成各平台检查后生成统一 SHA-256 清单，上传到同一个草稿并核对远端文件摘要，全部通过后公开发布。版本维护步骤见[构建与运行](构建与运行.md#全平台统一版本与发布)。
 
 已有标签需要补发时，在主分支工作流中指定标签，保留原标签与源码：
 
 ```bash
-gh workflow run build.yml --ref main -f release_tag=v1.2.0
+gh workflow run build.yml --ref main -f release_tag=v1.2.1
 ```
 
-留空 `release_tag` 只构建。补发可以接管未发布草稿，替换其中的同名资产；已公开版本不会覆盖。最终 Release 提供两种 `.pkg` 和 SHA-256 清单，Actions artifact 归档用于流水线传递与核验。
+留空 `release_tag` 只构建。补发适用于包含统一构建脚本的标签，可以接管未发布草稿，替换其中的同名资产；已公开版本不会覆盖。最终 Release 同时提供 Windows、Android、Mac 文件与统一 SHA-256 清单，Actions artifact 归档用于流水线传递与核验。
 
 ## 运行与配对
 

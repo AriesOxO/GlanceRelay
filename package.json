@@ -1,8 +1,8 @@
 {
   "name": "glancerelay-verification",
   "private": true,
-  "version": "1.2.0",
-  "releasePlatforms": ["macos"],
+  "version": "1.2.1",
+  "releasePlatforms": ["windows", "android", "macos"],
   "scripts": { "test": "node tests/core.test.cjs", "test:browser": "node tests/browser.test.cjs", "test:phone": "node tests/phone.test.cjs", "test:mac": "python3 tests/macos.test.py", "test:mac:browser": "node tests/macos-browser.test.cjs" },
   "license": "GPL-3.0-only",
   "devDependencies": { "playwright": "1.66.0" }
