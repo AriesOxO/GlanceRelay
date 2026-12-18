@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force -Path $taskRelease,(Join-Path $taskRelease '
 New-Item -ItemType Directory -Force -Path (Join-Path $taskRelease 'drivers') | Out-Null
 Copy-Item -LiteralPath (Join-Path $taskRoot '.tools\PawnIO_setup.exe'),(Join-Path $taskRoot 'installer\PawnIO.json') -Destination (Join-Path $taskRelease 'drivers')
 Copy-Item -Path (Join-Path $taskRoot 'artifacts\desktop\*') -Destination (Join-Path $taskRelease '电脑端') -Recurse -Force
-Copy-Item -LiteralPath (Join-Path $taskRoot 'artifacts\GlanceRelay-1.1.0.apk') -Destination $taskRelease
+Copy-Item -LiteralPath (Join-Path $taskRoot 'artifacts\GlanceRelay-1.1.1.apk') -Destination $taskRelease
 Copy-Item -LiteralPath (Join-Path $taskRoot 'README.md'),(Join-Path $taskRoot 'dashboard.png'),(Join-Path $taskRoot 'LICENSE.md'),(Join-Path $taskRoot 'CONTRIBUTING.md'),(Join-Path $taskRoot 'THIRD_PARTY_NOTICES.md') -Destination $taskRelease
 Copy-Item -LiteralPath (Join-Path $taskRoot 'ROADMAP.md') -Destination $taskRelease
 Copy-Item -LiteralPath (Join-Path $taskRoot 'docs'),(Join-Path $taskRoot 'licenses') -Destination $taskRelease -Recurse

@@ -36,7 +36,14 @@ public class MainActivity extends Activity {
     private ConnectionManager connection;
     private SharedPreferences preferences;
     private JSONObject configuration;
+    private final AppUpdate updates = new AppUpdate(this);
     private boolean pageReady;
+    void updateStatus(String state, String message) {
+        runOnUiThread(() -> {
+            if (!isDestroyed() && pageReady)
+                web.evaluateJavascript("window.updateStatus && window.updateStatus(" + JSONObject.quote(state) + "," + JSONObject.quote(message) + ")", null);
+        });
+    }
     private boolean foreground;
     private boolean connectionWanted = true;
     private boolean debug;
@@ -104,8 +111,8 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immerse(); }
-    @Override protected void onResume() { super.onResume(); foreground = true; immerse(); if (web != null) { web.onResume(); if (pageReady) web.evaluateJavascript("window.PulseProtection && PulseProtection.resume()", null); } if (pageReady && configuration != null && connectionWanted) connection.start(configuration); }
-    @Override protected void onPause() { foreground = false; connection.stop(); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); foreground = true; updates.resume(); immerse(); if (web != null) { web.onResume(); if (pageReady) web.evaluateJavascript("window.PulseProtection && PulseProtection.resume()", null); } if (pageReady && configuration != null && connectionWanted) connection.start(configuration); }
+    @Override protected void onPause() { foreground = false; updates.pause(); connection.stop(); if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { connection.destroy(); web.removeJavascriptInterface("Android"); web.destroy(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); if (pageReady) acceptDebugIntent(intent); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.Pulse ? Pulse.back() : false", value -> { if ("false".equals(value)) MainActivity.super.onBackPressed(); }); }
@@ -246,14 +253,18 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void openReleases() {
+        @JavascriptInterface public void openRepository() {
             runOnUiThread(() -> {
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/AriesOxO/GlanceRelay/releases")));
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/AriesOxO/GlanceRelay")));
                 } catch (android.content.ActivityNotFoundException ex) {
                     android.widget.Toast.makeText(MainActivity.this, "未找到可用浏览器", android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        @JavascriptInterface public void offerUpdate(String version, boolean confirmed) {
+            runOnUiThread(() -> updates.run(version, confirmed));
         }
 
         @JavascriptInterface public void queryRelease() {
@@ -266,6 +277,7 @@ public class MainActivity extends Activity {
                     request.setReadTimeout(10000);
                     request.setRequestProperty("User-Agent", "GlanceRelay-Android");
                     int status = request.getResponseCode();
+                    if (status == 403 || status == 429) result = updates.latest();
                     if (status == 404) result = "null";
                     if (status == 200) {
                         try (java.io.InputStream input = request.getInputStream();
@@ -277,6 +289,7 @@ public class MainActivity extends Activity {
                                 buffer.write(chunk, 0, count);
                             }
                             result = buffer.toString("UTF-8");
+                            updates.accept(new JSONObject(result));
                         }
                     }
                 } catch (Exception ignored) {

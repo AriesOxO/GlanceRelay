@@ -23,7 +23,7 @@ function assert(value, name) { if (!value) throw new Error(name); passed++; cons
       await page.goto(base + '/#about');
       await page.reload();
       await page.locator('#tab-about').waitFor({timeout:5000});
-      assert(!await page.locator('#check-release').isVisible(), '关于入口保留设备信息，更新由托盘管理');
+      assert(await page.locator('#check-release').isVisible(), '本机关于页可触发托盘检查更新');
       await page.keyboard.press('Escape');
       const remote = 'https://127.0.0.1:47631';
       for (const path of ['/', '/app.js', '/api/browser/session']) {

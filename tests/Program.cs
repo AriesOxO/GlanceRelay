@@ -34,12 +34,18 @@ Check("浏览器会话正确认证且拒绝篡改与过期", () => { var token =
 Check("不同电脑密钥不能认证相同浏览器会话", () => { var token = Convert.ToBase64String(key); var cookie = BrowserSession.Create(token, 100000); Assert(!BrowserSession.Validate(cookie, Convert.ToBase64String(new byte[32]), 100001)); });
 Check("托盘更新按版本数字比较并区分平台和预发布", () => {
     var sample = new { tag_name = "v1.10.0", draft = false, prerelease = false,
-        assets = new[] { new { name = "GlanceRelay-1.10.0-windows-x64.zip" } } };
+        assets = new[] { new { name = "GlanceRelay-1.10.0-windows-x64-lite.exe" }, new { name = "GlanceRelay-1.10.0-SHA256SUMS.txt" } } };
     var installed = new Version(1,9,0);
-    Assert(ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample), installed).Newer);
+    Assert(ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample), installed, "windows-x64-lite.exe").Newer);
     Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample), new Version(1,10,0)).Newer);
-    Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample with { prerelease = true }), installed).Newer);
-    Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample with { assets = [] }), installed).Newer);
+    Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample with { prerelease = true }), installed, "windows-x64-lite.exe").Newer);
+    Assert(!ReleaseCheck.Compare(JsonSerializer.SerializeToElement(sample with { assets = [] }), installed, "windows-x64-lite.exe").Newer);
+});
+Check("接口限流时从正式版跳转和校验清单识别更新", () => {
+    using var http = new HttpClient(new LimitedRelease());
+    var result = ReleaseCheck.CheckAsync(http, "windows-x64-lite.exe").GetAwaiter().GetResult();
+    Assert(result.Newer && result.FileName == "GlanceRelay-2.1.0-windows-x64-lite.exe");
+    Assert(!ReleaseCheck.CheckAsync(http, "windows-x64.msi").GetAwaiter().GetResult().Newer);
 });
 Console.WriteLine("完成 " + passed + " 项验证。");
 if (args.Contains("--bluetooth-diagnostic"))
@@ -50,4 +56,19 @@ if (args.Contains("--bluetooth-diagnostic"))
         using var listener = new InTheHand.Net.Sockets.BluetoothListener(Configuration.BluetoothService);
         Console.WriteLine("蓝牙监听器已创建"); listener.ServiceName = "屏脉性能监控"; listener.Start(); Console.WriteLine("蓝牙监听器启动成功"); listener.Stop();
     } catch (Exception exception) { Console.WriteLine("蓝牙诊断异常：" + exception); }
+}
+
+sealed class LimitedRelease : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        if (request.RequestUri!.Host == "api.github.com")
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests));
+        if (request.RequestUri.AbsolutePath.EndsWith("/latest"))
+            request.RequestUri = new Uri("https://github.com/AriesOxO/GlanceRelay/releases/tag/v2.1.0");
+        return Task.FromResult(new HttpResponseMessage {
+            RequestMessage = request,
+            Content = new StringContent(new string('a', 64) + "  GlanceRelay-2.1.0-windows-x64-lite.exe\n")
+        });
+    }
 }

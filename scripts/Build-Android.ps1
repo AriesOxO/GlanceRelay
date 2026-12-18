@@ -50,7 +50,7 @@ if (-not (Test-Path -LiteralPath $taskKeyStore)) {
     if ($LASTEXITCODE -ne 0) { throw '本地 APK 签名密钥创建失败' }
 }
 $taskSuffix = if ($DebugMode) { '-debug' } else { '' }
-$taskApk = Join-Path $taskArtifacts ('GlanceRelay-1.1.0' + $taskSuffix + '.apk')
+$taskApk = Join-Path $taskArtifacts ('GlanceRelay-1.1.1' + $taskSuffix + '.apk')
 try {
     & (Join-Path $taskTools 'apksigner.bat') sign --ks $taskKeyStore --ks-key-alias pulsedesk --ks-pass env:PULSEDESK_STORE_PASSWORD --out $taskApk $taskAligned
     if ($LASTEXITCODE -ne 0) { throw 'Android APK 签名失败' }

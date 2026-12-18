@@ -12,22 +12,22 @@
 
 ## 首次配对
 
-1. **电脑端**　下载 [Windows x64 轻量安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-windows-x64-lite.exe)，选择安装位置。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击“继续安装”。从开始菜单打开屏脉，按提示完成 PawnIO 驱动检查。
-2. **手机端**　在 Android 8.0 或更高版本安装 [手机 APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-android-universal.apk)。让手机和电脑接入同一局域网，电脑可以使用网线。
+1. **电脑端**　下载 [Windows x64 轻量安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-windows-x64-lite.exe)，选择安装位置。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击“继续安装”。从开始菜单打开屏脉，按提示完成 PawnIO 驱动检查。
+2. **手机端**　在 Android 8.0 或更高版本安装 [手机 APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-android-universal.apk)。让手机和电脑接入同一局域网，电脑可以使用网线。
 3. **扫码**　右键单击 Windows 托盘中的屏脉图标，选择“配对手机”。在手机点“配对” → “扫描二维码”，允许相机权限并扫描电脑上的二维码。无法扫码时，在电脑点“复制配对信息”，通过可信渠道传到手机，在“设置 → 连接”粘贴并点“保存并连接”。请勿公开二维码或配对信息。
 4. **确认连接**　看到已连接状态和持续刷新的曲线后，横放手机。在“设置 → 卡片”选择关注的指标，在“护屏”中调整长时间显示选项。个别传感器显示“—”时，先检查硬件支持和采集端权限。
 5. **切换蓝牙**　自动模式优先使用 Wi-Fi，局域网不可达时尝试蓝牙，网络恢复后定期尝试切回。只想用蓝牙时，打开两端蓝牙，允许手机访问附近设备，在“设置 → 连接”选择“仅蓝牙”并保存。
 
 ## 按平台下载
 
-以下链接对应 v1.1.0。只需选择一种电脑端和一个 APK，也可以下载[双端完整包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-SHA256SUMS.txt)。
+以下链接对应 v1.1.1。只需选择一种电脑端和一个 APK，也可以下载[双端完整包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-SHA256SUMS.txt)。
 
 | 格式 | 联网轻量版 | 离线完整版 | 适用场景 |
 | --- | --- | --- | --- |
-| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
-| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
-| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
-| APK | [android-universal.apk](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.0/GlanceRelay-1.1.0-android-universal.apk) | 同一文件 | Android 8.0 及以上 |
+| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
+| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
+| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
+| APK | [android-universal.apk](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-android-universal.apk) | 同一文件 | Android 8.0 及以上 |
 
 ZIP 用户请完整解压后双击 `安装并启动电脑端.cmd`。缺少 WinGet 时建议选择离线版。
 
@@ -45,7 +45,7 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 
 ## 功能
 
-作者及版权归属为 © 2026 AriesOxO。在设置的「关于」中查看设备、版本和第三方许可。Windows 服务端从托盘右键菜单检查更新，安卓在关于页检查更新。默认每天自动检查，可分别关闭。查询只读取公开版本，不上传监控数据。通过正式版本页手动下载安装，安卓更新需要相同签名。
+作者及版权归属为 © 2026 AriesOxO。在设置的「关于」中查看设备、版本和第三方许可。Windows 服务端从托盘右键菜单检查更新，安卓在关于页检查更新。默认每天自动检查，可分别关闭。查询只读取公开版本，不上传监控数据。手动或自动检查发现新版时可选择立即下载安装或稍后处理。Windows 校验下载文件后打开向导，绿色版更新会进入安装版向导。安卓可从“关于”重新发起安装，需系统确认并使用相同签名。
 
 - CPU 使用率、温度、频率、功耗；GPU 使用率、温度、频率、功耗、显存；物理内存使用情况。
 - 网络上传与下载速率、磁盘容量、按 CPU 排序的前五个进程、可用风扇转速。
@@ -68,7 +68,7 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 ./scripts/Build-All.ps1
 ```
 
-生成的 `artifacts/GlanceRelay-1.1.0-bundle.zip` 包含电脑端和安卓安装包。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
+生成的 `artifacts/GlanceRelay-1.1.1-bundle.zip` 包含电脑端和安卓安装包。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
 
 主分支推送、版本标签、拉取请求及手动运行会触发自动构建。进入成功的工作流运行页面，在产物区下载测试包，保留 14 天。正式版本由 GitHub Actions 在推送匹配版本的标签后构建，核验固定 Android 签名和文件哈希后自动发布。普通测试构建使用临时安卓签名，不能覆盖其他签名的安装版本。日常使用请保留原签名，避免卸载丢失配对。
 

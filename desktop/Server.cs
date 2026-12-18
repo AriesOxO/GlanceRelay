@@ -17,11 +17,12 @@ public sealed class Server
     private readonly Collector collector;
     private readonly BluetoothServer bluetooth;
     private readonly X509Certificate2 certificate;
+    internal Action? RequestUpdate { get; set; }
     private int streamingClients;
     public Server(Configuration configuration, Collector telemetry, BluetoothServer bt, X509Certificate2 cert) { config = configuration; collector = telemetry; bluetooth = bt; certificate = cert; }
     public object Pairing => config.Pairing(certificate, bluetooth.Address);
     public string PairingText => "pulsedesk://pair?data=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Pairing, Configuration.JsonOptions))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = "1.1.0", os = "windows", cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = Configuration.LanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status };
+    private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = "1.1.1", os = "windows", cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = Configuration.LanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status };
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -56,6 +57,12 @@ public sealed class Server
             await next(context);
         });
         bool IsLocal(HttpContext context) => context.Connection.LocalPort == Configuration.LocalPort && context.Connection.RemoteIpAddress != null && IPAddress.IsLoopback(context.Connection.RemoteIpAddress) && context.Request.Host.Host is "127.0.0.1" or "localhost";
+        app.MapPost("/api/browser/update", (HttpContext context) => {
+            if (!IsLocal(context) || context.Request.Headers["X-GlanceRelay"] != "check" || RequestUpdate == null)
+                return Results.NotFound();
+            RequestUpdate();
+            return Results.Ok();
+        });
         app.MapGet("/api/health", () => Results.Json(Health, Configuration.JsonOptions));
         app.MapGet("/api/local-config", (HttpContext context) => IsLocal(context) ? Results.Json(new { pairing = Pairing, pairingText = PairingText, localPort = Configuration.LocalPort }, Configuration.JsonOptions) : Results.NotFound());
         app.MapGet("/api/qr", (HttpContext context) => IsLocal(context) ? Results.Bytes(PngByteQRCodeHelper.GetQRCode(PairingText, QRCodeGenerator.ECCLevel.M, 7), "image/png") : Results.NotFound());

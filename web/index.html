@@ -87,25 +87,37 @@
         </div>
         <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
         <div id="tab-about" class="tab-content hidden">
-          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.1.0</span></div></div>
+          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.1.1</span></div></div>
           <div class="release-panel">
-            <button class="outline-button" id="check-release">检查更新</button>
-            <span id="release-state" role="status">尚未检查</span>
-            <label class="check-field"><input type="checkbox" id="auto-release">每天自动检查正式版</label>
-            <p class="settings-message">检查时仅向 GitHub 查询公开版本。下载和安装需手动完成。</p>
+            <div class="update-row">
+              <div><strong>版本更新</strong><span id="release-state" role="status">尚未检查</span></div>
+              <button class="outline-button" id="check-release">检查更新</button>
+              <button class="solid-button hidden" id="install-release">下载安装</button>
+            </div>
+            <label class="update-auto" for="auto-release">
+              自动检测更新
+              <span class="update-toggle">
+                <input type="checkbox" role="switch" id="auto-release">
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
           </div>
-          <p class="about-text">作者　AriesOxO　·　© 2026 AriesOxO</p>
-          <button class="outline-button" id="release-page">查看 GitHub 正式版本 ↗</button>
+          <button id="release-page"><span>开源仓库</span><strong>AriesOxO/GlanceRelay ↗</strong></button>
           <details><summary>版权与第三方许可</summary>
-            <p class="about-text">屏脉自有代码采用 GNU GPL 第 3 版（GPL-3.0-only）。允许按协议修改和再分发，在适用法律允许的范围内不提供担保。第三方组件遵循各自许可。<br>协议全文见发行包 web/licenses/GPL-3.0.txt 或 www.gnu.org/licenses/gpl-3.0.txt<br>源码见 github.com/AriesOxO/GlanceRelay</p>
+            <p class="about-text">© 2026 AriesOxO · 屏脉自有代码采用 GNU GPL 第 3 版（GPL-3.0-only）。允许按协议修改和再分发，在适用法律允许的范围内不提供担保。第三方组件遵循各自许可。<br>协议全文见发行包 web/licenses/GPL-3.0.txt 或 www.gnu.org/licenses/gpl-3.0.txt<br>源码见 github.com/AriesOxO/GlanceRelay</p>
             <p class="settings-message">ZXing Core · Apache-2.0<br>LibreHardwareMonitor · MPL-2.0<br>QRCoder、32feet、.NET · MIT<br>PawnIO · GPL-2.0-or-later 及官方例外<br>完整声明见发行包 THIRD_PARTY_NOTICES.md。</p>
           </details>
-          <details open><summary>设备与连接</summary><dl id="device-info"></dl><div id="fan-list"></div><p class="settings-message">温度、功耗和风扇数据取决于硬件及驱动权限。</p></details>
+          <details><summary>设备与连接</summary><dl id="device-info"></dl><div id="fan-list"></div><p class="settings-message">温度、功耗和风扇数据取决于硬件及驱动权限。</p></details>
         </div>
       </div>
     </section>
     <div id="picker" class="hidden" role="group"><div id="picker-options"></div></div>
   </div>
+  <dialog id="update-dialog" aria-labelledby="update-title" aria-describedby="update-copy">
+    <div class="about-brand"><img src="icon.svg" width="42" height="42" alt=""><h3 id="update-title">发现新版本</h3></div>
+    <p id="update-copy"></p>
+    <div class="update-actions"><button id="update-later" class="outline-button" autofocus>稍后</button><button id="update-now" class="solid-button">现在下载安装</button></div>
+  </dialog>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <button id="screen-rest" class="screen-rest hidden" aria-label="屏幕休息，轻触恢复" aria-hidden="true"><span id="rest-clock">--:--</span><small>屏幕休息 · 轻触恢复</small></button>
 </body>

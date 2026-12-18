@@ -74,14 +74,41 @@ internal static class Program
                 check.Text = "正在检查更新…";
                 var result = await ReleaseCheck.Query();
                 if (stop.IsCancellationRequested) return;
-                check.Enabled = true;
-                check.Text = "检查更新(&U) · " + result.Message;
-                check.AccessibleDescription = result.Message;
-                download.Text = result.Newer ? "下载新版（打开 GitHub）" : "查看正式版本";
-                if (manual || (result.Newer && automatic.Checked))
-                    tray.ShowBalloonTip(7000, "屏脉服务端 " + ReleaseCheck.Current, result.Message, ToolTipIcon.Info);
+                try {
+                    check.Text = "检查更新(&U) · " + result.Message;
+                    check.AccessibleDescription = result.Message;
+                    if (!manual && !automatic.Checked) return;
+                    if (!result.Newer) {
+                        if (manual) MessageBox.Show(result.Message, "屏脉更新");
+                        return;
+                    }
+                    var dialog = $"{result.Message}，当前版本 {ReleaseCheck.Current}。\n现在下载并安装吗？\n\n校验成功后将退出采集端并打开安装向导。";
+                    if (MessageBox.Show(dialog, "屏脉更新", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                        MessageBoxDefaultButton.Button2) != DialogResult.Yes || stop.IsCancellationRequested) return;
+                    check.Text = "正在下载并校验…";
+                    tray.ShowBalloonTip(4000, "屏脉更新", check.Text, ToolTipIcon.Info);
+                    var path = await ReleaseCheck.Download(result, stop.Token);
+                    if (stop.IsCancellationRequested) return;
+                    var msi = path.EndsWith(".msi", StringComparison.OrdinalIgnoreCase);
+                    var info = new ProcessStartInfo(msi ? Path.Combine(Environment.SystemDirectory, "msiexec.exe") : path)
+                        { UseShellExecute = true };
+                    if (msi) { info.ArgumentList.Add("/i"); info.ArgumentList.Add(path); }
+                    var folder = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))?.FullName;
+                    if (folder != null && File.Exists(Path.Combine(folder, "Uninstall.json")))
+                        info.ArgumentList.Add((msi ? "APPDIR=" : "InstallFolder=") + folder);
+                    if (Process.Start(info) == null) throw new IOException();
+                    ExitThread();
+                } catch (Exception) {
+                    if (stop.IsCancellationRequested) return;
+                    check.Text = "检查更新(&U) · 更新未完成";
+                    if (MessageBox.Show("下载、校验或启动安装失败。是否打开 GitHub 正式版本页手动下载？",
+                        "屏脉更新", MessageBoxButtons.YesNo) == DialogResult.Yes) download.PerformClick();
+                }
+                finally { if (!stop.IsCancellationRequested) check.Enabled = true; }
             }
             check.Click += async (_, _) => await CheckVersion(true);
+            _ = menu.Handle;
+            server.RequestUpdate = () => menu.BeginInvoke(new Action(() => check.PerformClick()));
             automatic.Click += async (_, _) => {
                 try { ReleaseCheck.Enabled = automatic.Checked; }
                 catch { automatic.Checked = ReleaseCheck.Enabled; MessageBox.Show("更新偏好保存失败。", "屏脉"); }

@@ -1,10 +1,14 @@
 (function () {
   'use strict';
+  const pointerMode = () => document.documentElement.classList.add('pointer-input');
+  document.addEventListener('pointerdown', pointerMode, true);
+  document.addEventListener('touchstart', pointerMode, { capture: true, passive: true });
+  document.addEventListener('keydown', () => document.documentElement.classList.remove('pointer-input'), true);
   const C = window.PulseCore;
   const byId = id => document.getElementById(id);
   const history = new C.History(300);
   const native = typeof window.Android !== 'undefined';
-  let configuration = null, localPairingText = '', latest = null, receivedAt = null, toastTimer;
+  let localConfigToken = '', configuration = null, localPairingText = '', latest = null, receivedAt = null, toastTimer;
   let currentState = 'offline', activeTransport = '', browserGeneration = 0, abort = null;
   let showSettings = false, wakeLock = null;
   const text = (id, value) => { byId(id).textContent = value; };
@@ -253,7 +257,7 @@
     document.querySelector('.settings-tabs .active').focus();
     renderAbout();
   }
-  function back() { if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; byId('settings').classList.add('hidden');
+  function back() { if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; byId('settings').classList.add('hidden');
     if (opener) opener.focus();
     return true; } return window.PulseFeatures ? window.PulseFeatures.back() : false; }
   function selectTab(name) { document.querySelectorAll('.tab-content').forEach(element => element.classList.toggle('hidden', element.id !== 'tab-' + name)); document.querySelectorAll('[data-tab]').forEach(button => {
@@ -464,6 +468,7 @@
         const response = await fetch('/api/local-config');
         if (!response.ok) throw new Error();
         const value = await response.json();
+        localConfigToken = value.pairing.token;
         localPairingText = value.pairingText;
         byId('desktop-pairing').classList.remove('hidden');
         byId('qr-image').src = '/api/qr';
@@ -502,7 +507,7 @@
     updateClock();
     setInterval(updateClock, 1000);
     window.addEventListener('resize', charts);
-    document.addEventListener('keydown', event => { if (event.key === 'Escape') back();
+    document.addEventListener('keydown', event => { if (byId('update-dialog').open) return; if (event.key === 'Escape') back();
       if (!showSettings || event.key !== 'Tab') return;
       const controls = Array.from(byId(activeSelect ? 'picker' : 'settings').querySelectorAll('button, input, select, textarea'))
         .filter(el => !el.disabled && el.offsetWidth);
@@ -513,20 +518,71 @@
       } });
   }
   function setupReleaseChecks() {
-    const version = '1.1.0';
-    byId('release-page').onclick = () => Android.openReleases();
+    const version = '1.1.1';
+    const auto = byId('auto-release'), button = byId('check-release'), install = byId('install-release');
+    const show = message => text('release-state', message);
     text('edition', (native ? 'Android 客户端' : 'Windows 服务端') + ' · v' + version);
+    byId('release-page').onclick = () => native ? Android.openRepository() :
+      window.open('https://github.com/AriesOxO/GlanceRelay', '_blank', 'noopener');
     if (!native) {
-      document.querySelector('.release-panel').classList.add('hidden');
-      byId('release-page').classList.add('hidden');
+      auto.closest('label').classList.add('hidden');
+      show('自动更新检查可在托盘的服务选项中设置');
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const response = await fetch('/api/browser/update', {
+            method: 'POST', headers: { 'X-GlanceRelay': 'check', Authorization: 'Bearer ' + localConfigToken }
+          });
+          if (!response.ok) throw new Error();
+          show('请查看 Windows 托盘的更新提示');
+        } catch (_) { show('请从 Windows 托盘检查更新'); }
+        finally { button.disabled = false; }
+      };
       return;
     }
-    const auto = byId('auto-release'), button = byId('check-release');
+    const dialog = byId('update-dialog');
+    let candidate = '', pending = false, state = '';
+    function offer() {
+      if (!candidate || install.disabled) return;
+      if (document.hidden) { pending = true; return; }
+      pending = false;
+      if (activeSelect) closePicker(false);
+      const ready = state === 'ready';
+      text('update-title', (ready ? '下载完成 · ' : '发现新版本 ') + candidate);
+      text('update-copy', ready ? '安装包已就绪，现在打开系统安装器吗？' :
+        '当前版本 ' + version + '。下载完成后将打开系统安装器，由你确认安装。');
+      text('update-now', ready ? '立即安装' : state === 'retry' ? '重新下载' : '现在下载安装');
+      if (!dialog.open) dialog.showModal();
+    }
+    byId('update-later').onclick = () => dialog.close();
+    byId('update-now').onclick = () => {
+      dialog.close();
+      pending = false;
+      install.disabled = true;
+      show(state === 'ready' ? '正在打开安装器…' : '准备下载…');
+      Android.offerUpdate(candidate, true);
+    };
+    install.onclick = offer;
+    window.updateStatus = (next, message) => {
+      if (!candidate) return;
+      const previous = state;
+      state = next;
+      show(message);
+      button.classList.add('hidden');
+      install.classList.remove('hidden');
+      install.disabled = next === 'busy';
+      text('install-release', ({ready:'立即安装',retry:'重新下载',busy:'下载中'})[next] || '下载安装');
+      if (next === 'busy') pending = false;
+      if (pending) offer();
+      if (previous === 'busy' && next !== 'busy') notify(message + '，可在「关于」页继续');
+    };
+    document.addEventListener('visibilitychange', () => { if (pending && !document.hidden) offer(); });
     auto.checked = pref('auto-update', 'true') === 'true';
     const key = 'checked-' + version;
-    const show = message => text('release-state', message);
-    show(pref(key + '-message', '尚未检查'));
-    async function check(manual) {
+    const cached = pref(key + '-message', '');
+    show(cached || '尚未检查');
+    const restore = cached.startsWith('发现新版本');
+    async function check(manual, silent = false) {
       if (button.disabled || (!manual && (!auto.checked || document.hidden || Date.now() - Number(pref(key,'0')) < 86400000))) return;
       button.disabled = true;
       show('正在检查…');
@@ -539,6 +595,8 @@
             window.onRelease = raw => { try { resolve(JSON.parse(raw)); } catch (_) { reject(); } };
             Android.queryRelease();
           });
+        candidate = '';
+        pending = false;
         let message = '暂无正式版本';
         if (release && !release.draft && !release.prerelease) {
           if (!/^v\d+\.\d+\.\d+$/.test(release.tag_name)) throw new Error();
@@ -549,19 +607,31 @@
           if (part >= 0 && next[part] > installed[part]) {
             const name = 'GlanceRelay-' + tag + (native ? '-android-universal.apk' : '-windows-x64.zip');
             message = release.assets.some(asset => asset.name === name) ? '发现新版本 ' + tag : '新版暂无对应安装包';
-            if (message.startsWith('发现')) notify(message + '，请查看关于页');
+            if (message.startsWith('发现')) candidate = tag;
           }
         }
+        install.classList.toggle('hidden', !candidate);
+        install.onclick = offer;
         show(message);
+        button.classList.toggle('hidden', !!candidate);
+        if (candidate) {
+          pending = !silent && (manual || auto.checked);
+          Android.offerUpdate(candidate, false);
+        }
         savePref(key, String(Date.now()));
         savePref(key + '-message', message);
-      } catch (_) { show('检查失败，请稍后重试'); }
+      } catch (_) {
+        candidate = '';
+        install.classList.add('hidden');
+        button.classList.remove('hidden');
+        show('检查失败，请稍后重试');
+      }
       finally { clearTimeout(timer); window.onRelease = null; button.disabled = false; }
     }
     button.onclick = () => check(true);
     auto.onchange = () => { savePref('auto-update', String(auto.checked)); check(false); };
     setInterval(() => check(false), 3600000);
-    check(false);
+    check(restore, restore && (!auto.checked || Date.now() - Number(pref(key,'0')) < 86400000));
   }
   boot().catch(() => { text('message', '页面初始化失败，请重新打开应用'); });
 })();
