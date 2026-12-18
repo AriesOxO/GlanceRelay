@@ -297,7 +297,7 @@
     const message = document.createElement('p'); message.className = 'settings-message'; message.textContent = result.message; parent.append(message);
     (result.devices || []).forEach(device => {
       const button = document.createElement('button');
-      button.textContent = (device.name || '未命名蓝牙设备') + ' · ' + device.address + (device.configured ? ' · 当前电脑' : device.paired ? ' · 已配对' : '');
+      button.textContent = (device.name || '未命名蓝牙设备') + ' · ' + device.address + (device.configured ? ' · 已保存电脑' : device.paired ? ' · 已配对' : '') + (device.nearby ? ' · 附近发现' : '');
       button.addEventListener('click', () => {
         byId('bluetooth-input').value = device.address;
         byId('mode-input').value = 'bluetooth';

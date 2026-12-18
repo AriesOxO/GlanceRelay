@@ -29,7 +29,7 @@ final class BluetoothDiscovery {
         @Override public void onReceive(Context context, Intent intent) {
             if (BluetoothDevice.ACTION_FOUND.equals(intent.getAction())) {
                 BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-                if (device != null) add(device, intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE));
+                if (device != null) add(device, intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE), true);
                 report("正在扫描附近蓝牙设备…");
             } else if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(intent.getAction())) finish();
         }
@@ -40,11 +40,11 @@ final class BluetoothDiscovery {
         adapter = BluetoothAdapter.getDefaultAdapter();
         try {
             if (adapter == null || !adapter.isEnabled()) { report("请先开启手机蓝牙，再扫描附近设备。"); return; }
-            for (BluetoothDevice device : adapter.getBondedDevices()) add(device, Short.MIN_VALUE);
+            for (BluetoothDevice device : adapter.getBondedDevices()) add(device, Short.MIN_VALUE, false);
             if (configuration != null) {
                 String address = configuration.optString("bluetoothAddress").toUpperCase(java.util.Locale.ROOT);
                 if (BluetoothAdapter.checkBluetoothAddress(address)) {
-                    add(adapter.getRemoteDevice(address), Short.MIN_VALUE);
+                    add(adapter.getRemoteDevice(address), Short.MIN_VALUE, false);
                     JSONObject target = devices.get(address);
                     if (target != null) { target.put("configured", true); target.put("name", configuration.optString("name", "已配对电脑")); }
                 }
@@ -61,7 +61,7 @@ final class BluetoothDiscovery {
         } catch (Exception error) { stop(); report("蓝牙扫描失败，请检查附近设备权限；Android 11 及以下还需开启定位。"); }
     }
 
-    private void add(BluetoothDevice device, short signal) {
+    private void add(BluetoothDevice device, short signal, boolean nearby) {
         try {
             String address = device.getAddress();
             JSONObject value = devices.get(address);
@@ -69,6 +69,7 @@ final class BluetoothDiscovery {
             String name = device.getName();
             if (!value.optBoolean("configured")) value.put("name", name == null || name.trim().isEmpty() ? "未命名蓝牙设备" : name);
             value.put("address", address); value.put("paired", device.getBondState() == BluetoothDevice.BOND_BONDED);
+            if (nearby) value.put("nearby", true);
             if (signal != Short.MIN_VALUE) value.put("rssi", signal);
             devices.put(address, value);
         } catch (RuntimeException | org.json.JSONException ignored) { }
