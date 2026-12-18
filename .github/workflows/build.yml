@@ -1,4 +1,4 @@
-name: 双端构建
+name: 平台构建
 on:
   push:
     branches: [main]
@@ -14,7 +14,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      windows_android: ${{ steps.platforms.outputs.windows_android }}
+      macos: ${{ steps.platforms.outputs.macos }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: platforms
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          config = json.loads(Path('package.json').read_text())
+          platforms = config.get('releasePlatforms', ['windows', 'android'])
+          if os.environ['REF_TYPE'] == 'tag' and os.environ['REF_NAME'] != 'v' + config['version']:
+              raise SystemExit('版本与标签不符')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('windows_android=' + str('windows' in platforms or 'android' in platforms).lower(), file=output)
+              print('macos=' + str('macos' in platforms).lower(), file=output)
+          PY
+
   build:
+    needs: scope
+    if: needs.scope.outputs.windows_android == 'true'
     runs-on: windows-2022
     timeout-minutes: 30
     defaults:
@@ -68,8 +96,8 @@ jobs:
           compression-level: 0
 
   publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.scope.outputs.windows_android == 'true'
+    needs: [scope, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -92,3 +120,31 @@ jobs:
           test "${#files[@]}" -eq 9
           sha256sum --check --strict *-SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --latest --title "屏脉 GlanceRelay $GITHUB_REF_NAME" --notes-file "../.github/$GITHUB_REF_NAME.md"
+
+  macos:
+    needs: scope
+    if: needs.scope.outputs.macos == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: 验证共享前端
+        run: |
+          node tests/core.test.cjs
+          node tests/platform.test.cjs
+      - name: 构建两个架构的 Mac 安装包
+        run: ./scripts/Build-Mac.sh all
+      - name: 验证安装包
+        run: python3 tests/macos-package.test.py
+      - name: 上传 Mac 安装包
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: GlanceRelay-macos-${{ github.run_id }}
+          path: |
+            artifacts/GlanceRelay-*-macos-*.pkg
+            artifacts/GlanceRelay-*-macos-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

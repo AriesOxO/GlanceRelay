@@ -62,7 +62,7 @@
   function onConfiguration(value) {
     configuration = value;
     updateMobileStatus();
-    if (!native && value) { try { const publicValue = { protocol: value.protocol, name: value.name, serverId: value.serverId, host: value.host, port: value.port, mode: 'wifi' }; localStorage.setItem('pulse-browser-config', JSON.stringify(publicValue)); } catch (_) {} }
+    if (!native && value) { try { const publicValue = { protocol: value.protocol, name: value.name, serverId: value.serverId, version: value.version, host: value.host, port: value.port, mode: 'wifi', os: value.os }; localStorage.setItem('pulse-browser-config', JSON.stringify(publicValue)); } catch (_) {} }
     if (value && latest && value.serverId !== latest.serverId) { latest = null; receivedAt = null; render(null); }
     byId('welcome').classList.toggle('hidden', !!value);
     if (value) {
@@ -490,7 +490,7 @@
       } else {
         byId('save-connection').classList.add('hidden');
         byId('pairing-input').parentElement.classList.add('hidden');
-        setMessage('请从 Windows 托盘重新打开本机面板。', true);
+        setMessage('请从电脑服务端菜单重新打开本机面板。', true);
       }
       byId('brightness-input').title = '浏览器由系统控制屏幕亮度，OLED 保护会降低页面亮度';
       byId('discover-button').classList.add('hidden'); byId('mode-input').value = 'wifi'; byId('mode-input').disabled = true;
@@ -518,14 +518,20 @@
       } });
   }
   function setupReleaseChecks() {
-    const version = '1.1.1';
+    const version = !native && configuration && configuration.version || '1.1.1';
     const auto = byId('auto-release'), button = byId('check-release'), install = byId('install-release');
     const show = message => text('release-state', message);
-    text('edition', (native ? 'Android 客户端' : 'Windows 服务端') + ' · v' + version);
+    const mac = !native && configuration && configuration.os === 'macos';
+    text('edition', (native ? 'Android 客户端' : mac ? 'macOS 服务端' : 'Windows 服务端') + ' · v' + version);
     byId('release-page').onclick = () => native ? Android.openRepository() :
       window.open('https://github.com/AriesOxO/GlanceRelay', '_blank', 'noopener');
     if (!native) {
       auto.closest('label').classList.add('hidden');
+      if (mac) {
+        show('请从版本发布页下载对应架构的 Mac 安装包更新');
+        button.classList.add('hidden');
+        return;
+      }
       show('自动更新检查可在托盘的服务选项中设置');
       button.onclick = async () => {
         button.disabled = true;

@@ -1,10 +1,10 @@
 # 屏脉路线图
 
-当前发行组合为 Windows x64 采集端和 Android 8.0 以上客户端。Windows 本机面板负责监控与配对。
+macOS v1.2.0 提供 Intel x64 与 Apple Silicon arm64 `.pkg` 安装包、原生硬件指标及菜单栏监控与 Android 配对入口。Windows x64 与 Android 8.0 以上客户端继续使用 v1.1.1。
 
 ## 未来目标
 
-- macOS 服务端。评估 Intel 和 Apple Silicon 的采集能力、系统权限和分发方式，分别验证温度、功耗及缺失指标。
-- iPhone 客户端。评估原生应用与网页方案，验证安全配对、横竖屏、前后台恢复和 OLED 保护。
+- macOS 传感器兼容：在更多 Intel 与 M 系列实机验证温度、功耗、频率、风扇和 GPU 指标；不支持的计数器维持缺失状态。
+- macOS 分发：Intel 实机与 Android 互通验收、Developer ID 签名与 Apple 公证。
 
-两项均未纳入当前发行与支持范围，恢复前需要实机互通验证。暂无发布日期。
+iPhone 客户端暂不纳入开发范围。当前 Mac 版使用局域网和现有 Android 客户端。

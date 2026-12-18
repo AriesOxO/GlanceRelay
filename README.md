@@ -1,10 +1,10 @@
-# 屏脉 GlanceRelay · 用闲置安卓手机监控 Windows 电脑
+# 屏脉 GlanceRelay · 用闲置安卓手机监控电脑
 
 [English](README.en.md)
 
-把旧手机横放在显示器旁，游戏、渲染或编译时，随时查看 CPU 和 GPU 温度、功耗、显存及网络速率。Windows 采集硬件数据，Android 每秒更新仪表盘。两端通过局域网或蓝牙直接连接，无需注册账号。
+把旧手机横放在显示器旁，游戏、渲染或编译时，随时查看电脑性能及网络速率。Windows 采集硬件数据，Android 每秒更新仪表盘。Windows 支持局域网或蓝牙；macOS 新增 Intel 与 Apple Silicon 服务端，通过局域网连接现有 Android 客户端。无需注册账号。
 
-**[下载最新正式版](https://github.com/AriesOxO/GlanceRelay/releases/latest)** · [首次配对](#首次配对) · [连接排查](#连接问题) · [从源码开始](#从源码开始) · [路线图](ROADMAP.md)
+**[下载最新版本](https://github.com/AriesOxO/GlanceRelay/releases/latest)** · [首次配对](#首次配对) · [连接排查](#连接问题) · [从源码开始](#从源码开始) · [路线图](ROADMAP.md)
 
 ![屏脉 Android 横屏仪表盘，显示处理器、显卡、内存、网络吞吐、磁盘容量和活跃进程](dashboard.png)
 
@@ -19,6 +19,8 @@
 5. **切换蓝牙**　自动模式优先使用 Wi-Fi，局域网不可达时尝试蓝牙，网络恢复后定期尝试切回。只想用蓝牙时，打开两端蓝牙，允许手机访问附近设备，在“设置 → 连接”选择“仅蓝牙”并保存。
 
 ## 按平台下载
+
+macOS v1.2.0：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.0/GlanceRelay-1.2.0-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.0/GlanceRelay-1.2.0-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.0/GlanceRelay-1.2.0-macos-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
 
 以下链接对应 v1.1.1。只需选择一种电脑端和一个 APK，也可以下载[双端完整包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.1.1/GlanceRelay-1.1.1-SHA256SUMS.txt)。
 
@@ -71,6 +73,20 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 生成的 `artifacts/GlanceRelay-1.1.1-bundle.zip` 包含电脑端和安卓安装包。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
 
 主分支推送、版本标签、拉取请求及手动运行会触发自动构建。进入成功的工作流运行页面，在产物区下载测试包，保留 14 天。正式版本由 GitHub Actions 在推送匹配版本的标签后构建，核验固定 Android 签名和文件哈希后自动发布。普通测试构建使用临时安卓签名，不能覆盖其他签名的安装版本。日常使用请保留原签名，避免卸载丢失配对。
+
+### 仅构建 macOS 服务端
+
+在 macOS 13 或更高版本安装 Apple Command Line Tools，准备 Python 3，然后运行：
+
+```bash
+./scripts/Build-Mac.sh          # Intel x64 与 Apple Silicon arm64
+./scripts/Start-Mac.sh         # 启动当前架构的菜单栏应用
+python3 tests/macos.test.py     # 先退出服务端，再执行隔离验证
+```
+
+脚本校验并准备仓库固定版本的 .NET SDK，生成 `artifacts/GlanceRelay-1.2.0-macos-{x64,arm64}.pkg` 安装包与 SHA-256 清单。仅构建单一架构可传入 `arm64` 或 `x64`。双击对应架构的安装包，按系统提示安装到 `/Applications/GlanceRelay.app`，打开应用后从菜单栏选择“配对 Android 手机”，两端接入同一局域网，手机使用自动或 Wi-Fi 模式。Mac 包包含运行时，不需要另装 .NET，也不会构建 Windows 或 Android。
+
+Mac 版读取真实 CPU 使用率、内存、网络、磁盘和进程信息，并通过 SMC、IOHID、IOReport 和 IORegistry 采集可用的 CPU/GPU 温度、功耗、频率、GPU 负载及风扇转速。频率按活动状态驻留时间加权，Apple Silicon 共享内存不冒充独立显存；硬件或系统未提供有效读数时返回 `null`，无风扇的机型返回空列表。暂不支持蓝牙及自动安装更新。配置与证书位于 `~/Library/Application Support/GlanceRelay/`。本地包使用临时签名，尚未经过 Apple 公证；Intel 包仍需实机运行验收。详见 [Mac 构建指南](docs/development/macOS-构建与运行.md)。暂不开发 iPhone 客户端。
 
 ## 更新与兼容
 

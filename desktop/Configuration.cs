@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -11,27 +12,59 @@ public sealed class Configuration
     public const int LanPort = 47631;
     public const int LocalPort = 47630;
     public const int DiscoveryPort = 47632;
+    public static string Os => OperatingSystem.IsMacOS() ? "macos" : "windows";
+    public static string Version => typeof(Configuration).Assembly.GetName().Version?.ToString(3) ?? "1.1.1";
     public static readonly Guid BluetoothService = new("4f903ce3-e2d0-4e3e-9b4b-f79be9027731");
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     public string ServerId { get; set; } = Guid.NewGuid().ToString("N");
     public string Token { get; set; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-    public string Name { get; set; } = Environment.MachineName;
-    public static string StateDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PulseDesk");
+    private static readonly string DefaultComputerName = ReadComputerName();
+    public string Name { get; set; } = DefaultComputerName;
+    public static string StateDirectory { get; } = OperatingSystem.IsMacOS()
+        ? Environment.GetEnvironmentVariable("GLANCERELAY_STATE_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "GlanceRelay")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PulseDesk");
     public static string ConfigPath => Path.Combine(StateDirectory, "config.json");
-    public static string CpuVendor(string name) => name.Contains("AMD", StringComparison.OrdinalIgnoreCase) || name.Contains("Ryzen", StringComparison.OrdinalIgnoreCase) || name.Contains("EPYC", StringComparison.OrdinalIgnoreCase) ? "amd" : name.Contains("Intel", StringComparison.OrdinalIgnoreCase) || name.Contains("Xeon", StringComparison.OrdinalIgnoreCase) ? "intel" : "unknown";
+    public static string CpuVendor(string name) => name.Contains("Apple", StringComparison.OrdinalIgnoreCase) ? "apple" : name.Contains("AMD", StringComparison.OrdinalIgnoreCase) || name.Contains("Ryzen", StringComparison.OrdinalIgnoreCase) || name.Contains("EPYC", StringComparison.OrdinalIgnoreCase) ? "amd" : name.Contains("Intel", StringComparison.OrdinalIgnoreCase) || name.Contains("Xeon", StringComparison.OrdinalIgnoreCase) ? "intel" : "unknown";
 
     public static Configuration Load()
     {
         Directory.CreateDirectory(StateDirectory);
+        if (OperatingSystem.IsMacOS()) File.SetUnixFileMode(StateDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         if (File.Exists(ConfigPath))
         {
             var config = JsonSerializer.Deserialize<Configuration>(File.ReadAllText(ConfigPath), JsonOptions) ?? throw new InvalidDataException("配置文件为空");
             if (Convert.FromBase64String(config.Token).Length != 32) throw new InvalidDataException("配对密钥无效");
+            if (OperatingSystem.IsMacOS() && (string.IsNullOrWhiteSpace(config.Name) || config.Name == Environment.MachineName)
+                && config.Name != DefaultComputerName)
+            {
+                config.Name = DefaultComputerName;
+                File.WriteAllText(ConfigPath, JsonSerializer.Serialize(config, JsonOptions));
+                Protect(ConfigPath);
+            }
             return config;
         }
         var created = new Configuration();
         File.WriteAllText(ConfigPath, JsonSerializer.Serialize(created, JsonOptions));
+        Protect(ConfigPath);
         return created;
+    }
+
+    private static string ReadComputerName()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            try
+            {
+                using var process = new Process { StartInfo = new ProcessStartInfo("/usr/sbin/scutil", "--get ComputerName")
+                    { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true } };
+                process.Start();
+                if (!process.WaitForExit(2000)) { process.Kill(); return Environment.MachineName; }
+                var name = process.StandardOutput.ReadToEnd().Trim();
+                if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(name)) return name;
+            }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
+        }
+        return Environment.MachineName;
     }
 
     public static X509Certificate2 LoadCertificate()
@@ -52,7 +85,13 @@ public sealed class Configuration
         using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(5));
         var pfx = cert.Export(X509ContentType.Pfx);
         File.WriteAllBytes(path, pfx);
+        Protect(path);
         return new X509Certificate2(pfx, "", X509KeyStorageFlags.Exportable);
+    }
+
+    private static void Protect(string path)
+    {
+        if (OperatingSystem.IsMacOS()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
     public static string[] Addresses() => NetworkInterface.GetAllNetworkInterfaces()
@@ -64,10 +103,10 @@ public sealed class Configuration
 
     public object Pairing(X509Certificate2 certificate, string? bluetoothAddress) => new
     {
-        protocol = 1, name = Name, serverId = ServerId,
+        protocol = 1, name = Name, serverId = ServerId, version = Version,
         host = Addresses().FirstOrDefault() ?? "127.0.0.1", port = LanPort,
         token = Token, certificate = Convert.ToHexString(SHA256.HashData(certificate.RawData)).ToLowerInvariant(),
-        bluetoothAddress, bluetoothService = BluetoothService.ToString()
+        bluetoothAddress, bluetoothService = BluetoothService.ToString(), os = Os
     };
 
     public static bool IsAuthorized(string? supplied, string expected)

@@ -86,7 +86,7 @@
     }
     const metric = value => C.format(value), unit = (value, suffix, digits = 0) => C.finite(value) ? C.format(value, digits) + suffix : '不可用';
     const cpu = sample && sample.cpu, gpu = sample && sample.gpu, memory = sample && sample.memory;
-    const vendor = C.cpuVendor(cpu && cpu.name), vendorName = { amd: 'AMD', intel: '英特尔', unknown: '待识别' }[vendor];
+    const vendor = C.cpuVendor(cpu && cpu.name), vendorName = { amd: 'AMD', intel: '英特尔', apple: 'Apple', unknown: '待识别' }[vendor];
     const extras = sample && sample.details || {};
     const platform = sample && sample.platform && (sample.platform.os || sample.platform.OS) || '待识别';
     const cpuValues = history ? history.values('cpu.usage').filter(C.finite) : [];

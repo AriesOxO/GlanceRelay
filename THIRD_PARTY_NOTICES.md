@@ -13,6 +13,8 @@
 
 NuGet 的精确传递依赖保存在 `desktop/packages.lock.json`，对应元数据与许可见 NuGet 官方包页面。自包含运行时的原始 `LICENSE.txt` 和 `THIRD-PARTY-NOTICES.txt` 保留在电脑发行目录。
 
+macOS 服务端仅引用 QRCoder 和 .NET / ASP.NET Core 运行时，依赖锁文件为 `macos/packages.lock.json`。AppKit、Darwin 与 Metal 使用操作系统提供的框架，不将 Apple 系统框架复制到发行包。Mac 包保留 QRCoder 和所含微软运行时的许可文本。硬件采集参考 macmon 的 AppleSMC / IOReport / IOHID ABI、频率驻留和传感器命名实现（MIT，https://github.com/vladkens/macmon）；原始许可保存在 `licenses/macmon-MIT.txt` 并随应用分发。IOKit 与 IOReport 同样由系统提供。
+
 LibreHardwareMonitor 的源代码及内部第三方声明位于其官方仓库。项目只引用发布的库，未修改库源码。其 MPL 许可与传递依赖许可独立适用于各自组件。
 
 Android 无广告、统计或云端 SDK。ZXing 的许可声明在 Android 设置的设备信息中提供，也随发行包单独分发。

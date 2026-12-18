@@ -22,7 +22,7 @@ public sealed class Server
     public Server(Configuration configuration, Collector telemetry, BluetoothServer bt, X509Certificate2 cert) { config = configuration; collector = telemetry; bluetooth = bt; certificate = cert; }
     public object Pairing => config.Pairing(certificate, bluetooth.Address);
     public string PairingText => "pulsedesk://pair?data=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Pairing, Configuration.JsonOptions))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = "1.1.1", os = "windows", cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = Configuration.LanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status };
+    private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = Configuration.Version, os = Configuration.Os, cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = Configuration.LanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status };
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -64,9 +64,9 @@ public sealed class Server
             return Results.Ok();
         });
         app.MapGet("/api/health", () => Results.Json(Health, Configuration.JsonOptions));
-        app.MapGet("/api/local-config", (HttpContext context) => IsLocal(context) ? Results.Json(new { pairing = Pairing, pairingText = PairingText, localPort = Configuration.LocalPort }, Configuration.JsonOptions) : Results.NotFound());
+        app.MapGet("/api/local-config", (HttpContext context) => IsLocal(context) ? Results.Json(new { pairing = Pairing, pairingText = PairingText, localPort = Configuration.LocalPort, os = Configuration.Os }, Configuration.JsonOptions) : Results.NotFound());
         app.MapGet("/api/qr", (HttpContext context) => IsLocal(context) ? Results.Bytes(PngByteQRCodeHelper.GetQRCode(PairingText, QRCodeGenerator.ECCLevel.M, 7), "image/png") : Results.NotFound());
-        object PublicConfiguration(HttpContext context) => new { protocol = 1, name = config.Name, serverId = config.ServerId, host = context.Request.Host.Host, port = context.Connection.LocalPort, mode = "wifi", os = "windows" };
+        object PublicConfiguration(HttpContext context) => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = Configuration.Version, host = context.Request.Host.Host, port = context.Connection.LocalPort, mode = "wifi", os = Configuration.Os };
         app.MapPost("/api/browser/pair", (HttpContext context) => {
             context.Response.Cookies.Append(BrowserSession.CookieName, BrowserSession.Create(config.Token, DateTimeOffset.UtcNow.ToUnixTimeSeconds()), new CookieOptions { HttpOnly = true, Secure = context.Request.IsHttps, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = TimeSpan.FromDays(28) });
             return Results.Json(PublicConfiguration(context), Configuration.JsonOptions);

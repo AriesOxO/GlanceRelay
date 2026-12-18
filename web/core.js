@@ -14,6 +14,7 @@
   function stale(receivedAt, now, limit = 6500) { return receivedAt === null || now - receivedAt > limit; }
   function cpuVendor(name) {
     const text = String(name || '');
+    if (/Apple/i.test(text)) return 'apple';
     if (/AMD|Ryzen|EPYC|Athlon/i.test(text)) return 'amd';
     if (/Intel|Xeon|Celeron|Pentium|Core\(TM\)/i.test(text)) return 'intel';
     return 'unknown';
@@ -21,6 +22,7 @@
   function clientPlatform(agent, platform, touches = 0) {
     if (/Android/i.test(agent)) return 'android';
     if (/Windows|Win/i.test(agent + platform)) return 'windows';
+    if (/Macintosh|MacIntel|MacPPC/i.test(agent + platform)) return 'macos';
     return 'web';
   }
   class History {

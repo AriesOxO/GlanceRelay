@@ -1,0 +1,88 @@
+---
+category: 开发
+status: 本地构建
+references: [../../macos/GlanceRelay.Server.csproj, ../../macos/native/Telemetry.swift, ../../scripts/Build-Mac.sh, ../../tests/macos.test.py]
+last_updated: 2026-12-18
+---
+
+# macOS 构建与运行
+
+## 范围与结构
+
+支持 macOS 13 以上的 Intel x64 与 Apple Silicon arm64 服务端，使用现有 Android 8.0 以上客户端。当前不开发 iPhone 客户端。
+
+`macos/` 链接已有配置、HTTPS、二维码、浏览器会话与协议模型；采集器由 Swift / C 原生实现，菜单栏使用 AppKit，不引用 Windows Forms、LibreHardwareMonitor 或 PawnIO。
+
+```mermaid
+flowchart LR
+    M[AppKit 菜单栏] --> S[.NET 8 服务端]
+    S --> C[Swift / C / IOKit 采集器]
+    C --> H[真实快照与五分钟历史]
+    H --> W[本机网页仪表盘]
+    H --> A[HTTPS / Android 客户端]
+    M --> Q[本机二维码配对]
+    Q --> A
+```
+
+## 构建
+
+准备 Apple Command Line Tools 与 Python 3；首次构建需要联网下载 .NET SDK 和依赖。`Prepare-Mac.sh` 从微软发布清单读取 `global.json` 固定版本，核对 SDK 的 SHA-512 后解压到 `.tools/dotnet/`。
+
+```bash
+./scripts/Build-Mac.sh         # 按顺序构建 arm64 与 x64
+./scripts/Build-Mac.sh arm64   # 仅 Apple Silicon
+./scripts/Build-Mac.sh x64     # 仅 Intel
+```
+
+产物位于 `artifacts/macos-{arm64,x64}/GlanceRelay.app`，安装包为 `artifacts/GlanceRelay-1.2.0-macos-{arm64,x64}.pkg`，哈希写入 `GlanceRelay-1.2.0-macos-SHA256SUMS.txt`。每个包自带对应架构的 .NET 与 ASP.NET Core 运行时。此入口只构建 Mac 应用和 Mac 安装包。安装包固定安装到 `/Applications/GlanceRelay.app`，注册 `cn.pulsedesk.glancerelay.server` 收据，不搜索或覆盖开发目录中的应用。
+
+程序使用本地临时签名，仅用于源码构建与本地验证；正式分发还需 Developer ID 签名及 Apple 公证。
+
+## 运行与配对
+
+双击本机架构对应的 `.pkg`，在系统安装器中完成安装；管理员授权只在 macOS 系统提示框内输入。安装后打开 `/Applications/GlanceRelay.app`。升级前退出屏脉，安装不删除用户配置。开发时可执行 `./scripts/Start-Mac.sh` 打开构建目录中的应用。应用位于菜单栏，可打开面板、配对 Android、查看关于信息和日志、退出服务。选择“配对 Android 手机”，在手机扫描二维码；使用同一局域网中的自动或 Wi-Fi 模式。Mac 当前不提供蓝牙传输。
+
+本机面板只绑定 `127.0.0.1:47630`；手机使用 TCP `47631` 的 HTTPS 与 UDP `47632` 的发现。macOS 请求本地网络或防火墙访问时，允许此应用与自己的测试设备通信。
+
+电脑名称读取 macOS 系统设置中的 `ComputerName`，旧配置中的默认主机名在启动时自动迁移；手工设置的自定义名称保留。
+
+配置、证书及日志保存于 `~/Library/Application Support/GlanceRelay/`。配置目录权限为 `700`，密钥文件为 `600`，重启及覆盖应用保留配对身份。`GLANCERELAY_STATE_DIR` 和 `GLANCERELAY_METRICS` 用于隔离开发验证，不应指向不可信目录或程序。
+
+## 采集能力
+
+| 指标 | 数据来源与行为 |
+| --- | --- |
+| CPU | Mach CPU 时间差计算使用率；`sysctl` 读取真实型号 |
+| 内存 | Mach 活跃、驻留及压缩页；系统物理内存总量，单位 GiB |
+| 网络 | 活动 `en*` 网卡计数差，单位字节/秒；重连或计数重置不产生峰值 |
+| 磁盘 | APFS 数据卷的真实总容量与剩余空间，单位 GiB |
+| 进程 | `libproc` 读取可访问进程；按 CPU 使用率取前五项，内存单位 MiB |
+| 温度 | IOHID 的 CPU/GPU 温度事件；SMC 可读温度键作为备用，丢弃异常值 |
+| 频率 | IOReport 活动状态驻留时间 × IORegistry DVFS 表，加权得到 MHz；分别保留 E/P 核心频率，不作为每核瞬时频率 |
+| 功耗 | SMC 或 IOReport 能耗差 / 实际采样间隔，单位 W；优先 PMP，macOS 27 不使用停滞的旧 CPU Energy 数据 |
+| 风扇 | SMC `F*Ac` 的真实 RPM；只读，不控制风扇；无风扇机型返回空列表 |
+| GPU | Metal 型号；IOReport 活动驻留比例或 IORegistry 利用率，驱动内存单位 MiB；Apple Silicon 共享内存不计为独立显存 |
+| 不可用指标 | 硬件、虚拟机或系统未开放传感器时返回 `null`；Intel 当前频率依赖实际驱动计数器，不用标称频率填充 |
+
+首次 CPU 样本需要建立时间基线，使用率为 `null`。采样每秒执行，五分钟历史最多 300 条。采集子进程异常时重启，服务退出时清理子进程。
+
+## 验证
+
+退出正在运行的菜单栏应用，然后执行：
+
+```bash
+python3 tests/macos.test.py             # 本机架构，真实采集和隔离服务测试
+python3 tests/macos.test.py --app /Applications/GlanceRelay.app  # 已安装路径
+python3 tests/macos-package.test.py --installed  # 双架构包与本机安装收据
+python3 tests/macos.test.py --arch x64  # 需要 Intel Mac 或已有 Rosetta
+npm test
+node tests/platform.test.cjs
+npm ci && npx playwright install chromium
+npm run test:mac:browser               # Mac 本机网页验收与截图
+```
+
+测试覆盖真实指标、HTTPS 证书指纹、鉴权、二维码、UDP 发现、本机面板访问限制、实时流、历史、进程异常恢复、退出清理与配对持久化。结果和隔离状态存放在忽略提交的 `artifacts/macos-verification-*/`，请勿公开配对配置。跨架构编译不能替代目标架构实机和 Android 扫码验收。
+
+浏览器验收自行启动隔离服务，检查真实数据显示、Mac 平台标签、主题、配对入口、刷新恢复和页面异常，结果保存在 `artifacts/macos-browser-*/`。已有兼容 Chromium 时可通过 `GLANCERELAY_CHROMIUM` 指定可执行文件。
+
+安装包没有 Developer ID Installer 签名或 Apple 公证。应用的临时签名只用于本机验证。包升级保留配置；卸载时先退出屏脉，再从应用程序目录移除应用，配对配置由用户自行保留。
