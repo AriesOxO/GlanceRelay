@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 let browser, passed = 0;
 function check(name, result) { if (!result) throw new Error(name); passed++; console.log('通过：' + name); }
 (async () => {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, ...(process.env.GLANCERELAY_CHROMIUM ? { executablePath: process.env.GLANCERELAY_CHROMIUM } : {}) });
   const page = await browser.newPage({ viewport: { width: 1000, height: 540 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -31,7 +31,7 @@ function check(name, result) { if (!result) throw new Error(name); passed++; con
   });
   await page.goto('http://android.test/index.html');
   await page.waitForFunction(() => !!window.Pulse);
-  await page.locator('#connection-button').click();
+  await page.locator('#welcome-pair').click();
   await page.locator('#scan-button').click();
   check('扫码按钮调用原生相机', await page.evaluate(() => scanRequests === 1));
   await page.locator('#bluetooth-discover-button').click();
