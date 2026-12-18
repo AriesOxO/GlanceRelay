@@ -63,6 +63,8 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 
 ## 从源码开始
 
+微信小程序候选版的构建、导入、配套电脑端和提审流程见[微信小程序候选版](docs/development/微信小程序候选版.md)。当前尚未发布，Wi-Fi 和 BLE 的实际验证边界见[专项验证](docs/testing/微信小程序验证.md)。
+
 在 Windows x64 上准备 PowerShell 7、JDK 21（设置 `JAVA_HOME`）和 Python 3.10+。在仓库根目录依次运行以下命令。
 
 ```powershell

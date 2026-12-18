@@ -77,6 +77,12 @@ jobs:
         run: node tests/platform.test.cjs
       - name: 验证认证与加密
         run: ./.tools/dotnet/dotnet.exe run --project tests/SelfTests.csproj -c Release
+      - name: 准备小程序构建依赖
+        run: npm ci
+      - name: 构建小程序候选版
+        run: npm run build:mini
+      - name: 验证小程序协议与真实 TCP 服务
+        run: node tests/miniprogram.test.cjs --skip-live
       - name: 为正式标签准备 Android 签名
         if: github.event_name != 'pull_request' && (needs.scope.outputs.release_tag != '' || github.ref == 'refs/heads/main')
         env:
@@ -114,6 +120,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+      - name: 上传小程序源码候选版
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: GlanceRelay-MiniCandidate-${{ github.run_id }}
+          path: artifacts/miniprogram-candidate/
+          if-no-files-found: error
+          retention-days: 14
 
   macos:
     needs: scope

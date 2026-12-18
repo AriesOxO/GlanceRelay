@@ -1,0 +1,10 @@
+{
+  "description": "屏脉 GlanceRelay 微信小程序候选版",
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "GlanceRelay",
+  "libVersion": "3.7.0",
+  "setting": { "es6": true, "minified": true, "urlCheck": true },
+  "packOptions": { "ignore": [], "include": [] }
+}

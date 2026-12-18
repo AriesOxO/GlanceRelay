@@ -1,0 +1,186 @@
+'use strict';
+process.env.PLAYWRIGHT_BROWSERS_PATH = require('node:path').resolve('.tools/browsers');
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const modules = {};
+modules['asset:icon'] = fs.readFileSync(path.join(root, 'miniprogram/assets/icon.png')).toString('base64');
+for (const file of fs.readdirSync(path.join(root, 'miniprogram/lib')).filter(file => file.endsWith('.js'))) modules['lib/' + file] = fs.readFileSync(path.join(root, 'miniprogram/lib', file), 'utf8');
+const template = fs.readFileSync(path.join(root, 'miniprogram/pages/dashboard/index.wxml'), 'utf8');
+const pageSource = fs.readFileSync(path.join(root, 'miniprogram/pages/dashboard/index.js'), 'utf8');
+const style = (fs.readFileSync(path.join(root, 'miniprogram/app.wxss'), 'utf8') + fs.readFileSync(path.join(root, 'miniprogram/pages/dashboard/index.wxss'), 'utf8'))
+  .replace(/\bpage(?=\s*\{)/g, 'body').replace(/(?<![-\w])view(?=[\s{>:,])/g, 'div').replace(/(?<![-\w])text(?=[\s{>:,])/g, 'span');
+function runtime(modules, template, pageSource) {
+  const cache = {};
+  function requireModule(name) {
+    name = name.endsWith('.js') ? name : name + '.js'; if (cache[name]) return cache[name].exports;
+    const module = { exports: {} }; cache[name] = module;
+    new Function('module', 'exports', 'require', modules[name])(module, module.exports, relative => {
+      const parts = name.split('/'); parts.pop(); for (const part of relative.split('/')) { if (part === '..') parts.pop(); else if (part !== '.') parts.push(part); }
+      return requireModule(parts.join('/'));
+    }); return module.exports;
+  }
+  const B = requireModule('lib/bytes'); const P = requireModule('lib/protocol'); const G = requireModule('lib/crypto');
+  const key = Uint8Array.from({ length: 32 }, (_, i) => i); const serverNonce = new Uint8Array(32).fill(1);
+  const pairing = { protocol: 1, serverId: 'mini-test-server', name: '界面验收电脑', host: '127.0.0.1', token: B.base64(key),
+    miniProgram: { port: 47633, transportProtocol: 2, bleService: '4f903ce3-e2d0-4e3e-9b4b-f79be9027732',
+      bleWrite: '4f903ce3-e2d0-4e3e-9b4b-f79be9027733', bleNotify: '4f903ce3-e2d0-4e3e-9b4b-f79be9027734' } };
+  const saved = new Map(); const sockets = []; let definition; let page;
+  const api = {
+    authSetting: {}, authorizationRequests: 0, settingsOpened: 0,
+    getSetting(options) { options.success({ authSetting: this.authSetting }); },
+    authorize(options) { this.authorizationRequests++; this.authSetting[options.scope] = true; options.success({}); },
+    openSetting(options) { this.settingsOpened++; this.authSetting['scope.bluetooth'] = true; options.success({ authSetting: this.authSetting }); },
+    getStorageSync: name => saved.get(name), setStorageSync: (name, value) => saved.set(name, value), removeStorageSync: name => saved.delete(name),
+    setKeepScreenOn() {}, getWindowInfo: () => ({ pixelRatio: devicePixelRatio }), showToast: options => { window.lastToast = options.title; },
+    showModal: options => options.success({ confirm: true }), scanCode: options => options.success({ result: JSON.stringify(pairing) }),
+    getRandomValues: options => options.success({ randomValues: crypto.getRandomValues(new Uint8Array(options.length)).buffer }),
+    onNeedPrivacyAuthorization() {}, offNeedPrivacyAuthorization() {}, openPrivacyContract() {},
+    createSelectorQuery() { return { in() { return this; }, selectAll() { return this; }, fields() { return this; }, exec(callback) {
+      callback([Array.from(document.querySelectorAll('.trend'), node => ({ node, width: node.clientWidth, height: node.clientHeight }))]);
+    } }; },
+    createTCPSocket() {
+      let timer; let closed = false; let sequence = 0; let counter = 0;
+      const socket = { onMessage: fn => { socket.message = fn; }, onError: fn => { socket.error = fn; }, onClose: fn => { socket.closedEvent = fn; },
+        connect() { setTimeout(() => emit({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce) }), 0); },
+        write(bytes) {
+          const auth = JSON.parse(B.text(new Uint8Array(bytes))); const clientNonce = B.unbase64(auth.nonce);
+          if (!B.equal(B.unbase64(auth.proof), P.proof(key, 'PD2-client', serverNonce, clientNonce))) return socket.error();
+          const sessionKey = P.proof(key, 'PD2-session', serverNonce, clientNonce);
+          emit({ type: 'welcome', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, proof: B.base64(P.proof(key, 'PD2-server', clientNonce, serverNonce)) });
+          function push() {
+            const value = { type: 'snapshot', protocol: 1, serverId: pairing.serverId, sequence: ++sequence, timestamp: Date.now(),
+              cpu: { name: '验收 CPU · 零值与缺失传感器', usage: 0, temperature: null, clock: 3200, power: null }, gpu: null,
+              memory: { name: '系统内存', usage: 40, used: 8, total: 20 }, network: { download: 1024, upload: 0 },
+              disks: Array.from({ length: 12 }, (_, i) => ({ name: String.fromCharCode(67 + i) + ':', used: 40 + i, total: 100 })),
+              processes: Array.from({ length: 5 }, (_, i) => ({ name: '用于核对超长进程名称的界面验收程序-' + i + '.exe', cpu: 0, memory: 32 })), notices: [] };
+            const nonce = Uint8Array.from([1, 2, 3, 4, 0, 0, 0, 0, 0, 0, counter >>> 8, counter++ & 255]);
+            emit({ type: 'encrypted', nonce: B.base64(nonce), ciphertext: B.base64(G.gcm(sessionKey, nonce, B.utf8('PD1')).encrypt(B.utf8(JSON.stringify(value)))) });
+          }
+          push(); timer = setInterval(push, 1000);
+        }, close() { closed = true; clearInterval(timer); } };
+      function emit(value) { if (!closed) socket.message({ message: B.buffer(B.utf8(JSON.stringify(value) + '\n')) }); }
+      sockets.push(socket); return socket;
+    }
+  };
+  function evaluate(source, scope) { return new Function('scope', 'with(scope){ return (' + source + ') }')(scope); }
+  function interpolate(value, scope) { const exact = /^\{\{([\s\S]*)\}\}$/.exec(value); if (exact) return evaluate(exact[1], scope);
+    return value.replace(/\{\{([\s\S]*?)\}\}/g, (_, source) => String(evaluate(source, scope))); }
+  const source = document.createElement('template');
+  source.innerHTML = template.replace(/<(radio|switch|textarea)(\s[^>]*?)?\s*\/>/g, '<$1$2></$1>');
+  function children(parent, scope) {
+    const output = document.createDocumentFragment(); let previousIf = false;
+    for (const node of parent.childNodes) {
+      if (node.nodeType === 3) { output.append(document.createTextNode(interpolate(node.textContent, scope))); continue; }
+      if (node.nodeType !== 1) continue;
+      if (node.hasAttribute('wx:else') && previousIf) continue;
+      if (node.hasAttribute('wx:for')) {
+        const items = interpolate(node.getAttribute('wx:for'), scope) || [];
+        items.forEach((item, index) => { const clone = node.cloneNode(true); clone.removeAttribute('wx:for'); output.append(one(clone, Object.assign({}, scope, { item, index }))); }); continue;
+      }
+      if (node.hasAttribute('wx:if')) { previousIf = Boolean(interpolate(node.getAttribute('wx:if'), scope)); if (!previousIf) continue; }
+      output.append(one(node, scope));
+    } return output;
+  }
+  function one(node, scope) {
+    if (node.hasAttribute('wx:if') && !interpolate(node.getAttribute('wx:if'), scope)) return document.createDocumentFragment();
+    if (node.tagName === 'BLOCK') return children(node, scope);
+    const tag = { VIEW: 'div', TEXT: 'span', IMAGE: 'img', 'SCROLL-VIEW': 'div', 'RADIO-GROUP': 'div', RADIO: 'input', SWITCH: 'input' }[node.tagName] || node.tagName.toLowerCase();
+    const element = document.createElement(tag); if (node.tagName === 'RADIO') element.type = 'radio'; if (node.tagName === 'SWITCH') element.type = 'checkbox';
+    for (const attribute of node.attributes) {
+      if (attribute.name.startsWith('wx:') || attribute.name.startsWith('bind') || attribute.name === 'scroll-y') continue;
+      const value = ['IMAGE', 'IMG'].includes(node.tagName) && attribute.name === 'src' ? 'data:image/png;base64,' + modules['asset:icon'] : interpolate(attribute.value, scope); if (['checked', 'disabled'].includes(attribute.name)) { element[attribute.name] = Boolean(value); continue; }
+      if (attribute.name === 'value') element.value = value; else element.setAttribute(attribute.name, value);
+    }
+    element.append(children(node, scope));
+    for (const name of ['bindtap', 'bindinput', 'bindchange', 'bindagreeprivacyauthorization']) {
+      const handler = node.getAttribute(name); if (!handler) continue;
+      element.addEventListener(name === 'bindinput' ? 'input' : name === 'bindchange' ? 'change' : 'click', event => {
+        const target = event.target; page[handler]({ currentTarget: { dataset: Object.assign({}, element.dataset) },
+          detail: { value: target.type === 'checkbox' ? target.checked : target.value } });
+      });
+    }
+    return element;
+  }
+  function render() { document.querySelector('#app').replaceChildren(children(source.content, page.data)); requestAnimationFrame(() => page.drawCharts()); }
+  new Function('require', 'Page', 'wx', pageSource)(name => requireModule('lib/' + name.split('/').pop()), value => { definition = value; }, api);
+  page = Object.assign({}, definition, { data: JSON.parse(JSON.stringify(definition.data)), setData(patch, callback) {
+    for (const [name, value] of Object.entries(patch)) { const parts = name.split('.'); let target = this.data; for (const part of parts.slice(0, -1)) target = target[part]; target[parts[parts.length - 1]] = value; }
+    render(); if (callback) callback();
+  } }); window.previewPage = page; window.previewAPI = api; page.onLoad(); page.onShow();
+}
+async function main() {
+  const output = path.join(root, 'artifacts/miniprogram-preview.html');
+  const html = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>屏脉小程序横屏模拟预览</title><style>body{margin:0}#app{background:#0b111b}button,input,textarea{font:inherit}button{border:0}.settings-content,.card-scroll{overflow:auto}input[type=radio]{width:16px;height:16px}input[type=checkbox]{width:24px;height:24px}</style><style>' + style + '</style><body><div id="app"></div><script>(' + runtime.toString() + ')(' + [modules, template, pageSource].map(value => JSON.stringify(value)).join(',') + ')</script></body></html>';
+  fs.mkdirSync(path.dirname(output), { recursive: true }); fs.writeFileSync(output, html);
+  const browser = await chromium.launch({ headless: true }); let passed = 0;
+  function check(value, name) { if (!value) throw new Error(name); passed++; console.log('通过：' + name); }
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(root, 'miniprogram/app.json'), 'utf8'));
+    const pageConfig = JSON.parse(fs.readFileSync(path.join(root, 'miniprogram/pages/dashboard/index.json'), 'utf8'));
+    check(config.window.pageOrientation === 'landscape' && pageConfig.pageOrientation === 'landscape' && pageConfig.disableScroll, '数据页固定横屏并关闭整页滚动');
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } }); const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto('file:///' + output.replace(/\\/g, '/'));
+    await page.waitForFunction(() => window.previewPage.data.bluetoothPermissionState === 'granted');
+    check(await page.evaluate(() => window.previewAPI.authorizationRequests === 1), '首次进入自动申请蓝牙权限');
+    check(await page.getByText('让手机成为电脑仪表盘', { exact: true }).isVisible(), '未配对显示操作入口');
+    check(await page.locator('.brand-icon').evaluate(node => node.complete && node.naturalWidth === 144), '项目图标正常加载');
+    await page.getByRole('button', { name: '扫描电脑配对二维码', exact: true }).click();
+    await page.waitForFunction(() => window.previewPage.data.state === 'connected');
+    check(await page.locator('.cpu .metric-value').textContent() === '0%', '认证后页面显示真实零值');
+    check(await page.locator('.cpu .card-header .muted').textContent() === '— °C', '缺失温度显示破折号');
+    for (const [width, height] of [[844, 390], [880, 360], [720, 320], [568, 280]]) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(100);
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), width + ' × ' + height + ' 无横向溢出');
+      if (width > height) check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.querySelectorAll('.card').length === 6), '横屏六张卡片在一屏内完整展示');
+      check(await page.locator('.disk-list').evaluate(node => node.scrollHeight > node.clientHeight && node.getBoundingClientRect().bottom <= innerHeight), '十二个磁盘在卡片内滚动');
+      await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-' + width + 'x' + height + '.png'), fullPage: true });
+    }
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.locator('.cpu').click(); check(await page.locator('.cpu .details').isVisible(), '卡片翻转查看详情');
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    check(await page.locator('.settings-panel').isVisible(), '设置入口可操作');
+    check(await page.locator('.permission-action').count() === 0, '已授权不显示多余授权按钮');
+    check(await page.locator('.pairing-input').count() === 0, '配对信息输入默认收起');
+    await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-settings-connection.png'), fullPage: true });
+    for (const [width, height] of [[844, 390], [880, 360], [720, 320], [568, 280]]) {
+      await page.setViewportSize({ width, height });
+      for (const tab of ['连接电脑', '显示偏好', '关于与隐私']) {
+        await page.getByRole('button', { name: tab, exact: true }).click();
+        check(await page.locator('.settings-panel').evaluate(node => {
+          const box = node.getBoundingClientRect(); const content = node.querySelector('.settings-content');
+          return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth && content.scrollWidth <= content.clientWidth + 1;
+        }), width + ' × ' + height + ' ' + tab + ' 横屏设置无溢出');
+      }
+      await page.getByRole('button', { name: '显示偏好', exact: true }).click();
+      await page.locator('.settings-content').evaluate(node => { node.scrollTop = node.scrollHeight; });
+      check(await page.locator('.card-toggles .setting-row').count() === 6 && await page.getByText('至少保留一张卡片，修改即时生效。', { exact: true }).isVisible(), '显示设置可滚动到全部指标选项');
+      await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-settings-' + width + 'x' + height + '.png'), fullPage: true });
+    }
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole('button', { name: '连接电脑', exact: true }).click();
+    await page.evaluate(async () => { window.previewAPI.authSetting['scope.bluetooth'] = false; await window.previewPage.refreshBluetoothPermission(); });
+    check(await page.locator('.permission-action').count() === 1, '拒绝授权仅显示一个恢复入口');
+    await page.getByRole('button', { name: '去开启', exact: true }).click();
+    await page.waitForFunction(() => window.previewPage.data.bluetoothPermissionState === 'granted');
+    check(await page.evaluate(() => window.previewAPI.settingsOpened === 1 && window.previewAPI.authorizationRequests === 1), '统一恢复入口打开权限设置且不重复申请');
+    await page.getByRole('button', { name: '粘贴配对信息', exact: true }).click();
+    check(await page.locator('.pairing-input').isVisible() && await page.getByRole('button', { name: '保存并连接', exact: true }).isDisabled(), '展开配对输入并阻止空内容保存');
+    await page.getByRole('button', { name: '收起配对信息', exact: true }).click();
+    await page.getByRole('button', { name: '显示偏好', exact: true }).click();
+    await page.locator('input[value=light]').check(); check(await page.locator('.screen.light').count() === 1, '浅色主题即时生效');
+    check(await page.locator('.settings-title').evaluate(node => getComputedStyle(node).color === 'rgb(24, 44, 64)'), '浅色设置文字保持清晰对比度');
+    await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-settings-light.png'), fullPage: true });
+    await page.getByRole('button', { name: '完成', exact: true }).click();
+    await page.getByRole('button', { name: '设置', exact: true }).click(); await page.getByRole('button', { name: '连接电脑', exact: true }).click(); await page.getByRole('button', { name: '断开', exact: true }).click();
+    check(await page.evaluate(() => window.previewPage.data.cards[0].usage === '—'), '手动断开清空过期数值');
+    await page.getByRole('button', { name: '重新连接', exact: true }).last().click(); await page.waitForFunction(() => window.previewPage.data.state === 'connected' && window.previewPage.data.cards[0].usage === '0');
+    check(await page.evaluate(() => window.previewPage.data.cards[0].usage === '0'), '重新连接恢复数据');
+    await page.getByRole('button', { name: '忘记电脑', exact: true }).click(); check(await page.evaluate(() => !window.previewPage.data.hasPairing), '忘记电脑清除配对');
+    check(errors.length === 0, '页面脚本无运行异常');
+    fs.writeFileSync(path.join(root, 'artifacts/miniprogram-ui-verification.json'), JSON.stringify({ passed, scope: '实际 WXML/WXSS 与页面逻辑的浏览器模拟；设备接口与指标使用验收夹具，不代表微信真机验收' }, null, 2));
+    console.log('小程序界面模拟验证完成：' + passed + ' 项。');
+  } finally { await browser.close(); }
+}
+main().catch(error => { console.error('小程序界面模拟验证失败：' + error.message); process.exitCode = 1; });

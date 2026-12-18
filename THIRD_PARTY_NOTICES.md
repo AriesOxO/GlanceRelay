@@ -10,6 +10,8 @@
 | ZXing Core | 3.5.3 | Apache-2.0 | [手机二维码解码](https://github.com/zxing/zxing) |
 | PawnIO 官方安装器 | 2.2.0 | GPL-2.0-or-later 与官方例外 | [已签名硬件访问驱动与源代码](https://github.com/namazso/PawnIO) |
 | .NET 与 Windows 桌面运行时 | 8.0.34 | MIT 与附带第三方许可 | [微软运行时与源代码](https://github.com/dotnet) |
+| noble-ciphers | 1.3.0 | MIT | [小程序 AES-GCM 加解密](https://github.com/paulmillr/noble-ciphers) |
+| noble-hashes | 1.8.0 | MIT | [小程序 HMAC-SHA256 认证](https://github.com/paulmillr/noble-hashes) |
 
 NuGet 的精确传递依赖保存在 `desktop/packages.lock.json`，对应元数据与许可见 NuGet 官方包页面。自包含运行时的原始 `LICENSE.txt` 和 `THIRD-PARTY-NOTICES.txt` 保留在电脑发行目录。
 
@@ -20,3 +22,5 @@ LibreHardwareMonitor 的源代码及内部第三方声明位于其官方仓库�
 Android 无广告、统计或云端 SDK。ZXing 的许可声明在 Android 设置的设备信息中提供，也随发行包单独分发。
 
 PawnIO 安装器保持官方签名且未修改，安装时使用官方正常模式，不选择非受限版本。项目不修改驱动或其模块。Playwright 仅作为开发测试依赖，不进入运行时发行包。
+
+小程序的 noble 原始 MIT 许可位于 `miniprogram/licenses/`，构建时从锁定版本的 npm 包复制。esbuild 0.25.12 仅作为开发构建依赖，不进入小程序运行时。BLE 组件通过 Windows SDK 的 C#/WinRT 投影调用系统接口，保留发布目录中微软附带的许可文件。

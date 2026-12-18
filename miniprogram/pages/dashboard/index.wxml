@@ -1,0 +1,80 @@
+<view class="screen {{settings.theme}} {{dim ? 'dim' : ''}}" style="{{screenStyle}}" bindtouchstart="wake">
+  <view class="monitor" style="transform:translate({{shift}})">
+    <view class="header" style="{{headerStyle}}">
+      <view class="brand"><image class="brand-icon" src="/assets/icon.png" mode="aspectFit" /><view class="identity"><text class="eyebrow">GLANCERELAY / 屏脉</text><text class="computer">{{name}}</text></view></view>
+      <view class="header-actions"><text class="clock">{{clock}}</text><button class="outline small" bindtap="openSettings">设置</button></view>
+    </view>
+    <view class="status-line"><text class="status {{state}}">{{message}}</text><text class="updated">{{updated}}</text></view>
+    <view wx:if="{{!hasPairing}}" class="welcome">
+      <text class="welcome-title">让手机成为电脑仪表盘</text><text class="welcome-copy">电脑启动屏脉，手机与电脑接入同一局域网，再扫描电脑上的配对二维码。</text>
+      <button class="primary" bindtap="scan">扫描电脑配对二维码</button><button class="text-button" bindtap="openPairingInput">粘贴配对信息</button>
+    </view>
+    <view wx:else class="dashboard {{settings.visibleCount > 3 ? 'two-rows' : 'one-row'}} {{stale ? 'stale' : ''}}">
+      <block wx:for="{{cards}}" wx:key="type">
+        <view wx:if="{{settings.visible[item.type]}}" class="card metric {{item.type}}" data-type="{{item.type}}" bindtap="flipCard">
+          <view class="card-header"><text class="card-title">{{item.title}}</text><text class="muted">{{item.type === 'memory' ? 'GiB' : item.temperature + ' °C'}}</text></view>
+          <view wx:if="{{!flipped[item.type]}}" class="metric-body">
+            <view class="metric-value">{{item.usage}}<text class="unit">%</text></view><text class="hardware">{{item.name}}</text>
+            <canvas type="2d" class="trend" id="trend-{{item.type}}"></canvas>
+            <view class="card-footer" wx:if="{{item.type === 'memory'}}"><text>{{item.used}} / {{item.total}} GiB</text><text>最近一分钟</text></view>
+            <view class="card-footer" wx:else><text>{{item.clock}} MHz</text><text>{{item.power}} W</text></view>
+          </view>
+          <scroll-view wx:else scroll-y class="details card-scroll"><text class="hardware full">{{item.name}}</text><text>使用率 {{item.usage}} %</text>
+            <block wx:if="{{item.type !== 'memory'}}"><text>温度 {{item.temperature}} °C</text><text>频率 {{item.clock}} MHz</text><text>功耗 {{item.power}} W</text></block>
+            <text wx:if="{{item.type !== 'cpu'}}">容量 {{item.used}} / {{item.total}} {{item.type === 'gpu' ? 'MiB' : 'GiB'}}</text><text class="muted">轻触返回曲线</text></scroll-view>
+        </view>
+      </block>
+      <view wx:if="{{settings.visible.network}}" class="card"><view class="card-header"><text class="card-title">网络吞吐</text><text class="muted">实时</text></view>
+        <view class="network"><view><text class="muted">↓ 下载</text><text class="network-value">{{download.value}}</text><text class="muted">{{download.unit}}</text></view>
+          <view><text class="muted">↑ 上传</text><text class="network-value">{{upload.value}}</text><text class="muted">{{upload.unit}}</text></view></view>
+      </view>
+      <view wx:if="{{settings.visible.disks}}" class="card"><text class="card-title">磁盘容量</text>
+        <scroll-view scroll-y class="card-scroll disk-list"><view wx:for="{{disks}}" wx:key="name" class="disk"><view class="disk-label"><text>{{item.name}}</text><text class="muted">{{item.used}} / {{item.total}} GiB</text></view><view class="disk-bar"><view style="width:{{item.ratio}}%" class="disk-fill"></view></view></view>
+        <text wx:if="{{!disks.length}}" class="empty">{{stale ? '等待恢复连接' : '暂无磁盘数据'}}</text></scroll-view>
+      </view>
+      <view wx:if="{{settings.visible.processes}}" class="card"><text class="card-title">活跃进程</text><view class="process-label muted"><text>进程</text><text>CPU</text><text>MiB</text></view>
+        <scroll-view scroll-y class="card-scroll process-list"><view wx:for="{{processes}}" wx:key="index" class="process"><text class="process-name">{{item.name}}</text><text>{{item.cpu}}%</text><text>{{item.memory}}</text></view>
+        <text wx:if="{{!processes.length}}" class="empty">{{stale ? '等待恢复连接' : '暂无进程数据'}}</text></scroll-view>
+      </view>
+    </view>
+    <view wx:if="{{notices}}" class="notice" bindtap="showNotices"><text class="notice-copy">{{notices}}</text><text>详情</text></view>
+    <view class="footer"><text>电脑本地采集 · 每秒更新</text><button wx:if="{{hasPairing && !showSettings}}" class="text-button small" bindtap="reconnect">重新连接</button></view>
+  </view>
+  <view wx:if="{{showSettings}}" class="overlay settings-overlay"><view class="settings-panel">
+    <view class="settings-heading" style="{{headerStyle}}"><view><text class="settings-title">设置</text><text class="settings-subtitle">调整连接与仪表盘</text></view><button class="outline small" bindtap="closeSettings">完成</button></view>
+    <view class="settings-body">
+      <view class="settings-nav">
+        <button class="settings-nav-item {{settingsTab === 'connection' ? 'selected' : ''}}" data-tab="connection" bindtap="selectSettingsTab">连接电脑</button>
+        <button class="settings-nav-item {{settingsTab === 'display' ? 'selected' : ''}}" data-tab="display" bindtap="selectSettingsTab">显示偏好</button>
+        <button class="settings-nav-item {{settingsTab === 'privacy' ? 'selected' : ''}}" data-tab="privacy" bindtap="selectSettingsTab">关于与隐私</button>
+        <text class="settings-brand">屏脉 / GLANCERELAY</text>
+      </view>
+      <scroll-view scroll-y class="settings-content">
+        <view wx:if="{{settingsTab === 'connection'}}" class="settings-section">
+          <view class="connection-summary"><view class="connection-identity"><text class="section-title">{{hasPairing ? name : '连接你的电脑'}}</text><text class="help">{{hasPairing ? host : '在电脑托盘菜单中打开“配对手机”，扫描二维码即可连接。'}}</text></view><text wx:if="{{hasPairing}}" class="connection-state {{state}}">{{message}}</text></view>
+          <view class="connection-actions"><button class="{{hasPairing ? 'outline' : 'primary'}}" bindtap="scan">{{hasPairing ? '更换电脑' : '扫描电脑配对二维码'}}</button><button wx:if="{{hasPairing}}" class="primary" bindtap="toggleConnection">{{state === 'connected' || state === 'connecting' || state === 'reconnecting' ? '断开' : '重新连接'}}</button><button class="text-button" bindtap="togglePairingInput">{{showPairingInput ? '收起配对信息' : '粘贴配对信息'}}</button></view>
+          <view wx:if="{{showPairingInput}}" class="pairing-editor"><text class="help">粘贴电脑端复制的完整配对信息</text><textarea class="pairing-input" maxlength="8192" value="{{pairingInput}}" bindinput="inputPairing" placeholder="配对信息仅保存在本机" /><button class="outline" disabled="{{!pairingInput}}" bindtap="saveInput">保存并连接</button></view>
+          <text class="label">连接方式</text><radio-group bindchange="preference" data-key="mode" class="choices segmented">
+            <label class="{{settings.mode === 'auto' ? 'selected' : ''}}"><radio value="auto" checked="{{settings.mode === 'auto'}}" color="#188c72" />自动</label><label class="{{settings.mode === 'wifi' ? 'selected' : ''}}"><radio value="wifi" checked="{{settings.mode === 'wifi'}}" color="#188c72" />Wi-Fi</label><label class="{{settings.mode === 'bluetooth' ? 'selected' : ''}}"><radio value="bluetooth" checked="{{settings.mode === 'bluetooth'}}" color="#188c72" />蓝牙</label>
+          </radio-group><text class="help mode-help">自动模式优先使用 Wi-Fi，无法连接时尝试蓝牙。</text>
+          <view class="permission-row {{bluetoothPermissionState === 'granted' ? 'granted' : ''}}"><view class="permission-copy"><text class="permission-title">{{bluetoothPermissionTitle}}</text><text class="help">{{bluetoothPermissionMessage}}</text></view><button wx:if="{{bluetoothPermissionAction}}" class="outline permission-action" bindtap="resolveBluetoothPermission">{{bluetoothPermissionAction}}</button></view>
+          <button wx:if="{{hasPairing}}" class="text-button forget-button" bindtap="forget">忘记电脑</button>
+        </view>
+        <view wx:if="{{settingsTab === 'display'}}" class="settings-section">
+          <text class="section-title">外观</text><radio-group bindchange="preference" data-key="theme" class="choices segmented">
+            <label class="{{settings.theme === 'dark' ? 'selected' : ''}}"><radio value="dark" checked="{{settings.theme === 'dark'}}" color="#188c72" />深色</label><label class="{{settings.theme === 'oled' ? 'selected' : ''}}"><radio value="oled" checked="{{settings.theme === 'oled'}}" color="#188c72" />纯黑</label><label class="{{settings.theme === 'light' ? 'selected' : ''}}"><radio value="light" checked="{{settings.theme === 'light'}}" color="#188c72" />浅色</label>
+          </radio-group>
+          <view class="display-options"><view class="setting-row"><text>屏幕常亮</text><switch checked="{{settings.keepScreenOn}}" data-key="keepScreenOn" bindchange="preference" color="#188c72" /></view><view class="setting-row"><text>OLED 屏幕保护</text><switch checked="{{settings.protection}}" data-key="protection" bindchange="preference" color="#188c72" /></view></view>
+          <text class="help">屏幕保护开启后，空闲 5 分钟变暗、15 分钟休息，轻触恢复。</text>
+          <text class="section-title spaced">指标卡片</text><view class="card-toggles"><view wx:for="{{cardOptions}}" wx:key="type" class="setting-row"><text>{{item.title}}</text><switch checked="{{settings.visible[item.type]}}" data-key="visible" data-type="{{item.type}}" bindchange="preference" color="#188c72" /></view></view><text class="help">至少保留一张卡片，修改即时生效。</text>
+        </view>
+        <view wx:if="{{settingsTab === 'privacy'}}" class="settings-section privacy-content">
+          <image class="about-icon" src="/assets/icon.png" mode="aspectFit" /><text class="section-title">屏脉 GlanceRelay</text><text class="help">让手机成为电脑的实时仪表盘。</text>
+          <text class="section-title spaced">你的数据</text><text class="help">性能数据在电脑与手机之间传输。配对信息保存在本机，仅用于连接你的电脑。</text><button class="outline privacy-link" bindtap="openPrivacy">查看隐私保护指引</button><text class="help copyright">© 2026 AriesOxO · 小程序候选版</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view></view>
+  <view wx:if="{{rest}}" class="rest" bindtap="wake"><text>屏幕休息中 · 轻触恢复</text></view>
+  <view wx:if="{{showPrivacy}}" class="overlay privacy"><view class="privacy-panel"><text class="settings-title">隐私保护指引</text><text class="help">扫描配对二维码和连接附近设备前，请阅读隐私保护指引。我们使用相关权限连接你的电脑，展示本地性能数据。</text><button class="text-button" bindtap="openPrivacy">阅读隐私保护指引</button><button id="privacy-agree" class="primary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="agreePrivacy">同意并继续</button><button class="text-button" bindtap="rejectPrivacy">暂不同意</button></view></view>
+</view>

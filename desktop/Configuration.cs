@@ -14,12 +14,17 @@ public sealed class Configuration
     public const int DiscoveryPort = 47632;
     public static string Os => OperatingSystem.IsMacOS() ? "macos" : "windows";
     public static string Version => typeof(Configuration).Assembly.GetName().Version?.ToString(3) ?? "1.2.2";
+    public const int MiniProgramPort = 47633;
+    public static readonly Guid BleService = new("4f903ce3-e2d0-4e3e-9b4b-f79be9027732");
+    public static readonly Guid BleWrite = new("4f903ce3-e2d0-4e3e-9b4b-f79be9027733");
+    public static readonly Guid BleNotify = new("4f903ce3-e2d0-4e3e-9b4b-f79be9027734");
     public static readonly Guid BluetoothService = new("4f903ce3-e2d0-4e3e-9b4b-f79be9027731");
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     public string ServerId { get; set; } = Guid.NewGuid().ToString("N");
     public string Token { get; set; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     private static readonly string DefaultComputerName = ReadComputerName();
     public string Name { get; set; } = DefaultComputerName;
+    public Guid MiniBleService => new(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("PD2-BLE:" + ServerId)).AsSpan(0, 16));
     public static string StateDirectory { get; } = OperatingSystem.IsMacOS()
         ? Environment.GetEnvironmentVariable("GLANCERELAY_STATE_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "GlanceRelay")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PulseDesk");
@@ -106,7 +111,9 @@ public sealed class Configuration
         protocol = 1, name = Name, serverId = ServerId, version = Version,
         host = Addresses().FirstOrDefault() ?? "127.0.0.1", port = LanPort,
         token = Token, certificate = Convert.ToHexString(SHA256.HashData(certificate.RawData)).ToLowerInvariant(),
-        bluetoothAddress, bluetoothService = BluetoothService.ToString(), os = Os
+        bluetoothAddress, bluetoothService = BluetoothService.ToString(), os = Os,
+        miniProgram = Os == "windows" ? new { port = MiniProgramPort, transportProtocol = 2,
+            bleService = MiniBleService.ToString(), bleWrite = BleWrite.ToString(), bleNotify = BleNotify.ToString() } : null
     };
 
     public static bool IsAuthorized(string? supplied, string expected)

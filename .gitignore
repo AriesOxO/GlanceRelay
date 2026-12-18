@@ -31,6 +31,7 @@ config.json
 .vs/
 .idea/
 .DS_Store
+project.private.config.json
 .wix/
 *.msi
 *.wixpdb

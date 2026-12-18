@@ -11,6 +11,12 @@ last_updated: 2026-12-19
 
 技术栈：.NET 8 / Windows Forms / ASP.NET Core、LibreHardwareMonitor / PawnIO、Android Java / WebView、原生 HTML / CSS / JavaScript。安装环境准备程序使用 Windows 自带 .NET Framework / WinForms。Playwright 仅用于开发验收。
 
+新增微信小程序候选版使用原生 WXML / WXSS / JavaScript 与 noble 加密组件，Windows 增加加密 TCP 和独立 BLE GATT 组件。候选版尚未纳入正式支持范围，真机与平台发布状态见专项验证报告。
+
+小程序数据页已固定横屏，并通过 OPPO 微信真机观察到真实 Wi-Fi 数据和完整六卡布局。Windows BLE 启动状态误判已修复，当前等待账号后台蓝牙隐私声明生效后补齐手机蓝牙链路验收。
+
+小程序设置已采用横屏分栏与独立滚动；首次进入自动触发隐私及蓝牙授权，设置中按失败原因只保留一个恢复操作。当前交互通过浏览器模拟，微信真机与蓝牙完整链路状态仍以专项验证报告为准。
+
 | 分类 | 文档 | 状态 |
 | --- | --- | --- |
 | 需求 | [扩展与兼容需求](requirements/扩展与兼容需求.md) | 已定型 |
@@ -20,3 +26,7 @@ last_updated: 2026-12-19
 | 测试 | [验证报告](testing/验证报告.md) | 已定型 |
 | 测试 | [macOS 验证报告](testing/macOS-验证报告.md) | 1.2.2 本机安装与更新入口验证，待界面确认 |
 | 测试 | [兼容与交互验收](testing/兼容与交互验收.md) | 已定型 |
+| 需求 | [微信小程序需求](requirements/微信小程序需求.md) | 进行中 |
+| 设计 | [微信小程序通信](design/微信小程序通信.md) | 进行中 |
+| 开发 | [微信小程序候选版](development/微信小程序候选版.md) | 进行中 |
+| 测试 | [微信小程序验证](testing/微信小程序验证.md) | 进行中 |

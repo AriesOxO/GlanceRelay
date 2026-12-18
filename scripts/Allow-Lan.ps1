@@ -5,7 +5,7 @@ $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Program) { $Program = Join-Path $taskRoot 'artifacts\desktop\PulseDesk.exe' }
 if (-not (Test-Path -LiteralPath $Program)) { $Program = Join-Path $taskRoot '电脑端\PulseDesk.exe' }
 $taskProgram = (Resolve-Path -LiteralPath $Program).Path
-foreach($taskRule in @(@{Name='PulseDesk-LAN-HTTPS';Protocol='TCP';Port=47631},@{Name='PulseDesk-LAN-Discovery';Protocol='UDP';Port=47632})) {
+foreach($taskRule in @(@{Name='PulseDesk-LAN-HTTPS';Protocol='TCP';Port=47631},@{Name='PulseDesk-LAN-Discovery';Protocol='UDP';Port=47632},@{Name='PulseDesk-LAN-MiniProgram';Protocol='TCP';Port=47633})) {
     if (-not (Get-NetFirewallRule -Name $taskRule.Name -ErrorAction SilentlyContinue)) {
         New-NetFirewallRule -Name $taskRule.Name -DisplayName ('屏脉局域网访问 ' + $taskRule.Protocol) -Direction Inbound -Program $taskProgram -Protocol $taskRule.Protocol -LocalPort $taskRule.Port -RemoteAddress LocalSubnet -Profile Private -Action Allow | Out-Null
     }

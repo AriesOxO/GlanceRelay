@@ -1,0 +1,1 @@
+{ "desc": "设备监控页面不参与内容索引", "rules": [{ "action": "disallow", "page": "*" }] }

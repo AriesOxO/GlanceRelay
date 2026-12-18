@@ -3,6 +3,9 @@ using System.Text;
 using System.Text.Json;
 using PulseDesk;
 
+if (args.Contains("--mini-fixture") || args.Contains("--mini-live-fixture"))
+{ await MiniProgramFixture.RunAsync(args.Contains("--mini-live-fixture")); return; }
+
 var passed = 0;
 void Check(string name, Action action)
 {

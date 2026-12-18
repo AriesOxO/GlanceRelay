@@ -3,7 +3,20 @@
   "private": true,
   "version": "1.2.2",
   "releasePlatforms": ["windows", "android", "macos"],
-  "scripts": { "test": "node tests/core.test.cjs", "test:browser": "node tests/browser.test.cjs", "test:phone": "node tests/phone.test.cjs", "test:mac": "python3 tests/macos.test.py", "test:mac:browser": "node tests/macos-browser.test.cjs" },
+  "scripts": {
+    "test": "node tests/core.test.cjs",
+    "test:browser": "node tests/browser.test.cjs",
+    "test:phone": "node tests/phone.test.cjs",
+    "test:mac": "python3 tests/macos.test.py",
+    "test:mac:browser": "node tests/macos-browser.test.cjs",
+    "build:mini": "node scripts/Build-MiniProgram.cjs",
+    "test:mini": "node tests/miniprogram.test.cjs"
+  },
   "license": "GPL-3.0-only",
-  "devDependencies": { "playwright": "1.66.0" }
+  "devDependencies": {
+    "@noble/ciphers": "1.3.0",
+    "@noble/hashes": "1.8.0",
+    "esbuild": "0.25.12",
+    "playwright": "1.66.0"
+  }
 }

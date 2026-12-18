@@ -1,0 +1,8 @@
+{
+  "pages": ["pages/dashboard/index"],
+  "window": { "navigationBarTitleText": "屏脉 GlanceRelay", "navigationBarBackgroundColor": "#0b111b", "navigationBarTextStyle": "white", "navigationStyle": "custom", "backgroundColor": "#0b111b", "pageOrientation": "landscape" },
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
+  "__usePrivacyCheck__": true,
+  "sitemapLocation": "sitemap.json"
+}
