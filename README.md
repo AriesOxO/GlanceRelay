@@ -20,7 +20,7 @@
 
 ## 按平台下载
 
-v1.3.0 加入「发现电脑 → 申请连接 → 电脑同意」：Android 支持 Wi-Fi / 经典蓝牙，二维码仍可直接快速配对。微信小程序源码候选版支持 Windows 局域网，尚未在微信平台上架，完整 BLE 链路仍待后台声明生效后验收。开发者可阅读 [小程序候选版指南](docs/development/微信小程序候选版.md) 和 [全端体验检查报告](docs/testing/全端体验检查报告.md) 查看构建方式与实测边界。
+v1.3.0 加入「发现电脑 → 申请连接 → 电脑同意」：Android 支持 Wi-Fi / 经典蓝牙，二维码仍可直接快速配对。微信小程序源码候选版支持 Windows 局域网，尚未在微信平台上架；用户已确认 BLE 可以连接，但仍需优化稳定性。开发者可阅读 [小程序候选版指南](docs/development/微信小程序候选版.md) 和 [全端体验检查报告](docs/testing/全端体验检查报告.md) 查看构建方式与实测边界。
 
 所有端统一版本 **v1.3.0**。macOS：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
 
