@@ -8,9 +8,9 @@ Turn an Android phone into a live second screen for a Windows PC. GlanceRelay sh
 
 ## Download
 
-All supported applications use **v1.2.2**. macOS: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-SHA256SUMS.txt).
+All supported applications use **v1.3.0**. macOS: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-SHA256SUMS.txt).
 
-Windows: [light EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64-lite.exe) · [offline EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-windows-x64.exe). Android: [universal APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.2.2/GlanceRelay-1.2.2-android-universal.apk). All files are available in the same [release](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.2.2).
+Windows: [light EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-windows-x64-lite.exe) · [offline EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-windows-x64.exe). Android: [universal APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.3.0/GlanceRelay-1.3.0-android-universal.apk). All files are available in the same [release](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.3.0).
 
 - **Windows light EXE** for most users. It can download missing .NET 8 dependencies after confirmation.
 - **Windows offline EXE** includes the runtime and works without internet access.
@@ -24,7 +24,7 @@ Use the matching Mac or Windows installer and the Android APK. Verify downloads 
 1. Install the Windows package and follow the dependency and PawnIO prompts.
 2. Install the APK on Android.
 3. Open the Windows tray menu and choose **Pair phone**.
-4. In the Android app choose **Pair**, scan the QR code, then keep the devices on the same network.
+4. In Android, discover a computer and request a connection, then compare the request codes and approve on the computer. Scanning the computer's QR code remains a direct pairing shortcut. Keep both devices on the same network when using Wi-Fi.
 5. The app prefers Wi-Fi and can fall back to Bluetooth. Connection mode can be changed in settings.
 
 The QR code and pairing text contain private keys. Do not share them.
@@ -62,7 +62,7 @@ On macOS 13+, with Apple Command Line Tools and Python 3 installed:
 python3 tests/macos.test.py  # Quit the application before testing
 ```
 
-The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.2.2-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Classic Bluetooth RFCOMM is supported; keep Mac Bluetooth settings open for initial discovery and allow Bluetooth access. Android discovery only lists computers advertising the GlanceRelay Bluetooth service. Automatic updates are currently unavailable. The applications use ad-hoc signing; the installers are unsigned and have not been notarized. Intel packages still require hardware validation. Configuration lives in `~/Library/Application Support/GlanceRelay/`. An iPhone client is outside the current scope.
+The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.3.0-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Classic Bluetooth RFCOMM is supported; keep Mac Bluetooth settings open for initial discovery and allow Bluetooth access. Android discovery only lists computers advertising the GlanceRelay Bluetooth service. Automatic updates are currently unavailable. The applications use ad-hoc signing; the installers are unsigned and have not been notarized. Intel packages still require hardware validation. Configuration lives in `~/Library/Application Support/GlanceRelay/`. An iPhone client is outside the current scope.
 
 ## License
 

@@ -557,7 +557,7 @@
       } });
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.2.2';
+    const bundledVersion = '1.3.0';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}
