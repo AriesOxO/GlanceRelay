@@ -50,6 +50,8 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: .tools/browsers
         run: npx playwright install --with-deps chromium
+      - name: 准备测试产物目录
+        run: mkdir -p artifacts
       - name: 验证 Android 连接设置交互
         run: node tests/android-ui.test.cjs
       - name: 验证小程序 BLE 写入与恢复
