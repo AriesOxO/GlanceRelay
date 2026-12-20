@@ -12,7 +12,7 @@
     <Company>AriesOxO</Company>
     <Copyright>© 2026 AriesOxO</Copyright>
     <AssemblyName>PulseDesk</AssemblyName>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
@@ -25,6 +25,7 @@
   <ItemGroup>
     <EmbeddedResource Include="GlanceRelay.ico" LogicalName="GlanceRelay.ico" />
     <Content Include="../web/**" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../.tools/usb-adb/*" Link="usb/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- 托盘使用 WinForms，仅在自包含发布时排除 WPF 渲染组件。 -->
   <Target Name="ExcludeWpfRuntime" AfterTargets="ResolveRuntimePackAssets"

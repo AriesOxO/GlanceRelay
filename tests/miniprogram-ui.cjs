@@ -119,7 +119,7 @@ function runtime(modules, template, pageSource) {
   page = Object.assign({}, definition, { data: JSON.parse(JSON.stringify(definition.data)), setData(patch, callback) {
     for (const [name, value] of Object.entries(patch)) { const parts = name.split('.'); let target = this.data; for (const part of parts.slice(0, -1)) target = target[part]; target[parts[parts.length - 1]] = value; }
     render(); if (callback) callback();
-  } }); window.previewPage = page; window.previewAPI = api; page.onLoad(); page.onShow();
+  } }); window.previewPage = page; window.previewAPI = api; page.onLoad(); page.onShow(); page.onReady();
 }
 async function main() {
   const output = path.join(root, 'artifacts/miniprogram-preview.html');
@@ -198,7 +198,7 @@ async function main() {
     await page.getByRole('button', { name: '重新连接', exact: true }).last().click(); await page.waitForFunction(() => window.previewPage.data.state === 'connected' && window.previewPage.data.cards[0].usage === '0');
     check(await page.evaluate(() => window.previewPage.data.cards[0].usage === '0'), '重新连接恢复数据');
     await page.getByRole('button', { name: '忘记电脑', exact: true }).click(); check(await page.evaluate(() => !window.previewPage.data.hasPairing), '忘记电脑清除配对');
-    check(errors.length === 0, '页面脚本无运行异常');
+    check(errors.length === 0, '页面脚本无运行异常' + (errors.length ? '：' + errors.join('；') : ''));
     fs.writeFileSync(path.join(root, 'artifacts/miniprogram-ui-verification.json'), JSON.stringify({ passed, scope: '实际 WXML/WXSS 与页面逻辑的浏览器模拟；设备接口与指标使用验收夹具，不代表微信真机验收' }, null, 2));
     console.log('小程序界面模拟验证完成：' + passed + ' 项。');
   } finally { await browser.close(); }

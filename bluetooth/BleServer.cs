@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using PulseDesk;
@@ -25,7 +26,7 @@ internal sealed class BleServer
         var writeResult = await provider.Service.CreateCharacteristicAsync(Configuration.BleWrite, new GattLocalCharacteristicParameters {
             CharacteristicProperties = GattCharacteristicProperties.Write, WriteProtectionLevel = GattProtectionLevel.Plain });
         var notifyResult = await provider.Service.CreateCharacteristicAsync(Configuration.BleNotify, new GattLocalCharacteristicParameters {
-            CharacteristicProperties = GattCharacteristicProperties.Notify, ReadProtectionLevel = GattProtectionLevel.Plain });
+            CharacteristicProperties = GattCharacteristicProperties.Indicate, ReadProtectionLevel = GattProtectionLevel.Plain });
         if (writeResult.Error != BluetoothError.Success || notifyResult.Error != BluetoothError.Success)
             throw new InvalidOperationException("BLE 特征创建失败");
         var write = writeResult.Characteristic; notify = notifyResult.Characteristic;
@@ -39,6 +40,8 @@ internal sealed class BleServer
         GattServiceProviderAdvertisementStatus advertisement;
         try { advertisement = await advertised.Completion.WaitAsync(TimeSpan.FromSeconds(8), ct); }
         catch { provider.StopAdvertising(); write.WriteRequested -= OnWrite; notify.SubscribedClientsChanged -= OnSubscriptions; throw; }
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18362) && advertisement == GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData)
+            Log.Write("BLE 广播已启动但部分数据缺失，手机仍需发现并核对 GATT 服务");
         Console.WriteLine("BLE 广播状态：" + advertisement);
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", config.Token);
@@ -54,7 +57,7 @@ internal sealed class BleServer
                     catch (Exception exception) when (exception is HttpRequestException or JsonException or TaskCanceledException) { }
                     if (snapshot != null && snapshot.ServerId == config.ServerId)
                     {
-                        var json = JsonSerializer.Serialize(snapshot, Configuration.JsonOptions);
+                        var json = BleSnapshot.Serialize(snapshot);
                         await Task.WhenAll(connected.Select(peer => Push(peer, snapshot.Sequence, json, ct)));
                     }
                 }
@@ -64,7 +67,7 @@ internal sealed class BleServer
         finally
         {
             provider.StopAdvertising(); write.WriteRequested -= OnWrite; notify.SubscribedClientsChanged -= OnSubscriptions;
-            lock (peers) { foreach (var peer in peers.Values) peer.Closed = true; peers.Clear(); }
+            lock (peers) { foreach (var peer in peers.Values) { peer.Closed = true; peer.CancelPairing(); peer.StopSession(); } peers.Clear(); }
         }
     }
 
@@ -73,12 +76,14 @@ internal sealed class BleServer
         var clients = sender.SubscribedClients; var ids = clients.Select(client => client.Session.DeviceId.Id).ToHashSet();
         lock (peers)
         {
-            foreach (var id in peers.Keys.Where(id => !ids.Contains(id)).ToArray()) { peers[id].Closed = true; peers.Remove(id); }
+            foreach (var id in peers.Keys.Where(id => !ids.Contains(id)).ToArray()) {
+                peers[id].Closed = true; peers[id].CancelPairing(); peers[id].StopSession(); peers.Remove(id); Log.Write("BLE 客户端取消订阅");
+            }
             foreach (var client in clients)
             {
                 var id = client.Session.DeviceId.Id;
-                if (peers.TryGetValue(id, out var peer)) { if (peer.Closed) peers[id] = new Peer(client); else peer.Client = client; }
-                else if (peers.Count < 4) peers[id] = new Peer(client);
+                if (peers.TryGetValue(id, out var peer)) { if (peer.Closed) { peer.CancelPairing(); peer.StopSession(); peers[id] = new Peer(client); } else peer.UpdateClient(client); }
+                else if (peers.Count < 4) { peers[id] = new Peer(client); Log.Write("BLE 客户端已订阅，通知上限 " + client.MaxNotificationSize + " 字节"); }
             }
         }
     }
@@ -92,7 +97,17 @@ internal sealed class BleServer
             using var reader = DataReader.FromBuffer(request.Value); bytes = new byte[reader.UnconsumedBufferLength]; reader.ReadBytes(bytes);
             if (request.Option == GattWriteOption.WriteWithResponse) request.Respond();
             if (request.Offset != 0) return;
-            lock (peers) peers.TryGetValue(args.Session.DeviceId.Id, out peer);
+            var id = args.Session.DeviceId.Id;
+            lock (peers)
+            {
+                peers.TryGetValue(id, out peer);
+                // 重连可能复用系统订阅；写入先于订阅变化回调时也需恢复可用上下文。
+                if (peer == null || peer.Closed)
+                {
+                    var client = notify.SubscribedClients.FirstOrDefault(value => value.Session.DeviceId.Id == id);
+                    if (client != null && (peer != null || peers.Count < 4)) { peer?.CancelPairing(); peer?.StopSession(); peers[id] = peer = new Peer(client); }
+                }
+            }
         }
         catch (Exception exception) { Log.Write("BLE 写入结束：" + exception.GetType().Name); }
         finally { deferral.Complete(); }
@@ -100,6 +115,7 @@ internal sealed class BleServer
         if (Interlocked.Increment(ref peer.PendingWrites) > 64) { Interlocked.Decrement(ref peer.PendingWrites); peer.Closed = true; return; }
         try
         {
+            Task? pairingResult = null;
             await peer.Gate.WaitAsync(stopping);
             try
             {
@@ -108,9 +124,9 @@ internal sealed class BleServer
                 if (json.RootElement.GetProperty("type").GetString() == "hello")
                 {
                     Log.Write("小程序 BLE 客户端请求认证挑战");
-                    if (peer.Session != null) throw new InvalidDataException("会话重复初始化");
-                    peer.Session = new MiniSession(config, true); peer.ChallengedAt = DateTimeOffset.UtcNow;
-                    await Send(peer, peer.Session.Challenge, stopping);
+                    var challenge = peer.BeginHandshake(config);
+                    await Send(peer, challenge, stopping);
+                    peer.ChallengedAt = DateTimeOffset.UtcNow;
                 }
                 else if (json.RootElement.GetProperty("type").GetString() == "pairRequest")
                 {
@@ -121,13 +137,16 @@ internal sealed class BleServer
                     response.EnsureSuccessStatusCode(); var pending = await response.Content.ReadFromJsonAsync<JsonElement>(Configuration.JsonOptions, stopping);
                     await Send(peer, new { type = "pairPending", request = pending }, stopping);
                     var id = pending.GetProperty("id").GetString()!;
-                    try {
-                        while (!peer.Closed && !stopping.IsCancellationRequested) {
-                            var result = await http.GetFromJsonAsync<JsonElement>(endpoint + "/" + id, Configuration.JsonOptions, stopping);
-                            if (result.GetProperty("state").GetString() != "pending") { await Send(peer, new { type = "pairResult", request = result }, stopping); break; }
-                            await Task.Delay(500, stopping);
-                        }
-                    } finally { if (peer.Closed) { try { await http.PostAsync(endpoint + "/" + id + "/cancel", null, stopping); } catch { } } }
+                    Log.Write("已接收 BLE 连接申请，正在等待电脑确认");
+                    var pairingStop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+                    peer.CancelPairing(); peer.PairingStop = pairingStop;
+                    pairingResult = PollPairing(peer, endpoint, id, pairingStop);
+                }
+                else if (json.RootElement.GetProperty("type").GetString() == "ping")
+                {
+                    if (peer.Session == null) throw new InvalidDataException("保活尚未认证");
+                    await Send(peer, peer.Session.AcceptPing(json.RootElement), stopping);
+                    Log.Write("BLE 双向保活已确认");
                 }
                 else
                 {
@@ -138,9 +157,44 @@ internal sealed class BleServer
                 }
             }
             finally { peer.Gate.Release(); }
+            // 等待电脑确认期间释放消息锁，允许手机取消后在同一 GATT 连接重新握手。
+            if (pairingResult != null) await pairingResult;
         }
-        catch (Exception exception) { peer.Closed = true; Log.Write("BLE 客户端认证结束：" + exception.GetType().Name); }
+        catch (Exception exception) { peer.Closed = true; peer.CancelPairing(); Log.Write("BLE 客户端认证结束：" + exception.GetType().Name
+            + (exception is InvalidDataException ? "；原因：" + exception.Message : "")); }
         finally { Interlocked.Decrement(ref peer.PendingWrites); }
+    }
+
+    private async Task PollPairing(Peer peer, string endpoint, string id, CancellationTokenSource pairingStop)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) }; var completed = false;
+        try
+        {
+            while (!peer.Closed && !pairingStop.IsCancellationRequested)
+            {
+                var result = await http.GetFromJsonAsync<JsonElement>(endpoint + "/" + id, Configuration.JsonOptions, pairingStop.Token);
+                if (result.GetProperty("state").GetString() != "pending")
+                {
+                    await peer.Gate.WaitAsync(pairingStop.Token);
+                    try { pairingStop.Token.ThrowIfCancellationRequested(); await Send(peer, new { type = "pairResult", request = result }, pairingStop.Token); completed = true; }
+                    finally { peer.Gate.Release(); }
+                    Log.Write("BLE 连接申请已结束：" + result.GetProperty("state").GetString()); return;
+                }
+                await Task.Delay(500, pairingStop.Token);
+            }
+        }
+        catch (OperationCanceledException) when (pairingStop.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            if (ReferenceEquals(peer.PairingStop, pairingStop)) peer.Closed = true;
+            Log.Write("BLE 连接申请等待结束：" + exception.GetType().Name);
+        }
+        finally
+        {
+            if (!completed) { try { await http.PostAsync(endpoint + "/" + id + "/cancel", null, CancellationToken.None); } catch { } }
+            Interlocked.CompareExchange(ref peer.PairingStop, null, pairingStop);
+            pairingStop.Dispose();
+        }
     }
 
     private async Task Push(Peer peer, long sequence, string json, CancellationToken ct)
@@ -160,22 +214,35 @@ internal sealed class BleServer
     {
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message, Configuration.JsonOptions) + "\n");
         if (bytes.Length > 65536) throw new InvalidDataException("BLE 消息过长");
-        var capacity = Math.Min(180, (int)peer.Client.MaxNotificationSize) - 6;
+        var client = peer.Client;
+        var capacity = Math.Min(180, (int)client.MaxNotificationSize) - 6;
         if (capacity <= 0) throw new IOException("BLE 通知长度无效");
         var count = (bytes.Length + capacity - 1) / capacity; var id = peer.MessageId++;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(8000);
-        for (var index = 0; index < count; index++)
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(20000);
+        var elapsed = Stopwatch.StartNew(); var completed = 0;
+        try
         {
-            if (peer.Closed) throw new IOException("BLE 客户端已断开");
-            using var writer = new DataWriter();
-            writer.WriteBytes([(byte)(id >> 8), (byte)id, (byte)(index >> 8), (byte)index, (byte)(count >> 8), (byte)count]);
-            writer.WriteBytes(bytes.AsSpan(index * capacity, Math.Min(capacity, bytes.Length - index * capacity)).ToArray());
-            var result = await notify.NotifyValueAsync(writer.DetachBuffer(), peer.Client).AsTask(timeout.Token);
-            if (result.Status != GattCommunicationStatus.Success) throw new IOException("BLE 通知失败");
+            for (var index = 0; index < count; index++)
+            {
+                if (peer.Closed) throw new IOException("BLE 客户端已断开");
+                using var writer = new DataWriter();
+                writer.WriteBytes([(byte)(id >> 8), (byte)id, (byte)(index >> 8), (byte)index, (byte)(count >> 8), (byte)count]);
+                writer.WriteBytes(bytes.AsSpan(index * capacity, Math.Min(capacity, bytes.Length - index * capacity)).ToArray());
+                var result = await notify.NotifyValueAsync(writer.DetachBuffer(), client).AsTask(timeout.Token);
+                if (result.Status != GattCommunicationStatus.Success) throw new IOException("BLE 通知失败：" + result.Status);
+                completed++;
+            }
+            if (elapsed.ElapsedMilliseconds >= 1000) Log.Write($"BLE 消息发送完成：{count} 片，负载 {capacity} 字节，耗时 {elapsed.ElapsedMilliseconds} 毫秒");
+        }
+        catch (Exception error)
+        {
+            if (!ct.IsCancellationRequested) Log.Write($"BLE 消息发送失败：完成 {completed}/{count} 片，负载 {capacity} 字节，耗时 {elapsed.ElapsedMilliseconds} 毫秒，错误 {error.GetType().Name}"
+                + (error is IOException ? "；原因：" + error.Message : ""));
+            throw;
         }
     }
 
-    private sealed class Peer
+    internal sealed class Peer
     {
         public GattSubscribedClient Client;
         public readonly SemaphoreSlim Gate = new(1);
@@ -185,24 +252,42 @@ internal sealed class BleServer
         public long LastSequence = -1;
         public ushort MessageId;
         public int PendingWrites;
-        private readonly List<byte> input = new();
-        private int fragmentId = -1, nextIndex, total;
-        private DateTimeOffset started;
-        public Peer(GattSubscribedClient client) { Client = client; }
-        public string? Reassemble(byte[] bytes)
+        public CancellationTokenSource? PairingStop;
+        private GattSession? gattSession;
+        private readonly BleMessageBuffer input = new();
+        public Peer(GattSubscribedClient client) { Client = client; if (client != null) UpdateClient(client); }
+        public void UpdateClient(GattSubscribedClient client)
         {
-            if (bytes.Length < 7) throw new InvalidDataException("BLE 分片无效");
-            var id = (bytes[0] << 8) | bytes[1]; var index = (bytes[2] << 8) | bytes[3]; var count = (bytes[4] << 8) | bytes[5];
-            if (count == 0 || count > 512 || index >= count) throw new InvalidDataException("BLE 分片数无效");
-            if (fragmentId == -1) { if (index != 0) throw new InvalidDataException("BLE 分片乱序"); fragmentId = id; total = count; started = DateTimeOffset.UtcNow; }
-            if (id != fragmentId || index != nextIndex || count != total || DateTimeOffset.UtcNow - started > TimeSpan.FromSeconds(5))
-                throw new InvalidDataException("BLE 消息不完整");
-            input.AddRange(bytes.AsSpan(6).ToArray()); if (input.Count > 4096) throw new InvalidDataException("BLE 认证消息过长");
-            nextIndex++; if (nextIndex != total) return null;
-            var message = new UTF8Encoding(false, true).GetString(input.ToArray());
-            input.Clear(); fragmentId = -1; nextIndex = 0;
-            if (!message.EndsWith('\n')) throw new InvalidDataException("BLE 认证消息未结束");
-            return message.TrimEnd('\n', '\r');
+            Client = client;
+            var session = client.Session; if (ReferenceEquals(session, gattSession)) return;
+            StopSession(); gattSession = session;
+            session.SessionStatusChanged += OnSessionStatus;
+            session.MaxPduSizeChanged += OnMtuChanged;
+            // 手机负责发起 BLE 连接；服务端不反向重建已断开的链路。
+            Log.Write($"BLE 指示会话：状态 {session.SessionStatus}，MTU {session.MaxPduSize}，帧上限 {client.MaxNotificationSize}");
         }
+        private void OnSessionStatus(GattSession session, GattSessionStatusChangedEventArgs args)
+        {
+            Log.Write("BLE 会话状态：" + args.Status + "；" + args.Error);
+            if (args.Status == GattSessionStatus.Closed) { Closed = true; CancelPairing(); }
+        }
+        private void OnMtuChanged(GattSession session, object args) => Log.Write("BLE 会话 MTU 已变化：" + session.MaxPduSize);
+        public void StopSession()
+        {
+            var session = gattSession; gattSession = null; if (session == null) return;
+            session.SessionStatusChanged -= OnSessionStatus; session.MaxPduSizeChanged -= OnMtuChanged;
+        }
+        public object BeginHandshake(Configuration configuration)
+        {
+            CancelPairing();
+            Session = new MiniSession(configuration, true, true); ChallengedAt = default; LastSequence = -1;
+            return Session.Challenge;
+        }
+        public void CancelPairing()
+        {
+            var pending = Interlocked.Exchange(ref PairingStop, null);
+            try { pending?.Cancel(); } catch (ObjectDisposedException) { }
+        }
+        public string? Reassemble(byte[] bytes) => input.Accept(bytes);
     }
 }

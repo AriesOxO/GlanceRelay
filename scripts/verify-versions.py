@@ -16,7 +16,7 @@ if sorted(config['releasePlatforms']) != ['android', 'macos', 'windows']:
     raise SystemExit('统一构建必须包含 Windows、Android 与 macOS')
 lock = json.loads((root / 'package-lock.json').read_text(encoding='utf-8'))
 versions = {'package-lock.json': lock['version'], 'package-lock.json root': lock['packages']['']['version']}
-for project in ['desktop/PulseDesk.csproj', 'macos/GlanceRelay.Server.csproj']:
+for project in ['desktop/PulseDesk.csproj', 'macos/GlanceRelay.Server.csproj', 'bluetooth/GlanceRelay.Ble.csproj']:
     versions[project] = ET.parse(root / project).findtext('PropertyGroup/Version')
 manifest = ET.parse(root / 'android/AndroidManifest.xml').getroot()
 android_namespace = '{http://schemas.android.com/apk/res/android}'

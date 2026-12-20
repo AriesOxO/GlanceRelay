@@ -5,7 +5,7 @@ using PulseDesk;
 
 if (args.Contains("--experience-qr"))
 { Console.WriteLine(Convert.ToBase64String(QRCoder.PngByteQRCodeHelper.GetQRCode(Console.In.ReadToEnd(), QRCoder.QRCodeGenerator.ECCLevel.M, 7))); return; }
-if (args.Contains("--pairing-fixture")) { await PairingFixture.RunAsync(); return; }
+if (args.Contains("--pairing-fixture") || args.Contains("--usb-fixture")) { await PairingFixture.RunAsync(args.Contains("--usb-fixture")); return; }
 
 if (args.Contains("--mini-fixture") || args.Contains("--mini-live-fixture"))
 { await MiniProgramFixture.RunAsync(args.Contains("--mini-live-fixture")); return; }
@@ -17,6 +17,34 @@ void Check(string name, Action action)
     catch (Exception e) { Console.WriteLine("失败：" + name + "；" + e.Message); Environment.ExitCode = 1; }
 }
 void Assert(bool condition) { if (!condition) throw new InvalidOperationException("结果与预期不一致"); }
+Check("USB 隧道只接受完整的客户端端口映射", () => {
+    Assert(UsbBridge.HasMapping("host tcp:47631 tcp:47631\n"));
+    Assert(!UsbBridge.HasMapping("host tcp:476310 tcp:47631\n"));
+    Assert(!UsbBridge.HasMapping("host tcp:47631 tcp:47630\n"));
+});
+Check("USB 直连只选 USB 设备，建立映射并在退出时清理自己的端口", () => {
+    var mapped = false; var removed = false;
+    var bridge = new UsbBridge((command, ct) => {
+        Assert(command[0] == "-d");
+        if (command[1] == "get-state") return Task.FromResult("device\n");
+        if (command[2] == "--list") return Task.FromResult(mapped ? "host tcp:47631 tcp:47631\n" : "");
+        if (command[2] == "--no-rebind") { mapped = true; Assert(command[3] == "tcp:47631" && command[4] == "tcp:47631"); }
+        else if (command[2] == "--remove") { mapped = false; removed = true; Assert(command[3] == "tcp:47631"); }
+        return Task.FromResult("");
+    });
+    bridge.ConnectAsync(CancellationToken.None).GetAwaiter().GetResult(); Assert(bridge.Ready && mapped);
+    using var stop = new CancellationTokenSource(); stop.Cancel(); bridge.RunAsync(stop.Token).GetAwaiter().GetResult(); Assert(removed && !mapped);
+});
+Check("USB 端口冲突不会覆盖其他调试映射", () => {
+    var changed = false;
+    var bridge = new UsbBridge((command, ct) => {
+        if (command[1] == "get-state") return Task.FromResult("device\n");
+        if (command[2] == "--list") return Task.FromResult("host tcp:47631 tcp:12345\n");
+        changed = true; return Task.FromResult("");
+    });
+    try { bridge.ConnectAsync(CancellationToken.None).GetAwaiter().GetResult(); throw new InvalidOperationException("冲突被接受"); } catch (IOException) { }
+    Assert(!changed && !bridge.Ready);
+});
 Check("认证严格比较完整密钥", () => { Assert(Configuration.IsAuthorized("密钥甲", "密钥甲")); Assert(!Configuration.IsAuthorized("密钥甲 ", "密钥甲")); Assert(!Configuration.IsAuthorized(null, "密钥甲")); Assert(!Configuration.IsAuthorized(new string('a', 129), "a")); });
 var key = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
 var serverNonce = Enumerable.Repeat((byte)1, 32).ToArray();

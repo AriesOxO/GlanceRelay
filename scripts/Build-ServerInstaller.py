@@ -45,7 +45,7 @@ def main():
             archive.writestr('scripts/' + name, text.encode('utf-8-sig'))
         archive.write(driver, 'drivers/PawnIO_setup.exe')
         archive.write(driver_metadata, 'drivers/PawnIO.json')
-        archive.writestr('使用说明.txt', '本地构建的最新 Windows 离线服务端，安装后从开始菜单打开屏脉。配对配置沿用现有版本。小程序 BLE 尚待实机验收。\n')
+        archive.writestr('使用说明.txt', '本地构建的 Windows 离线服务端，安装后从开始菜单打开屏脉，保留现有配对配置。USB 直连需手机授权 USB 调试，在电脑端启动直连，再用 Android 版屏脉扫码。微信小程序正在开发中。完整说明见 docs/development/使用说明.md。\n')
     with zipfile.ZipFile(archive_path) as archive:
         if archive.testzip() is not None:
             raise ValueError('离线服务端归档校验失败')

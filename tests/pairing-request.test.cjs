@@ -11,7 +11,8 @@ const readline = require('node:readline');
 const { PairingCandidate } = require('../miniprogram/lib/pairing-request');
 const B = require('../miniprogram/lib/bytes');
 const root = path.resolve(__dirname, '..');
-const dll = ['tests/bin/Release/net8.0-windows/win-x64/SelfTests.dll', 'tests/bin/Release/net8.0-windows/SelfTests.dll'].find(file => fs.existsSync(file));
+const dll = ['tests/bin/Release/net8.0-windows/win-x64/SelfTests.dll', 'tests/bin/Release/net8.0-windows/SelfTests.dll']
+  .filter(file => fs.existsSync(file)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let passed = 0;
 function check(name, value) { assert.ok(value, name); passed++; console.log('通过：' + name); }

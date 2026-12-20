@@ -17,7 +17,8 @@ Page({
       { type: 'cpu', title: '处理器' }, { type: 'gpu', title: '显卡' }, { type: 'memory', title: '内存' },
       { type: 'network', title: '网络' }, { type: 'disks', title: '磁盘' }, { type: 'processes', title: '活跃进程' }] }, D.view(null)),
   onLoad() {
-    this.history = new C.History(); this.receivedAt = null; this.lastTouch = Date.now(); this.resolvers = []; this.unloaded = false;
+    this.history = new C.History(); this.receivedAt = null; this.lastTouch = Date.now(); this.resolvers = []; this.unloaded = false; this.pageReady = false;
+    this.keepScreen = new D.KeepScreen(wx, message => { if (this.foreground && !this.unloaded) this.toast(message); });
     let preferences; let pairing;
     try { preferences = wx.getStorageSync(settingsKey); const saved = wx.getStorageSync(pairingKey); if (saved) pairing = parsePairing(JSON.stringify(saved)); }
     catch (_) { this.setData({ message: '保存的配对信息不可用，请重新配对', state: 'error' }); }
@@ -44,12 +45,13 @@ Page({
     this.connection.show(); this.applyScreen();
     clearInterval(this.ticker); this.tick(); this.ticker = setInterval(() => this.tick(), 1000);
   },
+  onReady() { this.pageReady = true; this.setData({}, () => { this.applyScreen(); this.drawCharts(); }); },
   onHide() {
     this.foreground = false; clearInterval(this.ticker); this.connection.hide(); this.rejectPrivacy();
     this.discovery.stop(); this.pairingRequest.stop(); this.setData({ scanning: false, showPairingRequest: false });
-    wx.setKeepScreenOn({ keepScreenOn: false, fail() {} });
+    this.keepScreen.hide(this.pageReady);
   },
-  onUnload() { this.unloaded = true; this.foreground = false; clearInterval(this.ticker); this.connection.stop(); this.discovery.stop(); this.pairingRequest.stop(); this.rejectPrivacy(); if (wx.offNeedPrivacyAuthorization) wx.offNeedPrivacyAuthorization(this.privacyHandler); },
+  onUnload() { this.unloaded = true; this.foreground = false; this.keepScreen.hide(this.pageReady); clearInterval(this.ticker); this.connection.stop(); this.discovery.stop(); this.pairingRequest.stop(); this.rejectPrivacy(); if (wx.offNeedPrivacyAuthorization) wx.offNeedPrivacyAuthorization(this.privacyHandler); },
   onResize() { this.updateLayout(); this.drawCharts(); },
   updateLayout() {
     if (!wx.getWindowInfo || !wx.getMenuButtonBoundingClientRect) return;
@@ -84,7 +86,7 @@ Page({
   togglePairingInput() { this.wake(); this.setData({ showPairingInput: !this.data.showPairingInput, pairingInput: '' }); },
   toggleConnection() { if (['connected', 'connecting', 'reconnecting'].includes(this.data.state)) this.disconnect(); else this.reconnect(); },
   discoverWifi() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection' }); this.discovery.start('wifi'); },
-  discoverBluetooth() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection' }); this.discovery.start('bluetooth'); },
+  discoverBluetooth() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection' }); this.discovery.start('bluetooth', this.pairing && this.pairing.miniProgram.bleService); },
   requestDiscovered(event) {
     this.wake(); this.selectedDevice=this.data.discoveredDevices.find(device=>device.id===event.currentTarget.dataset.id);if(!this.selectedDevice)return;
     if(this.pairing&&this.data.state!=='error'&&(this.selectedDevice.serverId===this.pairing.serverId||this.selectedDevice.bleService===this.pairing.miniProgram.bleService)) {
@@ -127,11 +129,11 @@ Page({
     if (key === 'visible') input.visible = Object.assign({}, input.visible, { [event.currentTarget.dataset.type]: event.detail.value });
     else input[key] = event.detail.value;
     const next = D.settings(input);
-    try { wx.setStorageSync(settingsKey, next); this.setData({ settings: next }, () => this.drawCharts()); this.applyScreen();
+    try { wx.setStorageSync(settingsKey, next); this.setData({ settings: next }, () => { this.drawCharts(); if (key === 'keepScreenOn') this.applyScreen(); });
       if (key === 'mode' && this.pairing) this.connection.configure(this.pairing, next.mode); }
     catch (_) { this.toast('设置保存失败，请重试'); }
   },
-  applyScreen() { if (this.foreground) wx.setKeepScreenOn({ keepScreenOn: this.data.settings.keepScreenOn, fail: () => this.toast('暂时无法设置屏幕常亮') }); },
+  applyScreen() { if (this.pageReady && this.foreground && !this.unloaded) this.keepScreen.show(this.data.settings.keepScreenOn); },
   setBluetoothPermission(error) {
     if (this.unloaded) return;
     const states = {

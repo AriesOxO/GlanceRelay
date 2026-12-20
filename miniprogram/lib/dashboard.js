@@ -39,4 +39,48 @@ function segments(history, path, width, height, max = 100) {
   }
   if (group.length) groups.push(group); return groups;
 }
-module.exports = { defaults, settings, view, segments };
+// 常亮仅在页面准备好且位于前台时生效，旧回调不影响新的页面状态。
+class KeepScreen {
+  constructor(api, report, clock = { setTimeout: (callback, delay) => setTimeout(callback, delay), clearTimeout: id => clearTimeout(id) }) {
+    this.api = api; this.report = report; this.clock = clock; this.generation = 0; this.applied = null;
+  }
+  cancel() { this.generation++; this.clock.clearTimeout(this.timer); this.requested = null; this.applied = null; }
+  show(enabled) {
+    if (this.applied === enabled || this.requested === enabled) return;
+    this.cancel(); const generation = this.generation; this.requested = enabled;
+    if (typeof this.api.setKeepScreenOn !== 'function') {
+      this.requested = null; this.report('当前微信版本不支持屏幕常亮，请升级微信', { errMsg: 'setKeepScreenOn 接口缺失' }); return;
+    }
+    const request = attempt => {
+      if (generation !== this.generation) return;
+      const failed = error => {
+        if (generation !== this.generation) return;
+        const errMsg = error && (error.errMsg || error.message) || '微信未返回失败原因';
+        if (!enabled && /has not set screen/i.test(errMsg)) {
+          this.applied = false; this.requested = null;
+          console.info('屏幕常亮诊断：' + JSON.stringify({ 状态: false, 结果: '已关闭' })); return;
+        }
+        console.warn('屏幕常亮诊断：' + JSON.stringify({ 状态: enabled, 尝试: attempt + 1, 原因: errMsg, 错误码: error && error.errCode }));
+        if (attempt === 0 && !/not support|not supported|不支持/i.test(errMsg)) {
+          this.timer = this.clock.setTimeout(() => request(1), 300); return;
+        }
+        this.requested = null; this.report('暂时无法设置屏幕常亮，请稍后重试', { errMsg, errCode: error && error.errCode });
+      };
+      try {
+        this.api.setKeepScreenOn({ keepScreenOn: enabled, success: () => {
+          if (generation !== this.generation) return;
+          this.applied = enabled; this.requested = null;
+          console.info('屏幕常亮诊断：' + JSON.stringify({ 状态: enabled, 结果: '成功' }));
+        }, fail: failed });
+      } catch (error) { failed(error); }
+    };
+    request(0);
+  }
+  hide(ready) {
+    this.cancel();
+    if (ready && typeof this.api.setKeepScreenOn === 'function') {
+      try { this.api.setKeepScreenOn({ keepScreenOn: false, fail() {} }); } catch (_) { }
+    }
+  }
+}
+module.exports = { defaults, settings, view, segments, KeepScreen };

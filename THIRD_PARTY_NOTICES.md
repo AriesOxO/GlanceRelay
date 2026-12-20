@@ -12,6 +12,7 @@
 | .NET 与 Windows 桌面运行时 | 8.0.34 | MIT 与附带第三方许可 | [微软运行时与源代码](https://github.com/dotnet) |
 | noble-ciphers | 1.3.0 | MIT | [小程序 AES-GCM 加解密](https://github.com/paulmillr/noble-ciphers) |
 | noble-hashes | 1.8.0 | MIT | [小程序 HMAC-SHA256 认证](https://github.com/paulmillr/noble-hashes) |
+| Android Platform Tools / ADB | 33.0.2 | Apache-2.0 与原始 NOTICE 所列组件许可 | [USB 数据线直连工具与源代码](https://android.googlesource.com/platform/packages/modules/adb/) |
 
 NuGet 的精确传递依赖保存在 `desktop/packages.lock.json`，对应元数据与许可见 NuGet 官方包页面。自包含运行时的原始 `LICENSE.txt` 和 `THIRD-PARTY-NOTICES.txt` 保留在电脑发行目录。
 
@@ -20,6 +21,8 @@ macOS 服务端仅引用 QRCoder 和 .NET / ASP.NET Core 运行时，依赖锁�
 LibreHardwareMonitor 的源代码及内部第三方声明位于其官方仓库。项目只引用发布的库，未修改库源码。其 MPL 许可与传递依赖许可独立适用于各自组件。
 
 Android 无广告、统计或云端 SDK。ZXing 的许可声明在 Android 设置的设备信息中提供，也随发行包单独分发。
+
+Windows 电脑端随包提供经过 SHA-256 校验的 ADB 及两个 Windows USB 支持库，原始完整第三方声明保留在 `电脑端/usb/NOTICE.txt`。ADB 只选用已授权的 USB 手机，建立客户端 HTTPS 数据端口的有线隧道；不采用网络共享。macOS 复用直连协议，主机需提供自己的 ADB 工具。
 
 PawnIO 安装器保持官方签名且未修改，安装时使用官方正常模式，不选择非受限版本。项目不修改驱动或其模块。Playwright 仅作为开发测试依赖，不进入运行时发行包。
 

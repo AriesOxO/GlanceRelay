@@ -52,6 +52,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: 验证 Android 连接设置交互
         run: node tests/android-ui.test.cjs
+      - name: 验证小程序 BLE 写入与恢复
+        run: node tests/miniprogram-ble.test.cjs
+      - name: 验证小程序蓝牙发现与筛选
+        run: node tests/miniprogram-discovery.test.cjs
+      - name: 验证小程序屏幕常亮生命周期
+        run: node tests/miniprogram-screen.test.cjs
 
   build:
     needs: scope
@@ -77,6 +83,8 @@ jobs:
         run: node tests/platform.test.cjs
       - name: 验证认证与加密
         run: ./.tools/dotnet/dotnet.exe run --project tests/SelfTests.csproj -c Release
+      - name: 验证 BLE 启动与认证分片
+        run: ./.tools/dotnet/dotnet.exe run --project tests/BleStartupTests.csproj -c Release
       - name: 准备小程序构建依赖
         run: npm ci
       - name: 构建小程序候选版
@@ -85,6 +93,12 @@ jobs:
         run: node tests/miniprogram.test.cjs --skip-live
       - name: 验证电脑确认配对与跨端加密
         run: node tests/pairing-request.test.cjs
+      - name: 准备 USB 配对界面验收环境
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .tools/browsers
+        run: npx playwright install chromium
+      - name: 验证 USB 直连配对与访问边界
+        run: node tests/usb.test.cjs
       - name: 为正式标签准备 Android 签名
         if: github.event_name != 'pull_request' && (needs.scope.outputs.release_tag != '' || github.ref == 'refs/heads/main')
         env:
@@ -122,13 +136,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
-      - name: 上传小程序源码候选版
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: GlanceRelay-MiniCandidate-${{ github.run_id }}
-          path: artifacts/miniprogram-candidate/
-          if-no-files-found: error
-          retention-days: 14
 
   macos:
     needs: scope

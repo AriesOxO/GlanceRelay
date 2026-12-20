@@ -89,7 +89,7 @@ public final class ConnectionManager {
         String mode = config.optString("mode", "auto");
         while (generation.get() == id) {
             boolean bluetooth = "bluetooth".equals(mode) || ("auto".equals(mode) && attempts % 3 == 2 && config.optString("bluetoothAddress").length() == 17);
-            transport = bluetooth ? "bluetooth" : "wifi";
+            transport = bluetooth ? "bluetooth" : "usb".equals(mode) ? "usb" : "wifi";
             announce(id, "connecting", transport, attempts == 0 ? "正在连接电脑" : "连接中断，正在自动重连", attempts);
             try {
                 if (bluetooth) bluetooth(config, id); else wifi(config, id);
@@ -98,7 +98,7 @@ public final class ConnectionManager {
                 announce(id, "error", transport, e.getMessage(), attempts); return;
             } catch (Exception e) {
                 if (generation.get() != id) return;
-                String message = e instanceof javax.net.ssl.SSLException ? "电脑证书校验失败，请重新扫码配对" : bluetooth ? "蓝牙连接失败，正在重试；请确认电脑蓝牙已开启" : "电脑暂不可达，正在重试";
+                String message = e instanceof javax.net.ssl.SSLException ? "电脑证书校验失败，请重新扫码配对" : bluetooth ? "蓝牙连接失败，正在重试；请确认电脑蓝牙已开启" : "usb".equals(mode) ? "USB 连接中断，请检查数据线并在电脑端启动 USB 直连" : "电脑暂不可达，正在重试";
                 announce(id, "reconnecting", transport, message, ++attempts);
                 android.util.Log.d("PulseDesk", "连接暂时中断：" + e.getClass().getSimpleName());
             } finally {
@@ -110,7 +110,7 @@ public final class ConnectionManager {
     }
 
     private HttpsURLConnection openHttps(JSONObject config, String path) throws Exception {
-        String host = config.getString("host");
+        String host = "usb".equals(config.optString("mode")) ? "127.0.0.1" : config.getString("host");
         final byte[] expected = hex(config.getString("certificate"));
         TrustManager[] trust = new TrustManager[]{new X509TrustManager() {
             @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
@@ -139,7 +139,8 @@ public final class ConnectionManager {
             if (status == 401) throw new AuthenticationFailure("配对密钥无效，请重新扫描电脑二维码");
             if (status != 200) throw new IOException("电脑服务暂不可用");
             connected = true; lastPacket = SystemClock.elapsedRealtime();
-            announce(id, "connected", "wifi", "Wi-Fi 已连接 · 加密传输", 0);
+            boolean usb = "usb".equals(config.optString("mode"));
+            announce(id, "connected", usb ? "usb" : "wifi", usb ? "USB 数据线已连接 · 加密传输" : "Wi-Fi 已连接 · 加密传输", 0);
             InputStream input = new BufferedInputStream(request.getInputStream());
             long sequence = -1;
             while (generation.get() == id) {

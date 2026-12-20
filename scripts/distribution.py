@@ -49,8 +49,13 @@ def build(version):
             require(name in names, "缺少 " + name)
         require("电脑端/PresentationFramework.dll" not in names, "离线版意外包含 WPF")
         common = ("dashboard.png", "ROADMAP.md", "licenses/", "docs/", "README.md", "CONTRIBUTING.md", "LICENSE.md", "THIRD_PARTY_NOTICES.md")
+        usb_guide = ("USB 数据线直连：手机开启 USB 调试并授权电脑，在电脑端配对手机页面点击 USB 数据线直连，"
+                     "再用 Android 版屏脉扫描专用二维码。数据直接经过 USB 隧道，不需要网络共享，拔线后接回可恢复。\n"
+                     "首次配对也可使用局域网发现、电脑确认或扫码。微信小程序正在开发中。\n"
+                     "完整步骤见 README.md 和 docs/development/使用说明.md。\n")
         groups = {
-            "windows-x64": (("电脑端/", "drivers/", "scripts/", "安装并启动电脑端.cmd"), "解压整个目录，运行安装并启动电脑端.cmd。仅适用于 Windows x64。"),
+            "windows-x64": (("电脑端/", "drivers/", "scripts/", "安装并启动电脑端.cmd"),
+                            f"屏脉 GlanceRelay {version}。完整解压后运行安装并启动电脑端.cmd，适用于 Windows x64。\n" + usb_guide),
         }
         for target, (paths, guide) in groups.items():
             dest = output / (prefix + "-" + target + ".zip")
@@ -66,9 +71,9 @@ def build(version):
         runtime = output / "desktop-lite"
         require((runtime / "PulseDesk.exe").is_file() and not (runtime / "coreclr.dll").exists(), "轻量版发布目录有误")
         with zipfile.ZipFile(lite, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            archive.writestr("使用说明.txt", "需要 x64 的 .NET 8 桌面运行时与 ASP.NET Core 8 运行时。脚本使用 WinGet 补装缺少的运行时，也可使用轻量 EXE 或离线版。解压后运行安装并启动电脑端.cmd。")
+            archive.writestr("使用说明.txt", f"屏脉 GlanceRelay {version}。需要 x64 的 .NET 8 桌面运行时与 ASP.NET Core 8 运行时。脚本使用 WinGet 补装缺少的运行时，也可使用轻量 EXE 或离线版。完整解压后运行安装并启动电脑端.cmd。\n" + usb_guide)
             for name in names:
-                if not name.startswith("电脑端/") and name != apk.name:
+                if not name.startswith("电脑端/") and name not in (apk.name, "使用说明.txt"):
                     archive.writestr(copy(source.getinfo(name)), source.read(name))
             for path in sorted(runtime.rglob("*")):
                 if path.is_file():
@@ -76,7 +81,8 @@ def build(version):
         with zipfile.ZipFile(lite) as check:
             require(check.testzip() is None, "轻量版归档损坏")
             for name in ["电脑端/PulseDesk.exe", "电脑端/PulseDesk.runtimeconfig.json", "电脑端/LibreHardwareMonitorLib.dll",
-                         "电脑端/InTheHand.Net.Bluetooth.dll", "电脑端/web/index.html", "drivers/PawnIO_setup.exe", "安装并启动电脑端.cmd"]:
+                         "电脑端/InTheHand.Net.Bluetooth.dll", "电脑端/web/index.html", "电脑端/usb/adb.exe", "电脑端/usb/AdbWinApi.dll",
+                         "电脑端/usb/AdbWinUsbApi.dll", "电脑端/usb/NOTICE.txt", "drivers/PawnIO_setup.exe", "安装并启动电脑端.cmd"]:
                 require(name in check.namelist(), "轻量版缺少 " + name)
             for name in check.namelist():
                 if name.startswith("电脑端/web/"):
@@ -86,9 +92,11 @@ def build(version):
                     "轻量版意外包含 .NET 运行时")
             # BLE 的 Windows SDK 投影是应用依赖，独立检查预算，保留原主程序限制。
             ble_size = sum(item.compress_size for item in check.infolist() if item.filename.startswith("电脑端/ble/"))
-            main_size = lite.stat().st_size - ble_size
+            usb_size = sum(item.compress_size for item in check.infolist() if item.filename.startswith("电脑端/usb/"))
+            main_size = lite.stat().st_size - ble_size - usb_size
             require(main_size < 10 * 1024 * 1024, "轻量版主程序与公共资源超过 10 MiB")
             require(ble_size < 8 * 1024 * 1024, "轻量版 BLE 依赖超过 8 MiB")
+            require(usb_size < 4 * 1024 * 1024, "USB 工具与原始许可超过 4 MiB")
         artifacts.append(lite)
     android = output / (prefix + "-android-universal.apk")
     android.write_bytes(apk.read_bytes())

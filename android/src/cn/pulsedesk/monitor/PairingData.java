@@ -20,7 +20,7 @@ final class PairingData {
                 || parsed.getInt("port") < 1 || parsed.getInt("port") > 65535)
             throw new IllegalArgumentException("电脑地址或端口无效");
         String mode = parsed.optString("mode", "auto");
-        if (!"auto".equals(mode) && !"wifi".equals(mode) && !"bluetooth".equals(mode))
+        if (!"auto".equals(mode) && !"wifi".equals(mode) && !"bluetooth".equals(mode) && !"usb".equals(mode))
             throw new IllegalArgumentException("连接模式无效");
         parsed.put("mode", mode);
         return parsed;

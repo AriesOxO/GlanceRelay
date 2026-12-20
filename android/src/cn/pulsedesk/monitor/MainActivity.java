@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
             else if ("reconnect".equals(action) && configuration != null) connection.start(configuration);
             else if ("settings".equals(action)) web.evaluateJavascript("Pulse.openSettings()", null);
             else if ("closeSettings".equals(action)) web.evaluateJavascript("Pulse.back()", null);
-            else if (("wifi".equals(action) || "bluetooth".equals(action) || "auto".equals(action)) && configuration != null) {
+            else if (("wifi".equals(action) || "bluetooth".equals(action) || "auto".equals(action) || "usb".equals(action)) && configuration != null) {
                 try { configuration.put("mode", action); saveConfiguration(configuration.toString()); } catch (Exception ignored) { }
             }
             intent.removeExtra("testAction");

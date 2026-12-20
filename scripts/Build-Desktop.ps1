@@ -1,5 +1,6 @@
 param([switch]$FrameworkDependent)
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'Prepare-UsbTools.ps1')
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskDotnet = Join-Path $taskRoot '.tools\dotnet\dotnet.exe'
 if (-not (Test-Path -LiteralPath $taskDotnet)) { $taskDotnet = 'dotnet' }

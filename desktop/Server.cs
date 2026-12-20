@@ -22,13 +22,21 @@ public sealed class Server
     internal Action? RequestUpdate { get; set; }
     public PairingRequests PairingRequests { get; }
     private int streamingClients;
-    public Server(Configuration configuration, Collector telemetry, BluetoothServer bt, X509Certificate2 cert, int localPort = Configuration.LocalPort, int lanPort = Configuration.LanPort, PairingRequests? pairingRequests = null) {
+    private readonly UsbBridge usbBridge;
+    public Server(Configuration configuration, Collector telemetry, BluetoothServer bt, X509Certificate2 cert, int localPort = Configuration.LocalPort, int lanPort = Configuration.LanPort, PairingRequests? pairingRequests = null, UsbBridge? usb = null) {
         config = configuration; collector = telemetry; bluetooth = bt; certificate = cert;
         this.localPort = localPort; this.lanPort = lanPort;
         PairingRequests = pairingRequests ?? new PairingRequests(() => Pairing); bluetooth.PairingRequests = PairingRequests;
+        usbBridge = usb ?? new UsbBridge();
     }
     public object Pairing => config.Pairing(certificate, bluetooth.Address);
     public string PairingText => "pulsedesk://pair?data=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Pairing, Configuration.JsonOptions))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    private object UsbPairing {
+        get {
+            var value = JsonSerializer.SerializeToElement(Pairing, Configuration.JsonOptions).EnumerateObject().ToDictionary(property => property.Name, property => (object)property.Value.Clone());
+            value["mode"] = "usb"; value["usbProtocol"] = 1; return value;
+        }
+    }
     private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = Configuration.Version, os = Configuration.Os, cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = lanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status, pairingRequestProtocol = 1, miniProgramPort = Configuration.Os == "windows" ? Configuration.MiniProgramPort : 0 };
 
     public async Task RunAsync(CancellationToken ct)
@@ -72,9 +80,26 @@ public sealed class Server
             return Results.Ok();
         });
         app.MapGet("/api/health", () => Results.Json(Health, Configuration.JsonOptions));
-        app.MapGet("/api/local-config", (HttpContext context) => IsLocal(context) ? Results.Json(new { pairing = Pairing, pairingText = PairingText, localPort = Configuration.LocalPort, os = Configuration.Os }, Configuration.JsonOptions) : Results.NotFound());
+        app.MapGet("/api/local-config", (HttpContext context) => {
+            if (!IsLocal(context)) return Results.NotFound();
+            var usb = context.Request.Query["transport"] == "usb";
+            if (usb && !usbBridge.Ready) return Results.Json(new { error = "请先启动 USB 数据线直连" }, statusCode: 409);
+            var pairing = usb ? UsbPairing : Pairing;
+            var pairingText = "pulsedesk://pair?data=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(pairing, Configuration.JsonOptions))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            return Results.Json(new { pairing, pairingText, localPort = Configuration.LocalPort, os = Configuration.Os, usb = usbBridge.Status }, Configuration.JsonOptions);
+        });
         // 二维码直接编码 JSON，避免 URI 的 Base64 扩大约三分之一；旧客户端已支持 JSON。
-        app.MapGet("/api/qr", (HttpContext context) => IsLocal(context) ? Results.Bytes(PngByteQRCodeHelper.GetQRCode(JsonSerializer.Serialize(Pairing, Configuration.JsonOptions), QRCodeGenerator.ECCLevel.M, 9), "image/png") : Results.NotFound());
+        app.MapGet("/api/qr", (HttpContext context) => {
+            if (!IsLocal(context)) return Results.NotFound();
+            var usb = context.Request.Query["transport"] == "usb";
+            if (usb && !usbBridge.Ready) return Results.Json(new { error = "USB 数据线尚未连接" }, statusCode: 409);
+            return Results.Bytes(PngByteQRCodeHelper.GetQRCode(JsonSerializer.Serialize(usb ? UsbPairing : Pairing, Configuration.JsonOptions), QRCodeGenerator.ECCLevel.M, 9), "image/png");
+        });
+        app.MapPost("/api/usb/enable", async (HttpContext context) => {
+            if (!IsLocal(context) || context.Request.Headers["X-GlanceRelay"] != "usb") return Results.NotFound();
+            try { await usbBridge.ConnectAsync(context.RequestAborted); return Results.Json(usbBridge.Status, Configuration.JsonOptions); }
+            catch (IOException error) { return Results.Json(new { error = error.Message }, statusCode: 409); }
+        });
         app.MapPost("/api/pairing/requests", async (HttpContext context) => {
             try {
                 using var body = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
@@ -138,9 +163,11 @@ public sealed class Server
             return File.Exists(full) ? Results.File(full, mime) : Results.NotFound();
         });
         await app.StartAsync(ct);
+        var usbMonitoring = usbBridge.RunAsync(ct);
         Log.Write("局域网与本机面板服务已启动");
         try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { }
         await app.StopAsync(CancellationToken.None);
+        await usbMonitoring;
     }
 
     public async Task DiscoverAsync(CancellationToken ct)

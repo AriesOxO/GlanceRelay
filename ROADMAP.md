@@ -1,6 +1,6 @@
 # 屏脉路线图
 
-macOS v1.2.0 提供 Intel x64 与 Apple Silicon arm64 `.pkg` 安装包、原生硬件指标及菜单栏监控与 Android 配对入口。Windows x64 与 Android 8.0 以上客户端继续使用 v1.1.1。
+Windows、macOS 与 Android 统一产品版本为 1.4.0。macOS 提供 Intel x64 与 Apple Silicon arm64 `.pkg`、原生硬件指标及菜单栏配对入口；Windows 与 Android 新增 USB 数据线直连。微信小程序正在开发中。
 
 ## 未来目标
 

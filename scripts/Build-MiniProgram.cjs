@@ -11,7 +11,11 @@ async function main() {
   for (const library of ['ciphers', 'hashes', 'curves']) fs.copyFileSync(path.join(root, 'node_modules/@noble', library, 'LICENSE'), path.join(licenses, 'noble-' + library + '-MIT.txt'));
   fs.copyFileSync(path.join(root, 'LICENSE.md'), path.join(licenses, 'GlanceRelay-GPL-3.0.md'));
   const output = path.join(root, 'artifacts/miniprogram-candidate'); fs.mkdirSync(output, { recursive: true });
-  fs.cpSync(path.join(root, 'miniprogram'), path.join(output, 'miniprogram'), { recursive: true });
+  const miniOutput = path.join(output, 'miniprogram');
+  if (path.relative(root, miniOutput) !== path.join('artifacts', 'miniprogram-candidate', 'miniprogram')) throw new Error('候选目录超出构建范围');
+  // 完整替换生成的代码，避免已移除模块留在旧调试包中；项目账号配置保留在外层。
+  fs.rmSync(miniOutput, { recursive: true, force: true });
+  fs.cpSync(path.join(root, 'miniprogram'), miniOutput, { recursive: true });
   const defaults = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'));
   const existingPath = path.join(output, 'project.config.json');
   const existing = fs.existsSync(existingPath) ? JSON.parse(fs.readFileSync(existingPath, 'utf8')) : {};
@@ -22,7 +26,7 @@ async function main() {
   for (const file of ['miniprogram-src/crypto.js', 'web/core.js', 'web/icon.svg', 'scripts/Build-MiniProgram.cjs', 'scripts/Export-MiniProgramIcon.cjs', 'package.json', 'package-lock.json', 'LICENSE.md', 'THIRD_PARTY_NOTICES.md'])
     fs.copyFileSync(path.join(root, file), path.join(output, file));
   fs.cpSync(path.join(root, 'branding'), path.join(output, 'branding'), { recursive: true });
-  fs.writeFileSync(path.join(output, '使用说明.md'), '# 屏脉微信小程序候选版\n\n在微信开发者工具导入本目录；构建会保留已有 AppID，仍使用 touristappid 的项目需配置自己的账号。\n\n数据页已固定横屏，磁盘和进程可在卡片内滚动。详细配对、后台蓝牙声明和提审步骤见 [候选版说明](docs/development/微信小程序候选版.md)，实际验证边界见 [测试报告](docs/testing/微信小程序验证.md)。当前未正式发布，电脑端广播已修复；需完成小程序后台“访问你的蓝牙”声明和用户授权后验收完整蓝牙链路。\n');
+  fs.writeFileSync(path.join(output, '使用说明.md'), '# 屏脉微信小程序候选版\n\n在微信开发者工具导入本目录；构建保留已有 AppID，仍使用 touristappid 的项目需配置自己的账号。\n\n数据页固定横屏，磁盘和进程可在卡片内滚动。USB 数据线直连由 Android 原生客户端通过 ADB USB 隧道提供，不采用网络共享。微信未开放此直连接口，小程序扫描 USB 直连二维码时会提示使用 Android 版屏脉，详见 [USB 数据线直连](docs/design/USB数据线通道.md)。\n\n详细配对与提审步骤见 [候选版说明](docs/development/微信小程序候选版.md)，验证边界见 [测试报告](docs/testing/微信小程序验证.md)。蓝牙稳定性标记待解决；[隐私缓存预取错误](docs/testing/微信隐私缓存预取错误.md)已定位到微信内部，原生报错未消除。\n');
   console.log('小程序候选目录已生成：' + output + '；已有 AppID 与开发者工具配置已保留。');
 }
 main().catch(() => { console.error('小程序构建失败，请检查依赖与项目文件。'); process.exitCode = 1; });

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace PulseDesk;
@@ -12,10 +13,29 @@ public sealed class MiniSession
     private byte[]? sessionKey;
     private ulong counter;
     private readonly bool supportsPairingRequests;
+    private readonly bool supportsKeepAlive;
+    private long lastPing = -1;
     public bool Authenticated => sessionKey != null;
-    public MiniSession(Configuration configuration, bool supportsPairingRequests = false) { config = configuration; this.supportsPairingRequests = supportsPairingRequests; }
+    public MiniSession(Configuration configuration, bool supportsPairingRequests = false, bool supportsKeepAlive = false) {
+        config = configuration; this.supportsPairingRequests = supportsPairingRequests; this.supportsKeepAlive = supportsKeepAlive;
+    }
     public object Challenge => new { type = "challenge", protocol = 1, transportProtocol = 2,
-        serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce), pairingRequestProtocol = supportsPairingRequests ? 1 : 0 };
+        serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce), pairingRequestProtocol = supportsPairingRequests ? 1 : 0,
+        keepAliveProtocol = supportsKeepAlive ? 1 : 0 };
+
+    public object AcceptPing(JsonElement message)
+    {
+        if (!supportsKeepAlive || sessionKey == null || message.GetProperty("type").GetString() != "ping")
+            throw new InvalidDataException("保活状态无效");
+        var value = message.GetProperty("counter").GetInt64();
+        if (value < 0 || value <= lastPing || value > 9007199254740991L) throw new InvalidDataException("保活计数无效");
+        var bytes = Encoding.UTF8.GetBytes(value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var proof = Convert.FromBase64String(message.GetProperty("proof").GetString()!);
+        if (proof.Length != 32 || !CryptographicOperations.FixedTimeEquals(proof, Protocol.Proof(sessionKey, "PD2-ping", bytes, [])))
+            throw new InvalidDataException("保活认证失败");
+        lastPing = value;
+        return new { type = "pong", counter = value, proof = Convert.ToBase64String(Protocol.Proof(sessionKey, "PD2-pong", bytes, [])) };
+    }
 
     public object Authenticate(string line)
     {

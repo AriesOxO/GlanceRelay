@@ -14,7 +14,7 @@ class Connection {
   forget() { this.disconnect(); this.pairing = null; }
   stop() {
     this.generation++; clearTimeout(this.retry); clearTimeout(this.probeTimer);
-    for (const attempt of [this.active, this.probe]) if (attempt) { clearTimeout(attempt.timeout); attempt.client.close(); attempt.transport.close(); }
+    for (const attempt of [this.active, this.probe]) if (attempt) { clearTimeout(attempt.timeout); clearTimeout(attempt.keepAliveTimer); attempt.client.close(); attempt.transport.close(); }
     this.active = null; this.probe = null; this.retry = null; this.probeTimer = null;
   }
   resume() {
@@ -27,7 +27,7 @@ class Connection {
     const generation = this.generation; let attempt;
     const failed = error => {
       if (generation !== this.generation || !attempt || attempt.failed) return;
-      attempt.failed = true; clearTimeout(attempt.timeout); attempt.client.close(); attempt.transport.close();
+      attempt.failed = true; clearTimeout(attempt.timeout); clearTimeout(attempt.keepAliveTimer); attempt.client.close(); attempt.transport.close();
       if (probing && this.probe === attempt) { this.probe = null; this.scheduleProbe(); return; }
       if (this.active !== attempt) return; this.active = null;
       if (error.fatal) { this.paused = true; this.onState('error', error.message); return; }
@@ -46,18 +46,31 @@ class Connection {
           if (generation !== this.generation || attempt.failed) return;
           if (probing && this.probe === attempt) {
             const previous = this.active; this.active = attempt; this.probe = null; probing = false;
-            if (previous) { clearTimeout(previous.timeout); previous.client.close(); previous.transport.close(); }
+            if (previous) { clearTimeout(previous.timeout); clearTimeout(previous.keepAliveTimer); previous.client.close(); previous.transport.close(); }
           }
-          clearTimeout(attempt.timeout); attempt.timeout = setTimeout(() => failed(new Error('数据流已中断，正在重新连接')), 12000); this.failures = 0;
+          clearTimeout(attempt.timeout); attempt.timeout = setTimeout(() => failed(new Error('数据流已中断，正在重新连接')), kind === 'bluetooth' ? 30000 : 12000); this.failures = 0;
           this.onState('connected', kind === 'wifi' ? 'Wi-Fi · 已加密连接' : '蓝牙 · 已加密连接'); this.onSample(sample, kind);
           if (kind === 'bluetooth') this.scheduleProbe();
+        }, () => {
+          if (kind !== 'bluetooth' || client.keepAliveProtocol !== 1) return;
+          const keepAlive = async () => {
+            if (generation !== this.generation || !attempt || attempt.failed || !this.foreground) return;
+            try {
+              // 连续两次保活未获认证响应，主动结束失效会话；快照超时另行监测采集端。
+              if (client.pingCounter - client.lastPong - 1 >= 2) throw new Error('蓝牙双向通信已中断，正在重新连接');
+              const bytes = client.ping(); if (bytes) await attempt.transport.write(bytes);
+            }
+            catch (error) { failed(error); return; }
+            if (generation === this.generation && !attempt.failed) attempt.keepAliveTimer = setTimeout(keepAlive, 8000);
+          };
+          attempt.keepAliveTimer = setTimeout(keepAlive, 8000);
         });
       attempt = { client, kind, failed: false, transport: null };
       if (probing) this.probe = attempt; else this.active = attempt;
       attempt.transport = T[kind === 'wifi' ? 'tcp' : 'ble'](this.api, this.pairing, bytes => {
         try { client.feed(bytes).catch(error => failed(error.fatal ? error : new ProtocolError('电脑消息无效，请重新连接'))); } catch (error) { failed(error); }
       }, failed);
-      attempt.timeout = setTimeout(() => failed(new Error('连接或数据等待超时，请检查电脑端是否正在运行')), kind === 'wifi' ? 12000 : 25000);
+      attempt.timeout = setTimeout(() => failed(new Error('连接或数据等待超时，请检查电脑端是否正在运行')), kind === 'bluetooth' ? 45000 : 12000);
     } catch (error) {
       if (attempt && attempt.transport) failed(error);
       else if (probing) { this.probe = null; this.scheduleProbe(); }

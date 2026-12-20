@@ -8,7 +8,7 @@
   const byId = id => document.getElementById(id);
   const history = new C.History(300);
   const native = typeof window.Android !== 'undefined';
-  let localConfigToken = '', configuration = null, localPairingText = '', latest = null, receivedAt = null, toastTimer;
+  let localConfigToken = '', configuration = null, localPairingText = '', latest = null, receivedAt = null, toastTimer, usbPairingActive = false;
   let currentState = 'offline', activeTransport = '', browserGeneration = 0, abort = null;
   let showSettings = false, wakeLock = null;
   const text = (id, value) => { byId(id).textContent = value; };
@@ -31,7 +31,7 @@
     access.classList.toggle('hidden', !online || !wifi || !!name);
     const label = byId('connection-label');
     if (online) {
-      const channel = bluetooth ? '蓝牙' : 'Wi-Fi';
+      const channel = bluetooth ? '蓝牙' : activeTransport === 'usb' ? 'USB 数据线' : 'Wi-Fi';
       const display = name || (bluetooth && configuration && configuration.name ? configuration.name : '已连接');
       label.textContent = channel + ' · ' + display;
       text('mobile-status', (configuration && configuration.name || '电脑') + ' · ' + channel + ' 已连接' +
@@ -52,7 +52,7 @@
     const previousState = currentState;
     currentState = value.state; activeTransport = value.transport || '';
     byId('status-dot').className = value.state;
-    text('connection-label', localPairingText && value.state === 'connected' ? '本机 · 已连接' : value.state === 'connected' ? activeTransport === 'bluetooth' ? '蓝牙 · 已连接' : 'Wi-Fi · 已连接' : ({ connecting: '正在连接', reconnecting: '自动重连', offline: '未连接', error: '连接失败' }[value.state] || '等待连接'));
+    text('connection-label', localPairingText && value.state === 'connected' ? '本机 · 已连接' : value.state === 'connected' ? activeTransport === 'bluetooth' ? '蓝牙 · 已连接' : activeTransport === 'usb' ? 'USB 数据线 · 已连接' : 'Wi-Fi · 已连接' : ({ connecting: '正在连接', reconnecting: '自动重连', offline: '未连接', error: '连接失败' }[value.state] || '等待连接'));
     updateMobileStatus();
     text('message', value.message || '等待电脑数据');
     byId('message-bar').classList.toggle('warning', value.state !== 'connected');
@@ -75,6 +75,8 @@
       byId('host-input').value = value.host || '';
       byId('bluetooth-input').value = value.bluetoothAddress || '';
       byId('mode-input').value = value.mode || 'auto';
+      byId('usb-mode-help').classList.toggle('hidden', !native || value.mode !== 'usb');
+      if (native) byId('host-input').parentElement.classList.toggle('hidden', value.mode === 'usb');
       byId('pairing-input').value = '';
       refreshChoices();
       setMessage('配对信息已保存，正在连接电脑。');
@@ -284,7 +286,7 @@
     const info = byId('device-info'); info.textContent = '';
     let client = { platform: C.clientPlatform(navigator.userAgent, navigator.platform, navigator.maxTouchPoints || 0) }; if (native && window.Android.clientInfo) { try { client = JSON.parse(window.Android.clientInfo()); } catch (_) {} }
     const platform = latest && latest.platform || {};
-    const rows = [['客户端', (client.platform || '浏览器') + (client.version ? ' ' + client.version : '') + (client.native ? ' · 原生应用' : ' · 浏览器')], ['服务端 / 处理器', (platform.os || '待识别') + ' / ' + C.cpuVendor(latest && latest.cpu && latest.cpu.name)], ['连接方式', activeTransport === 'bluetooth' ? '蓝牙' : activeTransport === 'wifi' ? '局域网 Wi-Fi' : '尚未连接'], ['电脑名称', configuration && configuration.name || '尚未配对'], ['局域网地址', configuration && configuration.host || '—'], ['蓝牙地址', configuration && configuration.bluetoothAddress || '不可用'], ['硬件状态', latest ? latest.notices && latest.notices.length ? latest.notices.join('；') : '指标正常' : '等待采集']];
+    const rows = [['客户端', (client.platform || '浏览器') + (client.version ? ' ' + client.version : '') + (client.native ? ' · 原生应用' : ' · 浏览器')], ['服务端 / 处理器', (platform.os || '待识别') + ' / ' + C.cpuVendor(latest && latest.cpu && latest.cpu.name)], ['连接方式', activeTransport === 'usb' ? 'USB 数据线' : activeTransport === 'bluetooth' ? '蓝牙' : activeTransport === 'wifi' ? '局域网 Wi-Fi' : '尚未连接'], ['电脑名称', configuration && configuration.name || '尚未配对'], ['局域网地址', configuration && configuration.host || '—'], ['蓝牙地址', configuration && configuration.bluetoothAddress || '不可用'], ['硬件状态', latest ? latest.notices && latest.notices.length ? latest.notices.join('；') : '指标正常' : '等待采集']];
     rows.forEach(row => { const term = document.createElement('dt'); term.textContent = row[0]; const description = document.createElement('dd'); description.textContent = row[1]; info.append(term, description); });
     const fans = byId('fan-list'); fans.textContent = '';
     if (latest && latest.fans && latest.fans.length) latest.fans.forEach(fan => { const p = document.createElement('p'); p.className = 'settings-message'; p.textContent = fan.name + '：' + C.format(fan.rpm) + ' 转/分钟'; fans.append(p); });
@@ -488,6 +490,29 @@
     byId('discover-button').addEventListener('click', () => { if (native) { byId('discover-button').disabled = true; text('discovered-list', '正在查找同一局域网中的电脑…'); window.Android.discover(); } else setMessage('请在手机应用中发现局域网电脑。'); });
     byId('bluetooth-discover-button').addEventListener('click', () => { if (native && window.Android.discoverBluetooth) { byId('bluetooth-discover-button').disabled = true; text('bluetooth-devices', '正在扫描附近蓝牙设备…'); window.Android.discoverBluetooth(); } });
     byId('copy-pairing').addEventListener('click', async () => { const pairing = localPairingText; try { await navigator.clipboard.writeText(pairing); notify('配对信息已复制，请只发送到自己的手机。'); } catch (_) { byId('connection-details').classList.remove('hidden'); byId('connection-details').open = true; byId('pairing-input').parentElement.classList.remove('hidden'); byId('pairing-input').value = pairing; byId('pairing-input').select(); setMessage('请复制已选中的完整配对信息。'); } });
+    byId('mode-input').addEventListener('change', () => {
+      const usb = native && byId('mode-input').value === 'usb';
+      byId('usb-mode-help').classList.toggle('hidden', !usb); if (native) byId('host-input').parentElement.classList.toggle('hidden', usb);
+    });
+    byId('usb-pairing').addEventListener('click', async () => {
+      if (native || !localConfigToken) return;
+      const button = byId('usb-pairing'); button.disabled = true;
+      try {
+        const selectingUsb = !usbPairingActive;
+        if (selectingUsb) {
+          const enabled = await fetch('/api/usb/enable', { method: 'POST', headers: { Authorization: 'Bearer ' + localConfigToken, 'X-GlanceRelay': 'usb' } });
+          if (!enabled.ok) { const error = await enabled.json(); throw new Error(error.error || 'USB 直连失败'); }
+        }
+        const response = await fetch('/api/local-config' + (selectingUsb ? '?transport=usb' : ''));
+        const value = await response.json(); if (!response.ok) throw new Error(value.error || 'USB 配对信息读取失败');
+        localPairingText = value.pairingText; usbPairingActive = selectingUsb;
+        byId('qr-image').src = '/api/qr' + (selectingUsb ? '?transport=usb' : '');
+        button.textContent = selectingUsb ? '普通配对二维码' : 'USB 数据线直连'; button.setAttribute('aria-pressed', String(selectingUsb));
+        text('pairing-instructions', selectingUsb ? 'USB 数据线隧道已连接。用 Android 版屏脉扫描此二维码，数据直接通过 USB 传输；微信小程序不支持此通道。' : '手机发现电脑后可申请连接，电脑确认后即可使用。也可以扫码快速配对。');
+        setMessage(selectingUsb ? 'USB 二维码已准备好，请用 Android 版屏脉扫码。' : '已恢复普通配对二维码。');
+      } catch (error) { setMessage(error.message || 'USB 直连准备失败，请重试', true); }
+      finally { button.disabled = false; }
+    });
     byId('qr-image').addEventListener('error', () => notify('二维码加载失败，可复制配对信息', true));
     byId('theme-input').addEventListener('change', appearance); byId('accent-input').addEventListener('change', appearance); byId('compact-input').addEventListener('change', appearance);
     byId('burn-in-input').addEventListener('change', () => { savePref('burn-in', String(byId('burn-in-input').checked)); byId('protection-input').checked = byId('burn-in-input').checked; byId('protection-input').dispatchEvent(new Event('change')); });
@@ -557,7 +582,7 @@
       } });
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.3.0';
+    const bundledVersion = '1.4.0';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}

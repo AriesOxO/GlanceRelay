@@ -27,10 +27,10 @@ function encrypted(sessionKey, sample, counter = 0, prefix = [1, 2, 3, 4]) {
 }
 const sample = (sequence = 1) => ({ protocol: 1, type: 'snapshot', serverId: pairing.serverId, sequence, timestamp: 1000 * sequence,
   cpu: { name: '真实零值', usage: 0, temperature: null }, gpu: null, memory: { usage: 40 }, network: { download: 0, upload: 1024 } });
-async function secure() {
+async function secure(keepAliveProtocol = 0) {
   let sent; const values = []; const serverNonce = new Uint8Array(32).fill(1); const clientNonce = new Uint8Array(32).fill(2);
   const client = new P.SecureClient(pairing, async () => clientNonce, bytes => { sent = JSON.parse(B.text(bytes)); }, value => values.push(value));
-  await client.accept({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce) });
+  await client.accept({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce), keepAliveProtocol });
   const mac = crypto.createHmac('sha256', key).update('PD2-client').update(serverNonce).update(clientNonce).digest('base64'); assert.equal(sent.proof, mac);
   await client.accept({ type: 'welcome', protocol: 1, transportProtocol: 2, serverId: pairing.serverId,
     proof: crypto.createHmac('sha256', key).update('PD2-server').update(clientNonce).update(serverNonce).digest('base64') });
@@ -39,7 +39,8 @@ async function secure() {
 }
 function apiMock() {
   const sockets = []; const storage = new Map(); const events = {};
-  return { sockets, storage, events, authSetting: {}, authorizationRequests: 0, setKeepScreenOn() {}, showToast() {}, showModal(options) { options.success({ confirm: true }); },
+  return { sockets, storage, events, authSetting: {}, authorizationRequests: 0, screenCalls: [],
+    setKeepScreenOn(options) { this.screenCalls.push(options); }, showToast() {}, showModal(options) { options.success({ confirm: true }); },
     getSetting(options) { options.success({ authSetting: this.authSetting }); },
     authorize(options) { this.authorizationRequests++; this.authSetting[options.scope] = true; options.success({}); },
     getStorageSync(name) { return storage.get(name); }, setStorageSync(name, value) { storage.set(name, value); }, removeStorageSync(name) { storage.delete(name); },
@@ -62,7 +63,8 @@ function createPage(api) {
 }
 async function fixture(live, action) {
   const dotnet = path.resolve('.tools/dotnet/dotnet.exe');
-  const dll = ['tests/bin/Release/net8.0-windows/win-x64/SelfTests.dll', 'tests/bin/Release/net8.0-windows/SelfTests.dll'].map(value => path.resolve(value)).find(value => fs.existsSync(value));
+  const dll = ['tests/bin/Release/net8.0-windows/win-x64/SelfTests.dll', 'tests/bin/Release/net8.0-windows/SelfTests.dll'].map(value => path.resolve(value))
+    .filter(value => fs.existsSync(value)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
   if (!fs.existsSync(dotnet) || !dll) throw new Error('请先构建 tests/SelfTests.csproj');
   const child = spawn(dotnet, [dll, live ? '--mini-live-fixture' : '--mini-fixture'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   let diagnostics = ''; child.stderr.on('data', bytes => { diagnostics += bytes; });
@@ -96,6 +98,26 @@ async function receiveReal(info, wrong = false) {
   });
 }
 async function main() {
+  await check('常亮等待页面准备完成，回到前台恢复并遵守用户开关', async () => {
+    const api = apiMock(), page = createPage(api);
+    try {
+      page.onLoad(); page.onShow(); await page.bluetoothRequest; assert.equal(api.screenCalls.length, 0);
+      page.onReady(); assert.equal(api.screenCalls.length, 1); assert.equal(api.screenCalls[0].keepScreenOn, true);
+      page.onHide(); assert.equal(api.screenCalls.at(-1).keepScreenOn, false);
+      page.onShow(); assert.equal(api.screenCalls.at(-1).keepScreenOn, true);
+      page.preference({ currentTarget: { dataset: { key: 'keepScreenOn' } }, detail: { value: false } });
+      assert.equal(api.screenCalls.at(-1).keepScreenOn, false); page.onHide(); page.onShow(); assert.equal(api.screenCalls.at(-1).keepScreenOn, false);
+    } finally { page.onHide(); page.onUnload(); }
+  });
+  await check('页面准备前切入后台不调用常亮，迟到准备和失败回调不会干扰后台', async () => {
+    const api = apiMock(), page = createPage(api); let toasts = 0; api.showToast = () => toasts++;
+    try {
+      page.onLoad(); page.onShow(); await page.bluetoothRequest; page.onHide(); assert.equal(api.screenCalls.length, 0);
+      page.onReady(); assert.equal(api.screenCalls.length, 0); page.onShow(); assert.equal(api.screenCalls.at(-1).keepScreenOn, true);
+      const pending = api.screenCalls.at(-1); page.onHide(); pending.fail(); assert.equal(toasts, 0);
+      page.onUnload(); const count = api.screenCalls.length; page.applyScreen(); assert.equal(api.screenCalls.length, count);
+    } finally { if (!page.unloaded) { page.onHide(); page.onUnload(); } }
+  });
   await check('首次进入自动申请蓝牙，回到前台不重复申请', async () => {
     const api = apiMock(); const page = createPage(api);
     try {
@@ -195,7 +217,29 @@ async function main() {
   });
   await check('中文、表情与二进制编码和标准实现一致', () => { const input = '电脑性能 🖥️'; assert.equal(B.text(B.utf8(input)), input); assert.equal(B.base64(B.utf8(input)), Buffer.from(input).toString('base64')); assert.throws(() => B.unbase64('@@@=')); });
   await check('扫码配对兼容原二维码并校验小程序协议', () => { const encoded = 'pulsedesk://pair?data=' + Buffer.from(JSON.stringify(pairing)).toString('base64url'); assert.deepEqual(P.parsePairing(encoded), pairing); const old = Object.assign({}, pairing); delete old.miniProgram; assert.throws(() => P.parsePairing(JSON.stringify(old)), /更新电脑端/); assert.throws(() => P.parsePairing(JSON.stringify(Object.assign({}, pairing, { token: 'bad' })))); });
+  await check('USB 直连二维码明确提示使用原生客户端，不误存为小程序配对', () => {
+    const usb = Object.assign({}, pairing, { mode: 'usb', usbProtocol: 1 });
+    assert.throws(() => P.parsePairing(JSON.stringify(usb)), /微信小程序不支持 USB 直连/);
+    assert.equal(D.settings({ mode: 'usb' }).mode, 'auto');
+  });
   await check('双向 HMAC 与标准 AES-GCM 互通并保留零值', async () => { const result = await secure(); await result.client.accept(encrypted(result.sessionKey, sample())); assert.equal(result.values[0].cpu.usage, 0); assert.equal(result.values[0].cpu.temperature, null); });
+  await check('双向保活使用会话密钥和独立标签，不触碰数据流计数', async () => {
+    const value = await secure(1); const ping = JSON.parse(B.text(value.client.ping()));
+    assert.equal(ping.type, 'ping'); assert.equal(ping.counter, 0);
+    assert.equal(ping.proof, crypto.createHmac('sha256', value.sessionKey).update('PD2-ping').update('0').digest('base64'));
+    await value.client.accept({ type: 'pong', counter: 0, proof: crypto.createHmac('sha256', value.sessionKey).update('PD2-pong').update('0').digest('base64') });
+    assert.equal(value.values.length, 0); await value.client.accept(encrypted(value.sessionKey, sample())); assert.equal(value.values.length, 1);
+  });
+  await check('拒绝篡改、重放和未发送过的保活响应，旧服务端不发送保活', async () => {
+    assert.equal((await secure()).client.ping(), null);
+    for (const kind of ['tamper', 'replay', 'unsent']) {
+      const value = await secure(1); value.client.ping();
+      const pong = { type: 'pong', counter: kind === 'unsent' ? 1 : 0, proof: B.base64(P.proof(value.sessionKey, 'PD2-pong', B.utf8(kind === 'unsent' ? '1' : '0'), new Uint8Array(0))) };
+      if (kind === 'tamper') pong.proof = B.base64(new Uint8Array(32));
+      if (kind === 'replay') await value.client.accept(pong);
+      await assert.rejects(value.client.accept(pong), error => error.fatal === true);
+    }
+  });
   await check('电脑身份不匹配时不发送认证证明', async () => { let sent = false; const client = new P.SecureClient(pairing, async () => key, () => { sent = true; }, () => {}); await assert.rejects(client.accept({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: '其他电脑', nonce: B.base64(key) })); assert.equal(sent, false); });
   await check('篡改密文、重放计数和更换随机前缀均被拒绝', async () => {
     for (const kind of ['tamper', 'replay', 'prefix']) { const result = await secure(); const first = encrypted(result.sessionKey, sample()); await result.client.accept(first);
