@@ -193,7 +193,16 @@
     if (previous) { context.fillStyle = color; context.beginPath(); context.arc(previous.x, previous.y, 2, 0, Math.PI * 2); context.fill(); }
   }
   let opener, activeSelect;
+  function prepareControls() {
+    document.querySelectorAll('#settings .field').forEach(field => field.classList.toggle('select-field', !!field.querySelector('select')));
+    document.querySelectorAll('.settings-tabs button').forEach(button => {
+      if (button.querySelector('.nav-label')) return;
+      const label = document.createElement('span'); label.className = 'nav-label'; label.textContent = button.textContent;
+      button.textContent = ''; button.appendChild(label);
+    });
+  }
   function refreshChoices() {
+    prepareControls();
     if (!native) return;
     document.querySelectorAll('#settings select').forEach(select => {
       if (!select.trigger) {
@@ -202,6 +211,10 @@
         button.className = 'choice';
         button.setAttribute('aria-controls', 'picker');
         button.setAttribute('aria-expanded', 'false');
+        const swatch = document.createElement('span'); swatch.className = 'choice-swatch hidden'; swatch.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span'); label.className = 'choice-label';
+        button.appendChild(swatch); button.appendChild(label);
+        select.triggerSwatch = swatch; select.triggerLabel = label;
         select.titleText = select.getAttribute('aria-label') || select.parentElement.firstChild.textContent.trim();
         select.parentElement.insertBefore(button, select);
         select.classList.add('hidden');
@@ -209,10 +222,12 @@
         button.addEventListener('click', () => activeSelect === select ? closePicker() : openPicker(select));
       }
       const option = select.options[select.selectedIndex];
-      select.trigger.textContent = option ? option.textContent : '请选择';
+      const valueText = option ? option.textContent : '请选择';
+      select.triggerLabel.textContent = valueText;
+      select.triggerSwatch.classList.toggle('hidden', !['dark','light','oled','mint','blue','amber'].includes(select.value));
       select.trigger.dataset.value = select.value;
       select.trigger.disabled = select.disabled;
-      select.trigger.setAttribute('aria-label', select.titleText + '，' + select.trigger.textContent);
+      select.trigger.setAttribute('aria-label', select.titleText + '，' + valueText);
     });
   }
   function closePicker(restore = true) {
@@ -230,10 +245,14 @@
     const menu = byId('picker');
     const below = panel.bottom - anchor.bottom - 10;
     const above = anchor.top - panel.top - 10;
-    menu.style.width = anchor.width + 'px';
+    // 触发控件按当前选项收窄，展开列表按最长选项保留空间，并约束在面板内部。
+    const available = Math.max(0, panel.width - 20);
+    menu.style.maxWidth = available + 'px'; menu.style.width = 'max-content';
+    const width = Math.min(available, Math.max(anchor.width, Math.min(160, available), menu.offsetWidth));
+    menu.style.width = width + 'px';
     const height = Math.min(196, byId('picker-options').scrollHeight + 2);
     const up = below < height && above > below;
-    menu.style.left = anchor.left + 'px';
+    menu.style.left = Math.max(panel.left + 10, Math.min(anchor.left, panel.right - width - 10)) + 'px';
     menu.style.maxHeight = Math.min(height, Math.max(0, up ? above : below)) + 'px';
     menu.style.top = (up ? anchor.top - menu.offsetHeight - 4 : anchor.bottom + 4) + 'px';
   }
@@ -440,6 +459,7 @@
     },true);
   }
   async function boot() {
+    prepareControls();
     if (native) {
       document.body.classList.add('mobile');
       const actions = byId('scan-button').parentElement;
@@ -462,7 +482,7 @@
       });
       byId('connection-button').setAttribute('aria-label', '查看连接状态与重连');
       const labels = ['连接电脑','卡片布局','外观主题','屏幕保护','关于屏脉'];
-      document.querySelectorAll('.settings-tabs button').forEach((el,i) => { el.textContent = labels[i]; });
+      document.querySelectorAll('.settings-tabs button').forEach((el,i) => { el.querySelector('.nav-label').textContent = labels[i]; });
     }
     const showAbout = location.hash === '#about';
     const showPairing = location.hash === '#connect';
@@ -582,7 +602,7 @@
       } });
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.4.0';
+    const bundledVersion = '1.4.1';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}

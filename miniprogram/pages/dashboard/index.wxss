@@ -64,3 +64,28 @@
 .screen.light{--accent:#08765e}.light .primary{color:white}.settings-nav-item.selected{box-shadow:inset 3px 0 var(--accent)}
 .screen{--bg:#090f19;--card:#121f30;--border:#25374c;--muted:#9aadc2}.screen.light{--bg:#edf2f7;--card:#fff;--border:#d5dfeb;--muted:#506379}.screen.oled{--bg:#000;--card:#080b10;--border:#1c2530}
 .settings-panel button,.privacy-panel button{min-height:44px}.settings-nav-item{min-height:44px}
+/* 网格和卡片背景保持居中，遮挡边缘的内容单独避让；弹层保持在安全区内。 */
+.screen{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);height:var(--window-height,100vh);padding-top:max(8px,var(--safe-top),var(--menu-top,0px));padding-right:12px;padding-bottom:max(8px,var(--safe-bottom));padding-left:12px}
+.header,.status-line,.footer{padding-left:max(0px,calc(var(--safe-left) - 4px));padding-right:max(0px,calc(var(--safe-right) - 4px))}
+.dashboard>.card:nth-child(3n+1){padding-left:max(10px,calc(var(--safe-left) - 4px))}
+.dashboard>.card:nth-child(3n){padding-right:max(10px,calc(var(--safe-right) - 4px))}
+.screen .overlay{padding-top:max(12px,var(--safe-top),var(--menu-top,0px));padding-right:calc(12px + var(--safe-right));padding-bottom:max(12px,var(--safe-bottom));padding-left:calc(12px + var(--safe-left))}
+/* 统一操作尺寸：按钮保留点击空间，背景表面在内部收窄。 */
+.screen button{position:relative;z-index:0;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;height:auto;min-height:44px;min-width:44px;width:auto;padding:6px 10px;line-height:1.4;background:transparent;border:0;border-radius:7px}
+.screen button.primary::before,.screen button.outline::before{content:'';position:absolute;top:6px;right:0;bottom:6px;left:0;z-index:-1;pointer-events:none;border:1px solid var(--border);border-radius:7px;background:transparent}
+.screen button.primary::before{background:var(--accent);border-color:transparent}
+.header{height:auto;min-height:44px}.header-actions button,.footer button{width:auto;flex:none}
+.footer{min-height:20px}.footer button{min-width:44px}
+.settings-heading button{min-width:44px;padding:6px 8px}
+.settings-nav{width:max-content;min-width:96px;max-width:40vw;padding:10px 12px;gap:0}
+.screen .settings-nav-item{justify-content:flex-start;width:100%;padding:0;text-align:left;background:transparent;box-shadow:none}
+.nav-label{display:inline-flex;align-items:center;min-height:32px;padding:0 8px;border-radius:6px;max-width:100%;line-height:1.4}
+.settings-nav-item.selected .nav-label{background:var(--bg);box-shadow:inset 2px 0 var(--accent)}
+.settings-brand{max-width:82px;white-space:normal;overflow-wrap:anywhere}
+.connection-actions{gap:0}.connection-actions button{margin-right:6px}.connection-actions button:last-child{margin-right:0}
+.segmented{justify-content:flex-start;flex-wrap:wrap;gap:0}.segmented label{flex:0 0 auto;min-height:44px;padding:6px 8px;margin-right:6px}.segmented label:last-child{margin-right:0}
+.welcome-actions{gap:0}.welcome-actions button{margin-right:12px}.welcome-actions button:last-child{margin-right:0}
+.screen button.discovered-device{width:100%}
+.network-reading{display:flex;align-items:baseline;gap:0}.network-reading .network-value{margin-right:4px}
+@media(max-height:360px){.card,.metric{padding:6px 8px}.card-header{line-height:12px}.metric-value{font-size:22px;margin-top:2px}.hardware{font-size:9px;line-height:10px;margin-top:2px}.trend{min-height:8px;margin:3px 0}.card-footer{font-size:8px;padding-top:3px;line-height:10px}.network .muted{font-size:8px;line-height:10px}.network-value{font-size:18px;margin:2px 0}}
+@media(max-height:310px){.metric-value{font-size:18px;margin-top:2px}.trend{min-height:8px;margin:2px 0}.card-footer{padding-top:2px;line-height:10px}.network{margin-top:2px}.network-value{font-size:18px;line-height:1;margin:2px 0}}

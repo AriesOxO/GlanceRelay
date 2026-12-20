@@ -68,7 +68,7 @@
   <div id="settings" class="modal-overlay hidden">
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="settings-header"><div><h2 id="settings-title">设置</h2><span class="settings-subtitle">调整连接与仪表盘</span></div><button id="close-settings" class="outline-button" aria-label="关闭设置">完成</button></div>
-      <nav class="settings-tabs" aria-label="设置分类"><button data-tab="connection" class="active">连接</button><button data-tab="cards">卡片</button><button data-tab="appearance">主题</button><button data-tab="protection">护屏</button><button data-tab="about">关于</button></nav>
+      <nav class="settings-tabs" aria-label="设置分类"><button data-tab="connection" class="active"><span class="nav-label">连接</span></button><button data-tab="cards"><span class="nav-label">卡片</span></button><button data-tab="appearance"><span class="nav-label">主题</span></button><button data-tab="protection"><span class="nav-label">护屏</span></button><button data-tab="about"><span class="nav-label">关于</span></button></nav>
       <div class="settings-body">
         <div id="tab-connection" class="tab-content">
           <div id="pairing-requests" class="pairing-requests hidden" aria-live="polite"></div>
@@ -93,7 +93,7 @@
         </div>
         <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
         <div id="tab-about" class="tab-content hidden">
-          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.4.0</span></div></div>
+          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.4.1</span></div></div>
           <div class="release-panel">
             <div class="update-row">
               <div><strong>版本更新</strong><span id="release-state" role="status">尚未检查</span></div>

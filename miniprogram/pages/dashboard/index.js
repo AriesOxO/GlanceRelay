@@ -7,12 +7,13 @@ const { ensureBluetooth, getBluetoothPermission } = require('../../lib/bluetooth
 const { call } = require('../../lib/transports');
 const { Discovery } = require('../../lib/discovery');
 const { PairingRequest } = require('../../lib/pairing-request');
+const { layout } = require('../../lib/layout');
 const pairingKey = 'glancerelay-pairing-v2'; const settingsKey = 'glancerelay-settings';
 Page({
   data: Object.assign({ state: 'offline', message: '请先配对电脑', name: '我的电脑', host: '', hasPairing: false, showSettings: false,
     settings: D.settings(), settingsTab: 'connection', showPairingInput: false, pairingInput: '', flipped: {}, showPrivacy: false, rest: false, dim: false, shift: '0px,0px',
     scanning: false, discoveredDevices: [], discoveryMessage: '发现电脑后可申请连接，二维码是快捷方式。', showPairingRequest: false, pairingRequestState: '', pairingRequestMessage: '', pairingRequestCode: '',
-    clock: '', updated: '尚未收到数据', screenStyle: '', headerStyle: '', bluetoothPermissionState: 'checking',
+    clock: '', updated: '尚未收到数据', screenStyle: '', headerStyle: '', settingsHeaderStyle: '', bluetoothPermissionState: 'checking',
     bluetoothPermissionTitle: '正在检查蓝牙权限', bluetoothPermissionMessage: '首次进入将自动申请，用于连接附近的电脑。', bluetoothPermissionAction: '', cardOptions: [
       { type: 'cpu', title: '处理器' }, { type: 'gpu', title: '显卡' }, { type: 'memory', title: '内存' },
       { type: 'network', title: '网络' }, { type: 'disks', title: '磁盘' }, { type: 'processes', title: '活跃进程' }] }, D.view(null)),
@@ -45,22 +46,19 @@ Page({
     this.connection.show(); this.applyScreen();
     clearInterval(this.ticker); this.tick(); this.ticker = setInterval(() => this.tick(), 1000);
   },
-  onReady() { this.pageReady = true; this.setData({}, () => { this.applyScreen(); this.drawCharts(); }); },
+  onReady() { this.pageReady = true; this.updateLayout(); this.setData({}, () => { this.applyScreen(); this.drawCharts(); }); },
   onHide() {
     this.foreground = false; clearInterval(this.ticker); this.connection.hide(); this.rejectPrivacy();
     this.discovery.stop(); this.pairingRequest.stop(); this.setData({ scanning: false, showPairingRequest: false });
     this.keepScreen.hide(this.pageReady);
   },
   onUnload() { this.unloaded = true; this.foreground = false; this.keepScreen.hide(this.pageReady); clearInterval(this.ticker); this.connection.stop(); this.discovery.stop(); this.pairingRequest.stop(); this.rejectPrivacy(); if (wx.offNeedPrivacyAuthorization) wx.offNeedPrivacyAuthorization(this.privacyHandler); },
-  onResize() { this.updateLayout(); this.drawCharts(); },
-  updateLayout() {
-    if (!wx.getWindowInfo || !wx.getMenuButtonBoundingClientRect) return;
-    try {
-      const info = wx.getWindowInfo(); const menu = wx.getMenuButtonBoundingClientRect();
-      const top = Math.max(6, Math.min(32, menu.top - (info.screenTop || 0)));
-      const right = Math.max(0, Math.min(160, info.windowWidth - menu.left + 4));
-      this.setData({ screenStyle: 'padding-top:' + top + 'px', headerStyle: 'padding-right:' + right + 'px' }, () => this.drawCharts());
-    } catch (_) { }
+  onResize(event) { this.updateLayout(event && event.size); },
+  updateLayout(size) {
+    let info = {}; let menu;
+    try { if (wx.getWindowInfo) info = wx.getWindowInfo() || {}; } catch (_) { }
+    try { if (wx.getMenuButtonBoundingClientRect) menu = wx.getMenuButtonBoundingClientRect(); } catch (_) { }
+    this.setData(layout(info, menu, size), () => this.drawCharts());
   },
   tick() {
     const now = Date.now(); const date = new Date(now); const old = C.stale(this.receivedAt, now);

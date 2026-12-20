@@ -60,6 +60,12 @@ jobs:
         run: node tests/miniprogram-discovery.test.cjs
       - name: 验证小程序屏幕常亮生命周期
         run: node tests/miniprogram-screen.test.cjs
+      - name: 验证小程序横屏安全区
+        run: node tests/miniprogram-layout.test.cjs
+      - name: 验证小程序横屏界面
+        run: node tests/miniprogram-ui.cjs
+      - name: 验证各端控件与手机布局
+        run: node tests/controls-layout.test.cjs
 
   build:
     needs: scope

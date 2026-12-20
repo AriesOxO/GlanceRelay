@@ -33,7 +33,10 @@ function runtime(modules, template, pageSource) {
     authorize(options) { this.authorizationRequests++; this.authSetting[options.scope] = true; options.success({}); },
     openSetting(options) { this.settingsOpened++; this.authSetting['scope.bluetooth'] = true; options.success({ authSetting: this.authSetting }); },
     getStorageSync: name => saved.get(name), setStorageSync: (name, value) => saved.set(name, value), removeStorageSync: name => saved.delete(name),
-    setKeepScreenOn() {}, getWindowInfo: () => ({ pixelRatio: devicePixelRatio }), showToast: options => { window.lastToast = options.title; },
+    setKeepScreenOn() {}, getWindowInfo: () => Object.assign({ pixelRatio: devicePixelRatio, windowWidth: innerWidth, windowHeight: innerHeight,
+      screenWidth: innerWidth, screenHeight: innerHeight, screenTop: 0 }, api.windowInfo),
+    getMenuButtonBoundingClientRect: () => ({ left: innerWidth - 102, right: innerWidth - 12, top: 8, bottom: 40, width: 90, height: 32 }),
+    showToast: options => { window.lastToast = options.title; },
     showModal: options => options.success({ confirm: true }), scanCode: options => { api.scanRequests++; options.success({ result: JSON.stringify(pairing) }); },
     createUDPSocket() {
       let handler,closed=false;
@@ -120,10 +123,14 @@ function runtime(modules, template, pageSource) {
     for (const [name, value] of Object.entries(patch)) { const parts = name.split('.'); let target = this.data; for (const part of parts.slice(0, -1)) target = target[part]; target[parts[parts.length - 1]] = value; }
     render(); if (callback) callback();
   } }); window.previewPage = page; window.previewAPI = api; page.onLoad(); page.onShow(); page.onReady();
+  window.addEventListener('resize', () => page.onResize({ size: { windowWidth: innerWidth, windowHeight: innerHeight } }));
+}
+function createPreviewHtml() {
+  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>屏脉小程序横屏模拟预览</title><style>body{margin:0}#app{background:#0b111b}button,input,textarea{font:inherit}button{border:0}.settings-content,.card-scroll{overflow:auto}input[type=radio]{width:16px;height:16px}input[type=checkbox]{width:24px;height:24px}</style><style>' + style + '</style><body><div id="app"></div><script>(' + runtime.toString() + ')(' + [modules, template, pageSource].map(value => JSON.stringify(value)).join(',') + ')</script></body></html>';
 }
 async function main() {
   const output = path.join(root, 'artifacts/miniprogram-preview.html');
-  const html = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>屏脉小程序横屏模拟预览</title><style>body{margin:0}#app{background:#0b111b}button,input,textarea{font:inherit}button{border:0}.settings-content,.card-scroll{overflow:auto}input[type=radio]{width:16px;height:16px}input[type=checkbox]{width:24px;height:24px}</style><style>' + style + '</style><body><div id="app"></div><script>(' + runtime.toString() + ')(' + [modules, template, pageSource].map(value => JSON.stringify(value)).join(',') + ')</script></body></html>';
+  const html = createPreviewHtml();
   fs.mkdirSync(path.dirname(output), { recursive: true }); fs.writeFileSync(output, html);
   const browser = await chromium.launch({ headless: true }); let passed = 0;
   function check(value, name) { if (!value) throw new Error(name); passed++; console.log('通过：' + name); }
@@ -155,9 +162,57 @@ async function main() {
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), width + ' × ' + height + ' 无横向溢出');
       if (width > height) check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.querySelectorAll('.card').length === 6), '横屏六张卡片在一屏内完整展示');
       check(await page.locator('.disk-list').evaluate(node => node.scrollHeight > node.clientHeight && node.getBoundingClientRect().bottom <= innerHeight), '十二个磁盘在卡片内滚动');
+      check(await page.locator('.card').evaluateAll(nodes => nodes.every(card => {
+        const box = card.getBoundingClientRect();
+        return Array.from(card.querySelectorAll('.card-header,.card-footer,.trend,.network-reading')).every(node => {
+          const inner = node.getBoundingClientRect(); return inner.top >= box.top - 1 && inner.bottom <= box.bottom + 1;
+        });
+      })), '卡片中的标题、曲线和读数保持在卡片边界内');
       await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-' + width + 'x' + height + '.png'), fullPage: true });
     }
     await page.setViewportSize({ width: 844, height: 390 });
+    for (const [name, safeArea] of [
+      ['竖屏坐标的灵动岛', { left: 0, right: 390, top: 62, bottom: 810 }],
+      ['左侧灵动岛', { left: 62, right: 844, top: 0, bottom: 369 }],
+      ['右侧灵动岛', { left: 0, right: 782, top: 0, bottom: 369 }]
+    ]) {
+      await page.evaluate(safeArea => { window.previewAPI.windowInfo = { safeArea }; window.previewPage.onResize({ size: { windowWidth: innerWidth, windowHeight: innerHeight } }); }, safeArea);
+      const bounds = await page.evaluate(() => document.querySelector('.monitor').getBoundingClientRect().toJSON());
+      const left = safeArea.right <= 390 ? 62 : safeArea.left;
+      const right = safeArea.right <= 390 ? 62 : 844 - safeArea.right;
+      check(Math.abs(bounds.width - 820) <= 1, name + '：保持完整卡片网格宽度');
+      check(Math.abs(bounds.x + bounds.width / 2 - 422) <= 3, name + '：仪表盘保持水平居中');
+      // 网格保持位置，只有遮挡边缘的卡片内部增加缩进；包括屏幕保护平移与取整的 3px 余量。
+      check(await page.locator('.card').evaluateAll((nodes, safe) => nodes.every(node => {
+        const box = node.getBoundingClientRect(); const style = getComputedStyle(node);
+        return box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) >= safe.left + 5 &&
+          box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) <= 844 - safe.right - 5;
+      }), { left, right }), name + '：卡片内部内容自动避让遮挡区');
+      // 模拟时钟每秒重建 DOM，同步选择和测量当前卡片，避免读取已脱离页面的旧节点。
+      const cardMeasure = await page.evaluate(() => {
+        const node = document.querySelector('.cpu');
+        return { width: node.getBoundingClientRect().width, connected: node.isConnected };
+      });
+      check(Math.abs(cardMeasure.width - (bounds.width - 16) / 3) <= 1,
+        name + '：卡片继续按原有三列网格分配宽度 ' + JSON.stringify(cardMeasure));
+      check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && Array.from(document.querySelectorAll('.card')).every(node => {
+        const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight;
+      })), name + '：六张卡片保持一屏展示');
+      await page.getByRole('button', { name: '设置', exact: true }).click();
+      const panel = await page.evaluate(() => document.querySelector('.settings-panel').getBoundingClientRect().toJSON());
+      check(panel.x >= left + 12 && panel.x + panel.width <= 844 - right - 12, name + '：设置弹层避让安全区');
+      check(await page.getByRole('button', { name: '完成', exact: true }).evaluate(node => node.getBoundingClientRect().right <= innerWidth - 106), name + '：完成按钮避让微信胶囊');
+      await page.getByRole('button', { name: '完成', exact: true }).click();
+      for (const overlay of ['showPairingRequest', 'showPrivacy']) {
+        await page.evaluate(key => window.previewPage.setData({ [key]: true }), overlay);
+        const dialog = await page.evaluate(() => document.querySelector('.privacy-panel').getBoundingClientRect().toJSON());
+        check(dialog.x >= left + 12 && dialog.x + dialog.width <= 844 - right - 12 && dialog.y >= 0 && dialog.y + dialog.height <= 390,
+          name + '：' + (overlay === 'showPrivacy' ? '隐私' : '配对申请') + '弹层避让安全区');
+        await page.evaluate(key => window.previewPage.setData({ [key]: false }), overlay);
+      }
+      await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-safe-area-' + (safeArea.right <= 390 ? 'portrait' : left ? 'left' : 'right') + '.png'), fullPage: true });
+    }
+    await page.evaluate(() => { delete window.previewAPI.windowInfo; window.previewPage.onResize(); });
     await page.locator('.cpu').click(); check(await page.locator('.cpu .details').isVisible(), '卡片翻转查看详情');
     await page.getByRole('button', { name: '设置', exact: true }).click();
     check(await page.locator('.settings-panel').isVisible(), '设置入口可操作');
@@ -203,4 +258,5 @@ async function main() {
     console.log('小程序界面模拟验证完成：' + passed + ' 项。');
   } finally { await browser.close(); }
 }
-main().catch(error => { console.error('小程序界面模拟验证失败：' + error.message); process.exitCode = 1; });
+module.exports = { createPreviewHtml };
+if (require.main === module) main().catch(error => { console.error('小程序界面模拟验证失败：' + error.message); process.exitCode = 1; });

@@ -25,8 +25,8 @@
         </view>
       </block>
       <view wx:if="{{settings.visible.network}}" class="card"><view class="card-header"><text class="card-title">网络吞吐</text><text class="muted">实时</text></view>
-        <view class="network"><view><text class="muted">↓ 下载</text><text class="network-value">{{download.value}}</text><text class="muted">{{download.unit}}</text></view>
-          <view><text class="muted">↑ 上传</text><text class="network-value">{{upload.value}}</text><text class="muted">{{upload.unit}}</text></view></view>
+      <view class="network"><view><text class="muted">↓ 下载</text><view class="network-reading"><text class="network-value">{{download.value}}</text><text class="muted">{{download.unit}}</text></view></view>
+          <view><text class="muted">↑ 上传</text><view class="network-reading"><text class="network-value">{{upload.value}}</text><text class="muted">{{upload.unit}}</text></view></view></view>
       </view>
       <view wx:if="{{settings.visible.disks}}" class="card"><text class="card-title">磁盘容量</text>
         <scroll-view scroll-y class="card-scroll disk-list"><view wx:for="{{disks}}" wx:key="name" class="disk"><view class="disk-label"><text>{{item.name}}</text><text class="muted">{{item.used}} / {{item.total}} GiB</text></view><view class="disk-bar"><view style="width:{{item.ratio}}%" class="disk-fill"></view></view></view>
@@ -41,12 +41,12 @@
     <view class="footer"><text>电脑本地采集 · 每秒更新</text><button wx:if="{{hasPairing && !showSettings}}" class="text-button small" bindtap="reconnect">重新连接</button></view>
   </view>
   <view wx:if="{{showSettings}}" class="overlay settings-overlay"><view class="settings-panel">
-    <view class="settings-heading" style="{{headerStyle}}"><view><text class="settings-title">设置</text><text class="settings-subtitle">调整连接与仪表盘</text></view><button class="outline small" bindtap="closeSettings">完成</button></view>
+    <view class="settings-heading" style="{{settingsHeaderStyle}}"><view><text class="settings-title">设置</text><text class="settings-subtitle">调整连接与仪表盘</text></view><button class="outline small" bindtap="closeSettings">完成</button></view>
     <view class="settings-body">
       <view class="settings-nav">
-        <button class="settings-nav-item {{settingsTab === 'connection' ? 'selected' : ''}}" data-tab="connection" bindtap="selectSettingsTab">连接电脑</button>
-        <button class="settings-nav-item {{settingsTab === 'display' ? 'selected' : ''}}" data-tab="display" bindtap="selectSettingsTab">显示偏好</button>
-        <button class="settings-nav-item {{settingsTab === 'privacy' ? 'selected' : ''}}" data-tab="privacy" bindtap="selectSettingsTab">关于与隐私</button>
+        <button class="settings-nav-item {{settingsTab === 'connection' ? 'selected' : ''}}" data-tab="connection" bindtap="selectSettingsTab"><text class="nav-label">连接电脑</text></button>
+        <button class="settings-nav-item {{settingsTab === 'display' ? 'selected' : ''}}" data-tab="display" bindtap="selectSettingsTab"><text class="nav-label">显示偏好</text></button>
+        <button class="settings-nav-item {{settingsTab === 'privacy' ? 'selected' : ''}}" data-tab="privacy" bindtap="selectSettingsTab"><text class="nav-label">关于与隐私</text></button>
         <text class="settings-brand">屏脉 / GLANCERELAY</text>
       </view>
       <scroll-view scroll-y class="settings-content">

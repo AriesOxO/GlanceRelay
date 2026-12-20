@@ -1,7 +1,7 @@
 {
   "name": "glancerelay-verification",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.4.1",
   "releasePlatforms": [
     "windows",
     "android",
@@ -11,6 +11,7 @@
     "test": "node tests/core.test.cjs",
     "test:browser": "node tests/browser.test.cjs",
     "test:phone": "node tests/phone.test.cjs",
+    "test:controls": "node tests/controls-layout.test.cjs",
     "test:mac": "python3 tests/macos.test.py",
     "test:mac:browser": "node tests/macos-browser.test.cjs",
     "build:mini": "node scripts/Build-MiniProgram.cjs",

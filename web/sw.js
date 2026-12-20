@@ -1,8 +1,9 @@
 'use strict';
-const version = 'pulsedesk-ui-1.4.0-mit';
+const version = 'pulsedesk-ui-1.4.1';
+const cacheVersion = version + '-controls-20261221-mit';
 const assets = ['/', '/style.css', '/core.js', '/features.js', '/protection.js', '/pairing.js', '/app.js', '/manifest.webmanifest', '/icon.svg'];
-self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(assets)).then(() => self.skipWaiting())));
-self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== version).map(key => caches.delete(key)))).then(() => self.clients.claim())));
+self.addEventListener('install', event => event.waitUntil(caches.open(cacheVersion).then(cache => cache.addAll(assets)).then(() => self.skipWaiting())));
+self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== cacheVersion).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;

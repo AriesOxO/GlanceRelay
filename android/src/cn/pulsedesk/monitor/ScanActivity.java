@@ -108,13 +108,13 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
         focus.setTextColor(0xff54e3be);
         styleButton(focus, density);
         focus.setOnClickListener(v -> focus(preview.getWidth()/2f, preview.getHeight()/2f));
-        column.addView(focus, new android.widget.LinearLayout.LayoutParams(-1, Math.round(48*density)));
+        column.addView(focus, new android.widget.LinearLayout.LayoutParams(-2, -2));
         Button cancel = new Button(this);
         cancel.setText("返回连接方式");
         cancel.setTextColor(0xff54e3be);
         styleButton(cancel, density);
         cancel.setOnClickListener(v -> finish());
-        column.addView(cancel, new android.widget.LinearLayout.LayoutParams(-1, Math.round(48*density)));
+        column.addView(cancel, new android.widget.LinearLayout.LayoutParams(-2, -2));
         setContentView(panel);
         getWindow().setLayout(width, height);
         preview.setOnTouchListener((v, event) -> {
@@ -193,7 +193,13 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback {
     private void styleButton(Button button, float density) {
         android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
         background.setColor(0xff111b28); background.setCornerRadius(10*density); background.setStroke(Math.max(1,Math.round(density)),0xff233043);
-        button.setBackground(background); button.setAllCaps(false); button.setTextSize(14);
+        int vertical = Math.round(6*density), horizontal = Math.round(10*density), target = Math.round(44*density);
+        // 背景小于点击区域，按钮按文字宽度布局，并允许系统大字号自然增高。
+        button.setBackground(new android.graphics.drawable.InsetDrawable(background, 0, vertical, 0, vertical));
+        button.setPadding(horizontal, vertical, horizontal, vertical);
+        button.setMinWidth(target); button.setMinimumWidth(target);
+        button.setMinHeight(target); button.setMinimumHeight(target);
+        button.setAllCaps(false); button.setTextSize(14);
     }
     private void focus(float x, float y) {
         if (camera == null || !previewActive || finished || focusing) return;

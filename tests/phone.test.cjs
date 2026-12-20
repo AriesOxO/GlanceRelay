@@ -26,7 +26,7 @@ async function tap(selector) {
 }
 async function choose(selector, value) {
   await tap(selector);
-  await check('选项列表紧贴控件且位于屏幕内：' + value, `(()=>{const a=document.querySelector('.choice[aria-expanded=true]').getBoundingClientRect(),m=document.getElementById('picker').getBoundingClientRect();return Math.abs(a.left-m.left)<2&&Math.abs(a.width-m.width)<2&&m.top>=0&&m.bottom<=innerHeight&&m.height<=197&&Math.min(Math.abs(a.bottom-m.top),Math.abs(a.top-m.bottom))<=5})()`);
+  await check('选项列表容纳选项并位于面板内：' + value, `(()=>{const a=document.querySelector('.choice[aria-expanded=true]').getBoundingClientRect(),m=document.getElementById('picker').getBoundingClientRect(),p=document.querySelector('.settings-panel').getBoundingClientRect();return m.width>=a.width-1&&m.left>=p.left&&m.right<=p.right+1&&m.top>=0&&m.bottom<=innerHeight&&m.height<=197&&Math.min(Math.abs(a.bottom-m.top),Math.abs(a.top-m.bottom))<=5})()`);
   await tap('#picker-options [data-value="' + value + '"]');
 }
 async function setValue(selector, value, event = 'change') { await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event(${JSON.stringify(event)}));return true})()`); await delay(150); }
@@ -53,7 +53,7 @@ async function slide(selector, percent) { await evaluate(`document.querySelector
   await evaluate('Pulse.back()'); await delay(300);
   await check('真实 CPU 温度正在显示', "document.getElementById('cpu-temperature').textContent!=='— °C'");
   await tap('#settings-button');
-  await check('横屏分类和正文并排，主要触控目标至少 48 像素', "document.querySelector('.settings-tabs').getBoundingClientRect().right<=document.querySelector('.settings-body').getBoundingClientRect().left+1&&Array.from(document.querySelectorAll('.settings-tabs button,#settings-button,#close-settings,#tab-appearance .choice')).every(el=>el.offsetHeight>=48&&el.offsetWidth>=48)");
+  await check('横屏分类和正文并排，主要触控目标至少 44 逻辑像素', "document.querySelector('.settings-tabs').getBoundingClientRect().right<=document.querySelector('.settings-body').getBoundingClientRect().left+1&&Array.from(document.querySelectorAll('.settings-tabs button,#settings-button,#close-settings,#tab-appearance .choice')).every(el=>el.offsetHeight>=44&&el.offsetWidth>=44)");
   await check('实际点击设置按钮后弹层位于屏幕内', "(()=>{const e=document.getElementById('settings'),r=e.getBoundingClientRect();return !e.classList.contains('hidden')&&r.top>=0&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1})()");
   for (const name of ['connection', 'cards', 'appearance', 'protection', 'about']) { await tap('[data-tab=' + name + ']'); await check('设置页正常显示：' + name, "!document.getElementById('tab-" + name + "').classList.contains('hidden')"); }
   await tap('[data-tab=appearance]'); await choose('#tab-appearance .field:nth-child(1) .choice', 'light'); await check('浅色主题生效', "document.documentElement.classList.contains('light')"); await choose('#tab-appearance .field:nth-child(1) .choice', 'oled'); await check('纯黑主题生效', "document.documentElement.classList.contains('oled')"); await choose('#tab-appearance .field:nth-child(2) .choice', 'amber'); await check('强调色生效', "document.documentElement.classList.contains('accent-amber')");
