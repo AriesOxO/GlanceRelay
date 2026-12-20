@@ -16,7 +16,7 @@
     "build:mini": "node scripts/Build-MiniProgram.cjs",
     "test:mini": "node tests/miniprogram.test.cjs"
   },
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "devDependencies": {
     "@noble/ciphers": "1.3.0",
     "@noble/curves": "1.9.7",

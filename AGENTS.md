@@ -37,4 +37,4 @@ Use concise Chinese, action-oriented subjects, matching Git history; Conventiona
 
 ## Security & Configuration Tips
 
-Keep pairing keys, certificates, signing materials, and private configuration out of commits and reports. Preserve third-party notices and GPL-3.0-only licensing. Read `CONTRIBUTING.md` before contributing.
+Keep pairing keys, certificates, signing materials, and private configuration out of commits and reports. Preserve third-party notices and MIT licensing for project-owned code. Read `CONTRIBUTING.md` before contributing.

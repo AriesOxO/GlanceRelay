@@ -13,7 +13,7 @@
   <String Id="HelpHeader" Value="安装命令说明" />
   <String Id="HelpText" Value="/install 安装；/repair 修复；/uninstall 卸载；/layout [目录] 提取完整安装文件。&#xA;/passive 精简界面；/quiet 无界面。&#xA;/norestart 不自动重启；/log [文件] 指定日志。&#xA;缺少运行时将显示依赖确认窗口；完全静默部署前请准备好运行环境。" />
   <String Id="HelpCloseButton" Value="关闭" />
-  <String Id="InstallLicenseLinkText" Value="[WixBundleName] &lt;a href=&quot;#&quot;&gt;GPL-3.0-only 许可原文&lt;/a&gt;。" />
+  <String Id="InstallLicenseLinkText" Value="[WixBundleName] &lt;a href=&quot;#&quot;&gt;MIT 许可原文&lt;/a&gt;。" />
   <String Id="InstallAcceptCheckbox" Value="我已阅读许可说明" />
   <String Id="InstallOptionsButton" Value="安装位置" />
   <String Id="InstallInstallButton" Value="开始安装" />

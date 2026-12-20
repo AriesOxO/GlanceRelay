@@ -9,7 +9,7 @@ async function main() {
     minify: true, legalComments: 'inline' });
   const licenses = path.join(root, 'miniprogram/licenses'); fs.mkdirSync(licenses, { recursive: true });
   for (const library of ['ciphers', 'hashes', 'curves']) fs.copyFileSync(path.join(root, 'node_modules/@noble', library, 'LICENSE'), path.join(licenses, 'noble-' + library + '-MIT.txt'));
-  fs.copyFileSync(path.join(root, 'LICENSE.md'), path.join(licenses, 'GlanceRelay-GPL-3.0.md'));
+  fs.copyFileSync(path.join(root, 'LICENSE.md'), path.join(licenses, 'GlanceRelay-MIT.md'));
   const output = path.join(root, 'artifacts/miniprogram-candidate'); fs.mkdirSync(output, { recursive: true });
   const miniOutput = path.join(output, 'miniprogram');
   if (path.relative(root, miniOutput) !== path.join('artifacts', 'miniprogram-candidate', 'miniprogram')) throw new Error('候选目录超出构建范围');

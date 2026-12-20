@@ -6,6 +6,8 @@ Turn an Android phone into a live second screen for a Windows PC. GlanceRelay sh
 
 ![GlanceRelay dashboard](dashboard.png)
 
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO community](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
+
 ## Download
 
 All supported applications use **v1.4.0**. macOS: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.4.0/GlanceRelay-1.4.0-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.4.0/GlanceRelay-1.4.0-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.4.0/GlanceRelay-1.4.0-SHA256SUMS.txt).
@@ -71,4 +73,6 @@ The script verifies the pinned .NET SDK and bundles the runtime into each `artif
 
 ## License
 
-GlanceRelay source code is licensed under [GPL-3.0-only](LICENSE.md). Third-party components retain their own licenses in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+© 2026 AriesOxO. GlanceRelay source code is licensed under the [MIT License](LICENSE.md). Use, modification, commercial use and redistribution are permitted provided the copyright and permission notices are retained. The software is provided without warranty. Third-party components retain their own licenses in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+GlanceRelay supports the [LINUX DO community](https://linux.do/) and its spirit of open exchange.

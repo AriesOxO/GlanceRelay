@@ -37,7 +37,7 @@ def build_helper():
                         '/out:'+str(out/target), '/win32icon:'+str(root/'desktop/GlanceRelay.ico'),
                         '/r:System.Windows.Forms.dll', '/r:System.Web.Extensions.dll', root/'installer'/source], check=True)
     license_text = ("屏脉 GlanceRelay © 2026 AriesOxO\n"
-                    "自有代码采用 GPL-3.0-only。第三方组件保留各自许可。\n"
+                    "自有代码采用 MIT 许可证。第三方组件保留各自许可。\n"
                     "源码 https://github.com/AriesOxO/GlanceRelay\n\n"
                     + (root/'LICENSE.md').read_text(encoding='utf-8'))
     def rtf_character(char):
@@ -130,7 +130,7 @@ def build(lite, folder):
     bundle = child(doc,'Bundle',Name=name,Manufacturer='AriesOxO',Version=version,
                    IconSourceFile=str(root/'desktop/GlanceRelay.ico'),UpgradeCode='6C53D67F-CF24-47FA-9340-F0CD82E169A2')
     child(child(bundle,'BootstrapperApplication'),'{'+bal+'}WixStandardBootstrapperApplication',
-          Theme='hyperlinkLicense',LicenseUrl='https://www.gnu.org/licenses/gpl-3.0.html',LocalizationFile=str(root/'installer/Bootstrapper.zh-CN.wxl'))
+          Theme='hyperlinkLicense',LicenseUrl='https://opensource.org/license/mit/',LocalizationFile=str(root/'installer/Bootstrapper.zh-CN.wxl'))
     child(bundle,'Variable',Name='InstallFolder',Type='formatted',Value='[ProgramFiles64Folder]GlanceRelay',
           **{'{'+bal+'}Overridable':'yes'})
     chain = child(bundle,'Chain')

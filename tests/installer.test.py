@@ -107,9 +107,9 @@ def verify(lite, folder):
         dialogs = {row[0] for row in query(database, 'SELECT `Dialog` FROM `Dialog`', 1)}
         agreement = query(database, "SELECT `Text` FROM `Control` WHERE `Dialog_` = 'LicenseAgreementDlg' AND `Type` = 'ScrollableText'", 1)
         require(agreement and all(term in agreement[0][0] for term in
-                ('GPL-3.0-only', 'GNU GENERAL PUBLIC LICENSE', 'END OF TERMS AND CONDITIONS')),
-                'MSI 许可页面缺少 GPL 第 3 版声明或条款')
-        require({'LICENSE.md', 'GPL-3.0.txt', 'THIRD_PARTY_NOTICES.md'} <= files, 'MSI 缺少许可文件')
+                ('MIT', 'MIT License', 'Copyright (c) 2026 AriesOxO', 'Permission is hereby granted, free of charge', 'THE SOFTWARE IS PROVIDED')),
+                'MSI 许可页面缺少 MIT 声明或条款')
+        require({'LICENSE.md', 'MIT.txt', 'THIRD_PARTY_NOTICES.md'} <= files, 'MSI 缺少许可文件')
         require({'WelcomeDlg', 'InstallDirDlg', 'BrowseDlg', 'VerifyReadyDlg', 'ExitDialog'} <= dialogs,
                 'MSI 缺少目录选择、确认或完成向导')
         events = query(database, "SELECT `Event`, `Argument` FROM `ControlEvent` WHERE `Dialog_` = 'InstallDirDlg'", 2)
@@ -194,8 +194,8 @@ def verify(lite, folder):
     variable = manifest.find('./{*}Variable[@Id="InstallFolder"]')
     require(variable is not None and variable.get('Value') == '[ProgramFiles64Folder]GlanceRelay', 'EXE 缺少可选择的安装目录变量')
     ba = xml.parse(unpacked / 'ba/BootstrapperApplicationData.xml')
-    require('https://www.gnu.org/licenses/gpl-3.0.html' in xml.tostring(ba.getroot(), encoding='unicode'),
-            'EXE 缺少 GNU 官方许可链接')
+    require('https://opensource.org/license/mit/' in xml.tostring(ba.getroot(), encoding='unicode'),
+            'EXE 缺少 MIT 许可链接')
     options = ba.find('.//{*}WixStdbaOptions')
     require(options is None or options.get('SuppressOptionsUI') != '1', 'EXE 隐藏了安装位置选择入口')
     theme = xml.parse(unpacked / 'ba/thm.xml')

@@ -8,7 +8,7 @@
 
 ![屏脉 Android 横屏仪表盘，显示处理器、显卡、内存、网络吞吐、磁盘容量和活跃进程](dashboard.png)
 
-[![全平台构建](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml/badge.svg)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![许可](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE.md)
+[![全平台构建](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml/badge.svg)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![许可](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO 社区](https://img.shields.io/badge/社区-LINUX%20DO-orange)](https://linux.do/)
 
 ## 首次配对
 
@@ -141,6 +141,8 @@ python -X utf8 tests/installer-installed.test.py --exe
 
 ## 参与开发
 
-© 2026 AriesOxO。屏脉 GlanceRelay 的自有代码按 [GNU 通用公共许可证第 3 版](LICENSE.md)（`GPL-3.0-only`）授权。允许使用、修改、商业使用和再分发，在适用法律允许的范围内不提供担保。分发受该协议覆盖的二进制文件时，须按第 6 条提供完整对应源码，包括所需构建和安装脚本。
+© 2026 AriesOxO。屏脉 GlanceRelay 的自有代码按 [MIT 许可证](LICENSE.md)授权。允许使用、修改、商业使用和再分发，须保留版权声明和许可声明；在适用法律允许的范围内不提供担保。第三方组件保留各自的版权及许可。
+
+本项目认可并支持 [LINUX DO 社区](https://linux.do/)，感谢社区的交流与分享。
 
 [项目源码](https://github.com/AriesOxO/GlanceRelay) · [贡献指南](CONTRIBUTING.md) · [第三方组件及其独立许可](THIRD_PARTY_NOTICES.md)
