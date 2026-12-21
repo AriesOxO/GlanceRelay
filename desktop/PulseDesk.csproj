@@ -12,7 +12,7 @@
     <Company>AriesOxO</Company>
     <Copyright>© 2026 AriesOxO</Copyright>
     <AssemblyName>PulseDesk</AssemblyName>
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>

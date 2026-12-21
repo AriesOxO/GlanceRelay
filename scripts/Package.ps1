@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskVersion = (Get-Content -Raw (Join-Path $taskRoot 'package.json') | ConvertFrom-Json).version
 & (Join-Path $PSScriptRoot 'Build-Desktop.ps1') -FrameworkDependent
@@ -25,7 +25,7 @@ foreach($taskScript in Get-ChildItem -LiteralPath (Join-Path $taskRelease 'scrip
     $taskSource = [IO.File]::ReadAllText($taskScript.FullName)
     [IO.File]::WriteAllText($taskScript.FullName,$taskSource,[Text.UTF8Encoding]::new($true))
 }
-$taskCommand = '@echo off' + "`r`n" + 'powershell.exe -NoProfile -File "%~dp0scripts\Install-Desktop.ps1"' + "`r`n" + 'if errorlevel 1 pause' + "`r`n"
+$taskCommand = '@echo off' + "`r`n" + 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Install-Desktop.ps1"' + "`r`n" + 'if errorlevel 1 pause' + "`r`n"
 [IO.File]::WriteAllText((Join-Path $taskRelease '安装并启动电脑端.cmd'),$taskCommand,[Text.Encoding]::ASCII)
 $taskZip = Join-Path $taskRoot ('artifacts\GlanceRelay-' + $taskVersion + '-bundle.zip')
 & python -X utf8 (Join-Path $PSScriptRoot 'archive.py') $taskRelease $taskZip

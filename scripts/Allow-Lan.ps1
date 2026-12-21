@@ -1,4 +1,4 @@
-param([string]$Program)
+﻿param([string]$Program)
 $ErrorActionPreference = 'Stop'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw '配置防火墙需要管理员权限，请在管理员 PowerShell 中运行本脚本' }
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path

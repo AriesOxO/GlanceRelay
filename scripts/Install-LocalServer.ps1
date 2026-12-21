@@ -101,8 +101,13 @@ try {
     $taskDeadline = (Get-Date).AddSeconds(40)
     $taskHealthy = $false
     do {
-        if ($taskStarted.HasExited) { throw '新服务端启动后退出' }
-        try { $taskHealth = Invoke-RestMethod -Uri 'http://127.0.0.1:47630/api/health' -TimeoutSec 2; $taskHealthy = $taskHealth.version -eq $taskManifest.version } catch { }
+        $taskStarted.Refresh()
+        if ($taskStarted.HasExited) { throw ('新服务端启动后退出，退出码：' + $taskStarted.ExitCode) }
+        try {
+            $taskHealth = Invoke-RestMethod -Uri 'http://127.0.0.1:47630/api/health' -TimeoutSec 2
+            $taskListener = Get-NetTCPConnection -LocalPort 47630 -State Listen -ErrorAction Stop | Where-Object { $_.OwningProcess -eq $taskStarted.Id }
+            $taskHealthy = $taskListener -and $taskHealth.version -eq $taskManifest.version
+        } catch { }
         if (!$taskHealthy) { Start-Sleep -Milliseconds 500 }
     } while (!$taskHealthy -and (Get-Date) -lt $taskDeadline)
     if (!$taskHealthy) { throw '新服务端健康检查超时' }

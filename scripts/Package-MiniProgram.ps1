@@ -1,4 +1,4 @@
-param([switch]$IncludeDesktop)
+﻿param([switch]$IncludeDesktop)
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Push-Location $taskRoot

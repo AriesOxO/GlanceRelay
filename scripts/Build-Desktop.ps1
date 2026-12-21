@@ -1,4 +1,4 @@
-param([switch]$FrameworkDependent)
+﻿param([switch]$FrameworkDependent)
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'Prepare-UsbTools.ps1')
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path

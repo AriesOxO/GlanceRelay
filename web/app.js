@@ -602,7 +602,7 @@
       } });
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.4.1';
+    const bundledVersion = '1.4.2';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}

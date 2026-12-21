@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskManifest = Get-Content -LiteralPath (Join-Path $taskRoot 'installer\PawnIO.json') -Raw | ConvertFrom-Json
 $taskInstaller = Join-Path $taskRoot '.tools\PawnIO_setup.exe'

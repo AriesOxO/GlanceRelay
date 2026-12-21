@@ -93,6 +93,10 @@ jobs:
         run: ./.tools/dotnet/dotnet.exe run --project tests/SelfTests.csproj -c Release
       - name: 验证 BLE 启动与认证分片
         run: ./.tools/dotnet/dotnet.exe run --project tests/BleStartupTests.csproj -c Release
+      - name: 验证 BLE 子进程故障与取消
+        run: ./.tools/dotnet/dotnet.exe run --project tests/BleHostTests.csproj -c Release
+      - name: 验证 Windows 启动失败与健康检查
+        run: ./tests/launch.test.ps1 -SkipDialog
       - name: 准备小程序构建依赖
         run: npm ci
       - name: 构建小程序候选版

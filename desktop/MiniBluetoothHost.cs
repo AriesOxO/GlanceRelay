@@ -13,11 +13,19 @@ internal static class MiniBluetoothHost
         {
             var info = new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true };
             info.ArgumentList.Add("--parent"); info.ArgumentList.Add(Environment.ProcessId.ToString());
-            using var process = Process.Start(info);
-            if (process == null) return;
-            try { await process.WaitForExitAsync(ct); await Task.Delay(15000, ct); }
+            try {
+                using var process = Process.Start(info);
+                if (process == null) { Log.Write("小程序 BLE 组件未创建进程"); return; }
+                try { await process.WaitForExitAsync(ct); }
+                catch (OperationCanceledException)
+                { try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { } return; }
+                Log.Write("小程序 BLE 组件已退出，退出码：" + process.ExitCode + "；15 秒后重试");
+            }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+            { Log.Write("小程序 BLE 组件启动失败：" + error.Message + "；15 秒后重试"); }
+            try { await Task.Delay(15000, ct); }
             catch (OperationCanceledException)
-            { try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { } return; }
+            { return; }
         }
     }
 }

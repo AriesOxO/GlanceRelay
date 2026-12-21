@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskTools = Join-Path $taskRoot '.tools'
 New-Item -ItemType Directory -Force -Path $taskTools | Out-Null

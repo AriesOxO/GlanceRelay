@@ -1,5 +1,5 @@
 'use strict';
-const version = 'pulsedesk-ui-1.4.1';
+const version = 'pulsedesk-ui-1.4.2';
 const cacheVersion = version + '-controls-20261221-mit';
 const assets = ['/', '/style.css', '/core.js', '/features.js', '/protection.js', '/pairing.js', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheVersion).then(cache => cache.addAll(assets)).then(() => self.skipWaiting())));

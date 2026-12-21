@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup><ProjectReference Include="../desktop/PulseDesk.csproj" /></ItemGroup>
-  <ItemGroup><Compile Remove="MsiPreparationProbe.cs;RuntimePreparationTests.cs;ShortcutShellProperties.cs;StartMenuUninstallTests.cs;UninstallerConfirmationTests.cs;BleStartupTests.cs" /></ItemGroup>
+  <ItemGroup><Compile Remove="MsiPreparationProbe.cs;RuntimePreparationTests.cs;ShortcutShellProperties.cs;StartMenuUninstallTests.cs;UninstallerConfirmationTests.cs;BleStartupTests.cs;BleHostTests.cs" /></ItemGroup>
 </Project>

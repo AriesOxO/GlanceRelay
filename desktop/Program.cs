@@ -13,7 +13,7 @@ internal static class Program
         if (!first) { if (!args.Contains("--background")) OpenPanel(); return; }
         Application.ThreadException += (_, e) => Log.Write("界面异常：" + e.Exception.GetType().Name);
         try { Application.Run(new TrayContext(args.Contains("--background"))); }
-        catch (Exception ex) { Log.Write("采集端启动失败：" + ex); MessageBox.Show("采集端启动失败，请查看本地日志。\n" + ex.Message, "屏脉", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Environment.ExitCode = 1; Log.Write("采集端启动失败：" + ex); MessageBox.Show("采集端启动失败，请查看本地日志。\n" + ex.Message, "屏脉", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
     public static void OpenPanel() => Process.Start(new ProcessStartInfo($"http://127.0.0.1:{Configuration.LocalPort}") { UseShellExecute = true });
     private static async Task OpenPanelWhenReady(CancellationToken ct, Action unavailable)

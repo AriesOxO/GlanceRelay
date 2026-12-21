@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'BleHostTests'">
+    <BaseIntermediateOutputPath>obj/BleHostTests/</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>obj/BleHostTests/</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+</Project>

@@ -1,5 +1,11 @@
-param([switch]$Background)
+﻿param([switch]$Background, [switch]$Elevated)
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$taskLogDirectory = Join-Path $env:LOCALAPPDATA 'PulseDesk'
+New-Item -ItemType Directory -Path $taskLogDirectory -Force | Out-Null
+$taskLog = Join-Path $taskLogDirectory ('install-' + $PID + '.log')
+Start-Transcript -LiteralPath $taskLog -Force | Out-Null
+try {
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskExecutable = Join-Path $taskRoot '电脑端\PulseDesk.exe'
 if (-not (Test-Path -LiteralPath $taskExecutable)) { $taskExecutable = Join-Path $taskRoot 'artifacts\desktop\PulseDesk.exe' }
@@ -27,12 +33,18 @@ if (-not (Test-Path -LiteralPath (Join-Path (Split-Path $taskExecutable) 'corecl
 }
 $taskAdministrator = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $taskAdministrator) {
+    if ($Elevated) { throw 'Windows 管理员授权未完成' }
     $taskShell = (Get-Process -Id $PID).Path
-    $taskArguments = @('-NoProfile','-File',('"' + $PSCommandPath + '"'))
+    $taskArguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'))
+    $taskArguments += '-Elevated'
     if ($Background) { $taskArguments += '-Background' }
     $taskChild = Start-Process -FilePath $taskShell -ArgumentList $taskArguments -Verb RunAs -WindowStyle Hidden -PassThru
     $taskChild.WaitForExit()
-    if ($taskChild.ExitCode -ne 0) { throw '管理员安装流程未完成' }
+    if ($taskChild.ExitCode -ne 0) {
+        $taskChildLog = Join-Path $taskLogDirectory ('install-' + $taskChild.Id + '.log')
+        $taskDetail = if (Test-Path -LiteralPath $taskChildLog) { (Get-Content -LiteralPath $taskChildLog -Encoding UTF8 -Tail 20) -join "`n" } else { '请查看管理员账户的 PulseDesk 目录下 install-*.log。' }
+        throw ('管理员安装流程失败，退出码：' + $taskChild.ExitCode + "`n" + $taskDetail)
+    }
     Write-Output '管理员安装与启动流程已完成。'
     exit 0
 }
@@ -47,7 +59,7 @@ if (-not $taskDriver -or -not (Test-Path -LiteralPath $taskDriverLibrary)) {
     $taskSignature = Get-AuthenticodeSignature -LiteralPath $taskInstaller
     if ($taskSignature.Status -ne 'Valid' -or $taskSignature.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false) -ne $taskManifest.signer) { throw 'PawnIO 安装器官方签名校验失败' }
     $taskInstall = Start-Process -FilePath $taskInstaller -ArgumentList '-install','-silent' -Wait -PassThru -WindowStyle Hidden
-    if ($taskInstall.ExitCode -ne 0 -or -not (Get-Service -Name PawnIO -ErrorAction SilentlyContinue)) { throw 'PawnIO 驱动安装失败' }
+    if ($taskInstall.ExitCode -notin 0,3010 -or -not (Get-Service -Name PawnIO -ErrorAction SilentlyContinue)) { throw 'PawnIO 驱动安装失败' }
     Write-Output '官方签名 PawnIO 驱动已安装。'
 } else { Write-Output '检测到已安装 PawnIO，跳过重复安装。' }
 $taskService = Get-Service -Name PawnIO
@@ -58,6 +70,27 @@ foreach($taskProcess in $taskRunning) { Stop-Process -Id $taskProcess.Id; $taskP
 $taskArguments = if ($Background) { @('--background') } else { @() }
 if ($taskArguments.Count) { $taskStarted = Start-Process -FilePath $taskExecutable -ArgumentList $taskArguments -WindowStyle Hidden -PassThru }
 else { $taskStarted = Start-Process -FilePath $taskExecutable -WindowStyle Hidden -PassThru }
-Start-Sleep -Milliseconds 500
-if ($taskStarted.HasExited) { throw '采集端启动后退出，请查看日志' }
+$taskDeadline = (Get-Date).AddSeconds(30)
+$taskHealthy = $false
+$taskLastError = '健康接口尚未就绪'
+do {
+    $taskStarted.Refresh()
+    if ($taskStarted.HasExited) { throw ('采集端启动后退出，退出码：' + $taskStarted.ExitCode + '。请查看 PulseDesk\collector.log') }
+    try {
+        $taskHealth = Invoke-RestMethod -Uri 'http://127.0.0.1:47630/api/health' -TimeoutSec 2
+        $taskListener = Get-NetTCPConnection -LocalPort 47630 -State Listen -ErrorAction Stop | Where-Object { $_.OwningProcess -eq $taskStarted.Id }
+        $taskHealthy = $taskListener -and -not [string]::IsNullOrWhiteSpace([string]$taskHealth.version)
+        if (!$taskHealthy) { $taskLastError = '健康接口不属于本次采集进程或响应无效' }
+    } catch { $taskLastError = $_.Exception.Message }
+    if (!$taskHealthy) { Start-Sleep -Milliseconds 250 }
+} while (!$taskHealthy -and (Get-Date) -lt $taskDeadline)
+if (!$taskHealthy) { throw ('采集端健康检查超时：' + $taskLastError + '。请查看 PulseDesk\collector.log') }
+$taskStarted.Refresh()
+if ($taskStarted.HasExited) { throw ('采集端健康检查后退出，退出码：' + $taskStarted.ExitCode) }
 Write-Output '电脑采集端已以管理员身份启动。'
+
+} catch {
+    Write-Error ($_ | Out-String) -ErrorAction Continue
+    Write-Output ('诊断日志：' + $taskLog)
+    exit 1
+} finally { Stop-Transcript | Out-Null }
