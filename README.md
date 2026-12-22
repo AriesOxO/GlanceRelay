@@ -1,50 +1,47 @@
-# 屏脉 GlanceRelay · 用闲置安卓手机监控电脑
+<p align="center"><img src="web/icon.svg" width="76" alt="GlanceRelay"></p>
+<h1 align="center">屏脉 GlanceRelay</h1>
+<p align="center"><strong>把闲置的安卓手机变成 Windows 或 Mac 的实时性能监控屏。</strong></p>
 
-[English](README.en.md)
+<div align="center">
 
-把旧手机横放在显示器旁，游戏、渲染或编译时，随时查看电脑性能及网络速率。Windows 采集硬件数据，Android 更新仪表盘，支持局域网、蓝牙和 USB 数据线直连。macOS 提供 Intel 与 Apple Silicon 服务端。无需注册账号。
+[![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml/badge.svg)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
 
-**[下载最新版本](https://github.com/AriesOxO/GlanceRelay/releases/latest)** · [首次配对](#首次配对) · [连接排查](#连接问题) · [从源码开始](#从源码开始) · [路线图](ROADMAP.md)
+[下载安装](#按平台下载) · [首次配对](#首次配对) · [使用说明](docs/development/使用说明.md) · [常见问题](#连接问题) · [English](README.en.md)
+
+</div>
+
+玩游戏时看帧率，渲染时看显卡温度，编译时看哪些进程占满了 CPU。把手机横放在显示器旁，随时看一眼，不用切出当前窗口。
+
+电脑负责采集，手机负责显示。支持局域网、蓝牙和 USB 数据线直连，无需注册账号。
 
 ![屏脉 Android 横屏仪表盘，显示处理器、显卡、内存、网络吞吐、磁盘容量和活跃进程](dashboard.png)
 
-[![全平台构建](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml/badge.svg)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![许可](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO 社区](https://img.shields.io/badge/社区-LINUX%20DO-orange)](https://linux.do/)
-
-## 首次配对
-
-1. **电脑端**　下载 [Windows x64 轻量安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe)，选择安装位置。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击“继续安装”。从开始菜单打开屏脉，按提示完成 PawnIO 驱动检查。
-2. **手机端**　在 Android 8.0 或更高版本安装 [手机 APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-android-universal.apk)。让手机和电脑接入同一局域网，电脑可以使用网线。
-3. **申请连接或扫码**　在手机点“发现附近电脑”，选择电脑并申请连接；电脑收到提示后，核对两端申请码并点击“同意连接”。也可以在电脑托盘选择“配对手机”，放大二维码后用手机扫码快速连接。无法扫码时，可通过可信渠道传递“复制配对信息”，在手机“设置 → 连接电脑 → 连接其他电脑与高级设置”粘贴并保存。请勿公开二维码或配对信息。
-4. **确认连接**　看到已连接状态和持续刷新的曲线后，横放手机。在“设置 → 卡片”选择关注的指标，在“护屏”中调整长时间显示选项。个别传感器显示“—”时，先检查硬件支持和采集端权限。
-5. **切换蓝牙**　自动模式优先使用 Wi-Fi，局域网不可达时尝试蓝牙，网络恢复后定期尝试切回。只想用蓝牙时，打开两端蓝牙，允许手机访问附近设备，在“设置 → 连接”选择“仅蓝牙”，点击“查找蓝牙服务端”，列表只显示提供屏脉专用蓝牙服务的电脑，选择目标电脑并保存。Mac 首次扫描需保持系统蓝牙设置打开。
-
-## USB 数据线直连
-
-1. 在 Android 手机开启 USB 调试，用支持数据传输的数据线连接电脑，并在手机授权这台电脑。
-2. 打开电脑端“配对手机”，点击“USB 数据线直连”。Windows 安装包已包含所需工具；电脑会检查 USB 手机并建立隧道。
-3. 用 Android 版屏脉扫描 USB 专用二维码。手机自动切换 USB 模式，显示“USB 数据线 · 已连接”，数据直接经过数据线传输，不需要网络共享。
-4. 拔线后会提示中断，接回已授权手机后自动恢复。需要切换连接方式时，在手机设置中选择自动、Wi-Fi 或蓝牙。
-
-USB 模式保留配对密钥、电脑身份和证书校验。未授权、连接多台 USB 手机或数据端口被其他工具占用时，电脑会提示原因。首次连接需要 Windows 已安装手机对应的 USB 驱动。macOS 使用此通道需提供自己的 ADB 工具。
+**功能速览**　[硬件与进程](#系统监控) · [游戏帧率与网络延迟](#游戏监控) · [卡片与护屏](#布局与屏幕保护) · [连接方式](#连接方式)
 
 ## 按平台下载
 
-v1.5.1 起，Windows、macOS 和 Android 的更新提示会显示目标版本的更新说明。
+**v1.5.1** · 下载一个电脑端安装包和一个手机 APK。Windows 用户也可以直接下载[电脑与手机组合包][bundle]。
 
-v1.5.0 新增[游戏模式](docs/discuss/游戏模式.md)，可查看实时帧率、帧间隔峰值和网络质量。Mac 默认跟随前台应用，Windows 可在托盘「服务选项 → 游戏帧率」中启用。支持手动切换，保留系统卡片布局。
+| 设备 | 推荐下载 |
+| --- | --- |
+| Android 8.0 及以上 | [通用 APK][apk] |
+| Windows x64 | [轻量版 EXE][lite] · [离线版 EXE][offline] |
+| macOS 13 及以上，Apple Silicon | [M 系列安装包][arm] |
+| macOS 13 及以上，Intel | [Intel x64 安装包][intel] |
 
-微信小程序正在开发中。
+[全部安装包](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) · [SHA-256 校验清单][sha] · [最新版本](https://github.com/AriesOxO/GlanceRelay/releases/latest)
 
-所有端统一版本 **v1.5.1**。macOS：[Apple Silicon / M 系列安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-arm64.pkg) · [Intel x64 安装包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-SHA256SUMS.txt)。安装后打开应用，通过菜单栏配对现有 Android 客户端。
+- **Windows** 首次安装推荐轻量版。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击「继续安装」。无法联网时选自带运行时的离线版。
+- **Mac** 安装包自带运行时，尚未经过 Apple 公证。Intel 版本仍待实机验收。详见 [Mac 构建与安装说明](docs/development/macOS-构建与运行.md)。
 
-以下链接对应 v1.5.1。只需选择一种对应平台的电脑端安装包和一个 APK，也可以下载[Windows 与 Android 组合包](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-bundle.zip)。下载后可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-SHA256SUMS.txt)。
+<details>
+<summary>Windows 全部安装包、绿色版与部署选项</summary>
 
 | 格式 | 联网轻量版 | 离线完整版 | 适用场景 |
 | --- | --- | --- | --- |
 | EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
 | MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
 | ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
-| APK | [android-universal.apk](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-android-universal.apk) | 同一文件 | Android 8.0 及以上 |
 
 ZIP 用户请完整解压后双击 `安装并启动电脑端.cmd`。缺少 WinGet 时建议选择离线版。
 
@@ -58,28 +55,141 @@ Windows 目前仅发行 x64。轻量版依赖 .NET 8 桌面运行时和 ASP.NET 
 
 MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准备。`/qn`、`/qb` 跳过该界面，管理员部署时需提前准备运行时；缺少时仍会在应用安装前停止。共享运行时安装成功后不会随应用取消或卸载而移除。
 
-电脑与手机无需相同的处理器架构。不同平台使用同一数据协议，支持的指标由实际采集能力决定。Windows 本机面板只允许本机访问。
+可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 清单][sha]。
+
+</details>
+
+## 首次配对
+
+1. **启动电脑端。** Windows 从开始菜单打开「屏脉 GlanceRelay」，按提示检查 PawnIO 驱动。Mac 在「应用程序」中打开屏脉，确认菜单栏出现图标。
+2. **用手机扫码。** 手机和电脑接入同一局域网，电脑可以用网线。Windows 右键托盘图标，选择「配对手机」。Mac 在菜单栏选择「配对 Android 手机」。打开 Android 版屏脉，点「扫码连接」，扫描电脑上的二维码。
+3. **确认数据在刷新。** 看到「已连接」和持续变化的曲线后，横放手机。在「设置 → 卡片布局」选择要看的指标。
+
+**不方便扫码？** 在手机上点「发现附近电脑」，选择电脑并申请连接。核对两端的申请码，一致后在电脑上点「同意连接」。
+
+配对二维码和复制的配对信息包含私密密钥，只在自己的设备之间传递。请勿分享配对截图。
 
 ## 功能
 
-作者及版权归属为 © 2026 AriesOxO。在设置的「关于」中查看设备、版本和第三方许可。Windows 服务端从托盘右键菜单检查更新，安卓在关于页检查更新。默认每天自动检查，可分别关闭。查询只读取公开版本，不上传监控数据。手动或自动检查发现新版时可选择立即下载安装或稍后处理。Windows 校验下载文件后打开向导，绿色版更新会进入安装版向导。安卓可从“关于”重新发起安装，需系统确认并使用相同签名。
+### 系统监控
 
-- CPU 使用率、温度、频率、功耗；GPU 使用率、温度、频率、功耗、显存；物理内存使用情况。
-- 网络上传与下载速率、磁盘容量、按 CPU 排序的前五个进程、可用风扇转速。
-- 每秒采集，保留五分钟内存历史，仪表盘展示最近一分钟曲线；重复和乱序数据不会混入历史。
-- 手机前台全屏常亮，切到后台停止连接；深色、纯黑、浅色主题，三种强调色和轻微画面移动。
-- 点击卡片翻转查看硬件与进程详情；六个位置可以切换卡片，显示状态与每张卡片的字体大小独立保存。
-- OLED 保护包括整个界面的像素移动、空闲变暗和纯黑屏保，轻触恢复。锁屏不显示应用；软件保护不能消除硬件烧屏风险。
-- 自动识别服务端系统、Intel / AMD 处理器和 Android / Windows 本机面板；指标按实际服务端能力呈现。
-- 电脑托盘、可选登录自启动、本地日志；无账户、无云端服务、无性能数据上传。
-- Wi-Fi 使用 HTTPS 和证书固定；蓝牙使用随机挑战、双向密钥认证和 AES-GCM 加密。配对信息在手机 Android Keystore 中加密保存。
-- USB 数据线通过已授权的 ADB USB 隧道直连，保留 HTTPS、证书固定和配对身份校验，支持断线恢复。
+| 想了解什么 | 看哪些数据 |
+| --- | --- |
+| 处理器或显卡是否满载 | CPU、GPU 使用率、频率、温度和功耗，显存占用 |
+| 哪些程序占用 CPU | 按 CPU 占用排序的前五个进程 |
+| 内存和磁盘还剩多少 | 物理内存使用情况、磁盘容量 |
+| 网络是否繁忙 | 实时上传和下载速率 |
+| 散热是否正常 | 温度和可用风扇转速 |
 
-硬件不支持或权限不足的指标显示「—」。CPU 温度可能需要以管理员身份运行采集端及可用的硬件访问驱动。Windows 性能计数器提供的备用 CPU 频率是有效频率估算，不能代表每个核心的瞬时频率。
+每秒采集一次，在内存中保留最近五分钟的采样记录，曲线显示最近一分钟。点击卡片可翻面查看详情。硬件或权限不支持的读数显示「—」。
+
+### 游戏监控
+
+在仪表盘顶栏切换「系统」和「游戏」，原来的卡片布局会保留。遇到卡顿时，点选最近 30 秒内的帧间隔峰值，查看相近时刻的显卡、处理器和内存读数。
+
+![深色游戏页，显示实时帧率、帧间隔峰值和硬件读数](docs/assets/game-dark.png)
+
+| 点选峰值查看当时的负载 | Mac 上的帧率与跳过帧 |
+| --- | --- |
+| ![峰值详情](docs/assets/game-peak.png) | ![Mac 游戏监控](docs/assets/game-mac.png) |
+
+*游戏页截图使用示例数据，仅展示界面。*
+
+- **Windows** 在托盘「服务选项 → 游戏帧率」开启自动跟随或选择游戏窗口。采集需要系统事件跟踪权限，可查看提交帧率和 1% Low。
+- **Mac** 默认跟随前台应用，也可在菜单栏「游戏帧率」指定应用。需要系统提供 Metal 帧率工具且应用输出有效数据。可查看呈现帧率和跳过帧，不显示 1% Low。
+- **网络测量** 可指定一个 IP，查看探测延迟、抖动和丢包率。结果仅反映到该地址的探测情况，可能与游戏内延迟不同。
+
+自动跟随会将有帧数据的应用名发给已授权的客户端。播放视频也可能触发切页。详见[游戏模式说明](docs/development/使用说明.md#游戏模式)和[设计讨论](docs/discuss/游戏模式.md)。
+
+### 布局与屏幕保护
+
+在「设置」中调整六张卡片的位置、可见性和字号。「外观主题」提供深色、纯黑、浅色及三种强调色。
+
+<details>
+<summary>查看浅色主题示例</summary>
+
+![浅色主题下的游戏监控示例](docs/assets/game-light.png)
+
+</details>
+
+手机在前台全屏常亮，切到后台暂停连接。「屏幕保护」支持像素移动、空闲变暗和纯黑屏保，轻触即可恢复。长时间使用时建议降低亮度，软件保护无法消除 OLED 烧屏风险。
+
+## 连接方式
+
+自动模式优先使用局域网，连接失败时尝试蓝牙，网络恢复后定期尝试切回。USB 直连需要单独扫码启用。
+
+<details>
+<summary>仅使用蓝牙</summary>
+
+打开两端蓝牙，允许手机访问附近设备。Mac 首次扫描时打开系统蓝牙设置。在手机「设置 → 连接电脑」展开「连接其他电脑与高级设置」，将连接方式设为「仅蓝牙」。点「查找蓝牙电脑」，选择提供屏脉服务的电脑并保存。蓝牙发现不能替代应用配对。
+
+</details>
+
+### USB 数据线直连
+
+1. 在 Android 手机开启 USB 调试，用支持数据传输的数据线连接电脑，并在手机授权这台电脑。
+2. 打开电脑端配对界面，点击「USB 数据线直连」。Windows 安装包已包含所需工具；电脑会检查 USB 手机并建立隧道。
+3. 用 Android 版屏脉扫描 USB 专用二维码。手机自动切换 USB 模式，显示“USB 数据线 · 已连接”，数据直接经过数据线传输，不需要网络共享。
+4. 拔线后会提示中断，接回已授权手机后自动恢复。需要切换连接方式时，在手机设置中选择自动、Wi-Fi 或蓝牙。
+
+USB 模式保留配对密钥、电脑身份和证书校验。未授权、连接多台 USB 手机或数据端口被其他工具占用时，电脑会提示原因。首次连接需要 Windows 已安装手机对应的 USB 驱动。macOS 使用此通道需提供自己的 ADB 工具。
+
+已实测 Windows 与 Android 组合。只向可信电脑授予 USB 调试权限。
+
+## 平台支持
+
+Windows x64 和 macOS 提供采集端，Android 8.0 及以上提供手机仪表盘。电脑与手机无需使用相同的处理器架构。微信小程序仍在开发中，暂无 iPhone 客户端计划。
+
+- Windows 托盘菜单可开启「登录 Windows 时自动启动」。本机面板仅允许本机访问。备用 CPU 频率为有效频率估算，不能代表每个核心的瞬时频率。
+- Mac 可用指标取决于硬件和系统。Apple Silicon 共享内存不会计入独立显存，无风扇机型没有风扇读数。
+
+## 隐私与安全
+
+监控数据在设备之间传输，不上传到云端。检查更新时读取公开版本信息。配对信息通过 Android Keystore 加密保存。
+
+- 局域网使用 HTTPS 和证书固定。
+- 蓝牙使用随机挑战、双向密钥认证和 AES-GCM 加密。
+- USB 使用已授权的 ADB 隧道，保留 HTTPS、证书固定与配对身份校验。
+
+## 更新与兼容
+
+- [v1.5.1](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) 安装后，下一次发现新版时可在下载前查看更新说明。从旧版升级到 v1.5.1 时仍显示旧提示。
+- [v1.5.0](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.0) 新增游戏监控、前台应用跟随和网络测量。
+
+[全部版本记录](https://github.com/AriesOxO/GlanceRelay/releases)
+
+Windows 从托盘、Mac 从菜单栏、Android 从「设置 → 关于屏脉」检查更新。可关闭每日自动检查。发现新版后，由你决定是否下载。电脑端校验后打开安装向导，Mac 会退出屏脉，Windows 绿色版也会进入安装版向导。Android 需要系统确认，可从「关于屏脉」重新发起安装。
+
+为保留现有配对，沿用 Android 包名 `cn.pulsedesk.monitor`、电脑端程序名 `PulseDesk.exe`、配置目录和连接协议。自行构建时请妥善备份本地签名材料，使用同一签名才能覆盖安装。
+
+## 连接问题
+
+**手机找不到电脑？** 确认两端在可互通的局域网，电脑端已启动。尝试扫码，或在电脑端选择「复制配对信息」，通过可信渠道传到手机，在「设置 → 连接电脑 → 连接其他电脑与高级设置」粘贴并保存。
+
+**温度或功耗显示「—」？** 先检查硬件支持。Windows 部分读数需要管理员权限和 PawnIO 驱动。
+
+<details>
+<summary>端口、防火墙、蓝牙、扫码与 USB 排查</summary>
+
+- Wi-Fi：设备须在可互通的局域网；电脑 HTTPS 端口为 TCP 47631，自动发现为 UDP 47632。本机面板仅监听 `127.0.0.1:47630`。
+- 如防火墙阻止访问，可在管理员 PowerShell 中运行 `scripts/Allow-Lan.ps1`，只允许专用网络的本地子网。
+- 扫码：成功与失败均有文字和提示音，声音遵循系统通知音量。点击画面或“重新对焦”可辅助对焦；识别超时请放大电脑二维码、避免反光。
+- 蓝牙：电脑与手机的蓝牙须开启。配对二维码包含电脑蓝牙地址；蓝牙开启后重新扫码可更新地址。应用级认证不依赖手动系统配对。
+- USB：确认手机已授权 USB 调试、使用的是数据线，并在电脑端启动直连；多个 USB 手机或其他调试工具占用端口时会显示原因。
+- 更换电脑网卡或 IP 后，在手机连接设置中修改地址；更换电脑身份或证书后重新扫码。
+
+Windows 配置、证书和日志位于 `%LOCALAPPDATA%/PulseDesk/`，Mac 位于 `~/Library/Application Support/GlanceRelay/`。退出应用不会清除配对信息。
+
+</details>
+
+## 项目文档
+
+[使用说明](docs/development/使用说明.md) · [文档索引](docs/README.md) · [测试报告](docs/testing/验证报告.md) · [路线图](ROADMAP.md) · [贡献指南](CONTRIBUTING.md)
 
 ## 从源码开始
 
-微信小程序正在开发中。
+<details>
+<summary>Windows 与 Android 构建、签名及发布流程</summary>
 
 在 Windows x64 上准备 PowerShell 7、JDK 21（设置 `JAVA_HOME`）和 Python 3.10+。在仓库根目录依次运行以下命令。
 
@@ -92,7 +202,12 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 
 主分支推送、版本标签、拉取请求及手动运行会触发自动构建。进入成功的工作流运行页面，在产物区下载测试包，保留 14 天。正式版本由 GitHub Actions 在推送匹配版本的标签后统一构建 Windows、Mac 双架构和 Android，核验各端版本、固定 Android 签名和文件哈希后，在同一个 Release 自动发布全部文件和统一 SHA-256 清单。通信协议独立保持为 `1`。普通测试构建使用临时安卓签名，不能覆盖其他签名的安装版本。日常使用请保留原签名，避免卸载丢失配对。
 
+</details>
+
 ### 仅构建 macOS 服务端
+
+<details>
+<summary>Mac 双架构构建与采集细节</summary>
 
 在 macOS 13 或更高版本安装 Apple Command Line Tools，准备 Python 3，然后运行：
 
@@ -104,25 +219,14 @@ python3 tests/macos.test.py     # 先退出服务端，再执行隔离验证
 
 脚本校验并准备仓库固定版本的 .NET SDK，生成 `artifacts/GlanceRelay-1.5.1-macos-{x64,arm64}.pkg` 安装包与 SHA-256 清单。仅构建单一架构可传入 `arm64` 或 `x64`。双击对应架构的安装包，按系统提示安装到 `/Applications/GlanceRelay.app`，打开应用后从菜单栏选择“配对 Android 手机”，两端接入同一局域网，手机使用自动或 Wi-Fi 模式。Mac 包包含运行时，不需要另装 .NET，也不会构建 Windows 或 Android。
 
-Mac 版读取真实 CPU 使用率、内存、网络、磁盘和进程信息，并通过 SMC、IOHID、IOReport 和 IORegistry 采集可用的 CPU/GPU 温度、功耗、频率、GPU 负载及风扇转速。频率按活动状态驻留时间加权，Apple Silicon 共享内存不冒充独立显存；硬件或系统未提供有效读数时返回 `null`，无风扇的机型返回空列表。支持经典蓝牙 RFCOMM，首次扫描请打开 Mac 系统蓝牙设置并允许应用访问蓝牙。暂不支持自动安装更新。配置与证书位于 `~/Library/Application Support/GlanceRelay/`。本地包使用临时签名，尚未经过 Apple 公证；Intel 包仍需实机运行验收。详见 [Mac 构建指南](docs/development/macOS-构建与运行.md)。暂不开发 iPhone 客户端。
+Mac 版读取真实 CPU 使用率、内存、网络、磁盘和进程信息，并通过 SMC、IOHID、IOReport 和 IORegistry 采集可用的 CPU/GPU 温度、功耗、频率、GPU 负载及风扇转速。频率按活动状态驻留时间加权，Apple Silicon 共享内存不冒充独立显存；硬件或系统未提供有效读数时返回 `null`，无风扇的机型返回空列表。支持经典蓝牙 RFCOMM，首次扫描请打开 Mac 系统蓝牙设置并允许应用访问蓝牙。下载并校验后需在系统安装器中确认。配置与证书位于 `~/Library/Application Support/GlanceRelay/`。本地包使用临时签名，尚未经过 Apple 公证；Intel 包仍需实机运行验收。详见 [Mac 构建指南](docs/development/macOS-构建与运行.md)。暂不开发 iPhone 客户端。
 
-## 更新与兼容
-
-为保留现有配对，沿用 Android 包名 `cn.pulsedesk.monitor`、电脑端程序名 `PulseDesk.exe`、配置目录和连接协议。自行构建时请妥善备份本地签名材料，使用同一签名才能覆盖安装。
-
-## 连接问题
-
-- Wi-Fi：设备须在可互通的局域网；电脑 HTTPS 端口为 TCP 47631，自动发现为 UDP 47632。本机面板仅监听 `127.0.0.1:47630`。
-- 如防火墙阻止访问，可在管理员 PowerShell 中运行 `scripts/Allow-Lan.ps1`，只允许专用网络的本地子网。
-- 扫码：成功与失败均有文字和提示音，声音遵循系统通知音量。点击画面或“重新对焦”可辅助对焦；识别超时请放大电脑二维码、避免反光。
-- 蓝牙：电脑与手机的蓝牙须开启。配对二维码包含电脑蓝牙地址；蓝牙开启后重新扫码可更新地址。应用级认证不依赖手动系统配对。
-- USB：确认手机已授权 USB 调试、使用的是数据线，并在电脑端启动直连；多个 USB 手机或其他调试工具占用端口时会显示原因。
-- 更换电脑网卡或 IP 后，在手机连接设置中修改地址；更换电脑身份或证书后重新扫码。
-- 配对二维码和复制的信息包含私密密钥，只在自己的设备之间传递，不提交到仓库或公开分享。
-
-电脑配置、证书和日志位于 `%LOCALAPPDATA%/PulseDesk/`。关闭应用不会删除配对信息。
+</details>
 
 ## 验证
+
+<details>
+<summary>Windows 构建后验证与运行时检查</summary>
 
 ```powershell
 node tests/core.test.cjs
@@ -131,15 +235,23 @@ node tests/platform.test.cjs
 ./scripts/Verify-Release.ps1
 python -X utf8 tests/installer.test.py --check-runtime
 python -X utf8 tests/runtime-preparation.test.py --live-download
-python -X utf8 tests/installer-installed.test.py
-python -X utf8 tests/installer-installed.test.py --exe
 ```
 
 安装包验证在双端打包完成后执行。运行时检查使用只保留检测和前置条件的临时 MSI 副本，不安装应用；额外验证 MSI 界面阶段的内嵌 EXE 调用与子安装互斥情况。环境准备测试使用隔离环境核对失败和恢复界面，`--live-download` 额外下载微软最新 ASP.NET Core x64 安装器并校验，不执行系统安装。
 
+</details>
+
+<details>
+<summary>实装测试会先卸载已有程序，仅在专用测试环境运行</summary>
+
 实装测试会先执行 `scripts/Uninstall-Desktop.ps1` 移除之前的屏脉安装，确认清理后安装到 `artifacts` 内的独立目录，验证快捷方式关联、安装目录和卸载确认，最后再次卸载。此项需要 Windows 管理员授权，不纳入云端静态验证；不会删除配对配置和共享组件。
 
-实际设备、断线恢复和运行限制见 [测试报告](docs/testing/验证报告.md)。架构与协议见 [文档索引](docs/README.md)，依赖许可证见 [第三方组件说明](THIRD_PARTY_NOTICES.md)。
+```powershell
+python -X utf8 tests/installer-installed.test.py
+python -X utf8 tests/installer-installed.test.py --exe
+```
+
+</details>
 
 ## 参与开发
 
@@ -148,3 +260,11 @@ python -X utf8 tests/installer-installed.test.py --exe
 本项目认可并支持 [LINUX DO 社区](https://linux.do/)，感谢社区的交流与分享。
 
 [项目源码](https://github.com/AriesOxO/GlanceRelay) · [贡献指南](CONTRIBUTING.md) · [第三方组件及其独立许可](THIRD_PARTY_NOTICES.md)
+
+[lite]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe
+[offline]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.exe
+[apk]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-android-universal.apk
+[arm]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-arm64.pkg
+[intel]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-x64.pkg
+[bundle]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-bundle.zip
+[sha]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-SHA256SUMS.txt

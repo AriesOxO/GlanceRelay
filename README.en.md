@@ -1,69 +1,194 @@
-# GlanceRelay · Computer monitor for Android
+<p align="center"><img src="web/icon.svg" width="76" alt="GlanceRelay"></p>
+<h1 align="center">GlanceRelay</h1>
+<p align="center"><strong>Turn a spare Android phone into a live performance monitor for your PC or Mac.</strong></p>
 
-[简体中文](README.md)
+<div align="center">
 
-Turn an Android phone into a live second screen for a Windows PC. GlanceRelay shows CPU and GPU temperature, usage, frequency, power, memory, network traffic, disk capacity and active processes. It connects over Wi-Fi, Bluetooth or a direct USB data cable without an account or cloud service.
+[![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml/badge.svg)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
 
-![GlanceRelay dashboard](dashboard.png)
+[Download](#download) · [Quick start](#quick-start) · [Features](#features) · [Troubleshooting](#troubleshooting) · [简体中文](README.md)
 
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO community](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
+</div>
+
+Keep an eye on frame rates while gaming, GPU temperature while rendering, or CPU-heavy processes during a build. Place your phone beside your display to see live readings without switching windows.
+
+The desktop app collects the data. Your phone displays it over a local network, Bluetooth or a direct USB cable. No account required.
+
+![Android dashboard showing CPU, GPU, memory, network, disks and processes](dashboard.png)
+
+**Explore** · [System metrics](#system-dashboard) · [FPS and latency](#game-view) · [Themes and OLED protection](#layout-and-screen-protection) · [Connections](#connection-options)
 
 ## Download
 
-Game view shows frame rates, frame time peaks and optional network measurements. macOS follows the foreground app by default. On Windows, enable foreground tracking in the tray menu or select a game window.
+**v1.5.1** · Choose one desktop installer and the Android APK, or get the [Windows and Android bundle][bundle].
 
-Starting with v1.5.1, update prompts show release notes before you download a newer version.
+| Device | Download |
+| --- | --- |
+| Android 8.0 or later | [Universal APK][apk] |
+| Windows x64 | [Light EXE][lite] · [Offline EXE][offline] |
+| macOS 13+, Apple Silicon | [Apple silicon package][arm] |
+| macOS 13+, Intel | [Intel x64 package][intel] |
 
-All supported applications use **v1.5.1**. macOS: [Apple Silicon](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-arm64.pkg) · [Intel x64](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-x64.pkg) · [SHA-256](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-SHA256SUMS.txt).
+[All packages](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) · [SHA-256 checksums][sha] · [Latest release](https://github.com/AriesOxO/GlanceRelay/releases/latest)
 
-Windows: [light EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe) · [offline EXE](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.exe). Android: [universal APK](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-android-universal.apk). All files are available in the same [release](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1).
+- **Windows** users can start with the light installer. It asks before downloading missing .NET 8 dependencies. Once the checks pass, continue installation. The offline installer includes the runtimes.
+- **Mac** packages include the runtime. They are not notarized by Apple. Intel hardware validation is still pending.
 
-- **Windows light EXE** for most users. It can download missing .NET 8 dependencies after confirmation.
-- **Windows offline EXE** includes the runtime and works without internet access.
-- **MSI** packages support managed installation.
-- **Android APK** requires Android 8.0 or later.
+<details>
+<summary>Windows installers, portable builds and managed deployment</summary>
 
-Use the matching Mac or Windows installer and the Android APK. Verify downloads with `SHA256SUMS.txt`.
+| Package | Light | Offline |
+| --- | --- | --- |
+| Standard installer | [EXE][lite] | [EXE][offline] |
+| Managed deployment | [MSI](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.msi) | [MSI](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.msi) |
+| Portable | [ZIP](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.zip) | [ZIP](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.zip) |
+
+Extract the entire ZIP and run `安装并启动电脑端.cmd`. The light ZIP uses WinGet to install missing runtimes. Choose the offline ZIP if WinGet is unavailable.
+
+Light builds require the .NET 8 Desktop and ASP.NET Core 8 runtimes. Install both before deploying a light MSI with `/qn` or `/qb`. Quit the tray app and uninstall the installed edition before switching formats or changing editions at the same version. Uninstalling preserves pairing settings, shared runtimes and PawnIO.
+
+</details>
 
 ## Quick start
 
-1. Install the Windows package and follow the dependency and PawnIO prompts.
-2. Install the APK on Android.
-3. Open the Windows tray menu and choose **Pair phone**.
-4. In Android, discover a computer and request a connection, then compare the request codes and approve on the computer. Scanning the computer's QR code remains a direct pairing shortcut. Keep both devices on the same network when using Wi-Fi.
-5. The app prefers Wi-Fi and can fall back to Bluetooth. Connection mode can be changed in settings.
+1. **Launch GlanceRelay.** On Windows, open it from Start and follow the PawnIO driver prompts. On macOS, open it from Applications and look for the menu bar icon.
+2. **Scan the QR code.** Connect both devices to the same local network. Ethernet works on the computer. On Windows, right-click the tray icon and select **配对手机** (Pair phone). On Mac, choose **配对 Android 手机** from the menu bar. On Android, tap **扫码连接** and scan the code.
+3. **Check the readings.** When the status shows **已连接** (Connected) and the charts start updating, turn your phone sideways. Choose your metrics under **设置 → 卡片布局** (Settings → Card layout).
 
-The QR code and pairing text contain private keys. Do not share them.
+**Prefer to pair without a camera?** Tap **发现附近电脑** (Discover nearby computers), select your computer and request a connection. Approve the request on the computer only if both codes match.
+
+QR codes and copied pairing details contain private keys. Keep them between your own devices and avoid sharing screenshots of them.
 
 ## Features
 
-For direct USB, enable USB debugging on Android and authorize your computer, click **USB direct connection** in the computer's pairing panel, then scan its QR code with the Android app. Windows packages include the USB tools. Data travels through the USB tunnel without network sharing, and the connection recovers after reconnecting the cable. macOS requires an installed ADB tool.
+### System dashboard
 
-The WeChat mini program is in development.
+| View | Readings |
+| --- | --- |
+| CPU and GPU | Utilization, clock speed, temperature, power and GPU memory |
+| Processes | Five most CPU-intensive processes |
+| Memory and storage | Physical memory usage and disk capacity |
+| Network | Upload and download rates |
+| Cooling | Available fan speeds and temperatures |
 
-- Live CPU, GPU, memory, network, disk, process and fan data.
-- Wi-Fi HTTPS with certificate pinning and authenticated encrypted Bluetooth.
-- Direct USB with certificate pinning, pairing authentication and automatic tunnel recovery.
-- Automatic reconnect, five-minute history, landscape dashboard and OLED protection.
-- No account, telemetry or cloud service.
+GlanceRelay samples once per second, keeps five minutes of history in memory and charts the most recent minute. Tap a card for details. Unavailable readings appear as `—`.
 
-Unsupported or unavailable sensors are shown as `—`.
+### Game view
+
+Switch between **系统** (System) and **游戏** (Game) without losing your card layout. Tap a frame time peak from the last 30 seconds to inspect GPU, CPU and memory readings near that moment.
+
+![Game view with live FPS, frame times and hardware readings](docs/assets/game-dark.png)
+
+| Inspect a frame time peak | Frame rate and skipped frames on Mac |
+| --- | --- |
+| ![Peak details](docs/assets/game-peak.png) | ![Mac game view](docs/assets/game-mac.png) |
+
+*Game screenshots use sample data to illustrate the interface.*
+
+- **Windows** offers foreground tracking or manual window selection under **服务选项 → 游戏帧率** in the tray menu. Measuring submitted frames and 1% lows requires event tracing permissions.
+- **Mac** follows the foreground app by default. Select an app under **游戏帧率** in the menu bar. Presented frame rates and skipped frames require Metal frame statistics from the system and app. Mac data does not support 1% lows.
+- **Network measurements** show latency, jitter and packet loss for one IP address. These probes may differ from the latency reported by a game.
+
+Foreground tracking shares the name of the app producing frame data with paired clients. Video playback can also trigger a switch to game view.
+
+### Layout and screen protection
+
+Rearrange six cards, hide individual cards and adjust their font sizes. Choose a dark, pure black or light theme and one of three accent colors.
+
+<details>
+<summary>Preview the light theme</summary>
+
+![Light theme with sample game data](docs/assets/game-light.png)
+
+</details>
+
+The display stays awake in the foreground. The connection pauses in the background. Pixel shifting, idle dimming and a black screensaver help protect OLED displays. Tap to wake the dashboard. Lower brightness for extended use. Software cannot eliminate burn-in risk.
+
+## Connection options
+
+Automatic mode prefers the local network, tries Bluetooth when the network is unavailable and periodically checks whether it can switch back. USB requires its own pairing code.
+
+<details>
+<summary>Bluetooth only</summary>
+
+Enable Bluetooth on both devices and grant Nearby Devices access on Android. Keep Bluetooth settings open on Mac during initial discovery. In **设置 → 连接电脑**, expand **连接其他电脑与高级设置**, choose **仅蓝牙** (Bluetooth only) and tap **查找蓝牙电脑**. Select your computer and save. Only computers advertising the GlanceRelay service appear. You still need to pair with the app.
+
+</details>
+
+### Direct USB
+
+1. Enable USB debugging on Android. Connect a data cable and authorize only a trusted computer.
+2. Open the computer's pairing panel and choose **USB 数据线直连**.
+3. Scan the USB-specific QR code in GlanceRelay. Look for **USB 数据线 · 已连接** and live readings.
+
+No USB tethering is needed. Reconnecting the authorized phone restores the tunnel. Windows packages include the tools but may require your phone's USB driver. Mac requires a separate ADB installation. The tested combination is Windows and Android.
+
+## Platform support
+
+Windows x64 and macOS run the collector. Android 8.0+ runs the mobile dashboard. The WeChat mini program is in development. An iPhone client is outside the current scope.
+
+The Windows tray menu lets you launch GlanceRelay at sign-in. The Windows desktop dashboard accepts local connections only. Fallback CPU frequencies are estimates. Mac readings vary by hardware and OS support. Unified memory does not count as dedicated VRAM, and fanless Macs have no fan readings.
+
+## Privacy and security
+
+Performance data travels directly between devices. Update checks read public release information without uploading monitoring data. Android protects stored pairing details with the Android Keystore.
+
+- Local network connections use HTTPS and certificate pinning.
+- Bluetooth uses mutual authentication and AES-GCM encryption.
+- USB retains HTTPS, certificate pinning and pairing checks over an authorized ADB tunnel.
+
+## Updates and compatibility
+
+- [v1.5.1](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) shows release notes before downloading the next update. The upgrade to v1.5.1 itself still uses the older prompt.
+- [v1.5.0](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.0) added game monitoring, foreground tracking and network measurements.
+
+[All releases](https://github.com/AriesOxO/GlanceRelay/releases)
+
+Check for updates from the Windows tray, the Mac menu bar or **设置 → 关于屏脉** on Android. Daily checks can be disabled. You choose whether to download. Desktop apps verify the download and open the installer. GlanceRelay quits on Mac for installation. Updating a portable Windows build opens the standard installer.
+
+Android requires your confirmation and the same signing key for an in-place update. You can reopen the prompt from **关于屏脉** (About).
 
 ## Troubleshooting
 
-- Wi-Fi uses TCP `47631`; discovery uses UDP `47632`.
-- The local dashboard listens on `127.0.0.1:47630`.
-- Check that Windows Firewall permits the private network.
-- Enable Bluetooth on both devices when using Bluetooth mode.
-- Re-pair after changing the PC network identity or certificate.
+**Computer missing?** Check that the app is running, both devices can reach each other and the firewall allows local traffic. Try scanning the QR code. Discovery uses UDP `47632` and data uses TCP `47631`. The local dashboard listens on `127.0.0.1:47630`.
+
+**Missing temperature or power readings?** Check hardware support. Some Windows sensors require administrator privileges and PawnIO.
+
+<details>
+<summary>Bluetooth, USB and pairing issues</summary>
+
+Check Bluetooth permissions on both devices. For USB, connect only one authorized phone and check for port conflicts. Update the address after an IP change. Pair again if the computer identity or certificate changes.
+
+Settings, certificates and logs live in `%LOCALAPPDATA%/PulseDesk/` on Windows and `~/Library/Application Support/GlanceRelay/` on Mac.
+
+</details>
+
+## Documentation
+
+[User guide](docs/development/使用说明.md) · [Documentation index](docs/README.md) · [Test report](docs/testing/验证报告.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) (in Chinese)
 
 ## Development
 
-See the [build and run guide](docs/development/构建与运行.md), [verification report](docs/testing/验证报告.md), and [contribution guide](CONTRIBUTING.md).
+<details>
+<summary>Windows and Android builds</summary>
+
+On Windows x64, prepare PowerShell 7, JDK 21 (`JAVA_HOME`) and Python 3.10+. From the repository root, run the following commands.
+
+```powershell
+./scripts/Prepare-Tools.ps1
+./scripts/Build-All.ps1
+```
+
+See the [build and run guide](docs/development/构建与运行.md). Test builds with a different Android signature cannot replace the installed app in place. The Windows installation tests uninstall the existing app first. Use a dedicated test environment.
 
 Official version tags trigger GitHub Actions to build Windows, both Mac architectures and Android from the same commit. The workflow checks application versions, the existing Android signing certificate, package contents and remote file digests before publishing one complete release with a shared SHA-256 manifest. Product versions are unified; the communication protocol remains `1`. Local installers are for verification and are not uploaded to releases.
 
+</details>
+
 ### macOS server
+
+<details>
+<summary>Build both architectures and check hardware support</summary>
 
 On macOS 13+, with Apple Command Line Tools and Python 3 installed:
 
@@ -73,10 +198,20 @@ On macOS 13+, with Apple Command Line Tools and Python 3 installed:
 python3 tests/macos.test.py  # Quit the application before testing
 ```
 
-The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.5.1-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Classic Bluetooth RFCOMM is supported; keep Mac Bluetooth settings open for initial discovery and allow Bluetooth access. Android discovery only lists computers advertising the GlanceRelay Bluetooth service. Automatic updates are currently unavailable. The applications use ad-hoc signing; the installers are unsigned and have not been notarized. Intel packages still require hardware validation. Configuration lives in `~/Library/Application Support/GlanceRelay/`. An iPhone client is outside the current scope.
+The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.5.1-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Classic Bluetooth RFCOMM is supported; keep Mac Bluetooth settings open for initial discovery and allow Bluetooth access. Android discovery only lists computers advertising the GlanceRelay Bluetooth service. The applications use ad-hoc signing. The installers are unsigned and have not been notarized. See the [Mac build guide](docs/development/macOS-构建与运行.md).
+
+</details>
 
 ## License
 
 © 2026 AriesOxO. GlanceRelay source code is licensed under the [MIT License](LICENSE.md). Use, modification, commercial use and redistribution are permitted provided the copyright and permission notices are retained. The software is provided without warranty. Third-party components retain their own licenses in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 GlanceRelay supports the [LINUX DO community](https://linux.do/) and its spirit of open exchange.
+
+[lite]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe
+[offline]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.exe
+[apk]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-android-universal.apk
+[arm]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-arm64.pkg
+[intel]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-x64.pkg
+[bundle]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-bundle.zip
+[sha]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-SHA256SUMS.txt
