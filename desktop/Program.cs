@@ -101,9 +101,7 @@ internal static class Program
                         if (manual) MessageBox.Show(result.Message, "屏脉更新");
                         return;
                     }
-                    var dialog = $"{result.Message}，当前版本 {ReleaseCheck.Current}。\n现在下载并安装吗？\n\n校验成功后将退出采集端并打开安装向导。";
-                    if (MessageBox.Show(dialog, "屏脉更新", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                        MessageBoxDefaultButton.Button2) != DialogResult.Yes || stop.IsCancellationRequested) return;
+                    if (!ConfirmUpdate(result) || stop.IsCancellationRequested) return;
                     check.Text = "正在下载并校验…";
                     tray.ShowBalloonTip(4000, "屏脉更新", check.Text, ToolTipIcon.Info);
                     var path = await ReleaseCheck.Download(result, stop.Token);
@@ -153,6 +151,34 @@ internal static class Program
                 if (!stop.IsCancellationRequested) MessageBox.Show("监控面板尚未就绪，请从托盘重新打开；仍失败时可在服务选项中查看日志。", "屏脉", MessageBoxButtons.OK, MessageBoxIcon.Information);
             })));
         }
+        private static bool ConfirmUpdate(ReleaseCheck.Result result)
+        {
+            using var dialog = new Form {
+                Text = "屏脉更新", StartPosition = FormStartPosition.CenterScreen,
+                ClientSize = new Size(480, 344), Padding = new Padding(16),
+                MinimizeBox = false, MaximizeBox = false, FormBorderStyle = FormBorderStyle.FixedDialog,
+                AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new SizeF(96, 96)
+            };
+            var title = new Label { Dock = DockStyle.Top, Height = 32, Text = $"{result.Message}    当前版本 {ReleaseCheck.Current}" };
+            var notes = new TextBox {
+                AccessibleName = "更新内容", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical, WordWrap = true, BackColor = SystemColors.Window,
+                Text = (result.Notes ?? "暂未获取到更新说明。").ReplaceLineEndings()
+            };
+            var footer = new Label {
+                Dock = DockStyle.Bottom, Height = 42, TextAlign = ContentAlignment.MiddleLeft,
+                Text = "校验成功后将退出采集端并打开安装向导。"
+            };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft };
+            var install = new Button { Text = "下载安装", DialogResult = DialogResult.Yes, Size = new Size(104, 32) };
+            var later = new Button { Text = "稍后", DialogResult = DialogResult.Cancel, Size = new Size(84, 32) };
+            actions.Controls.AddRange([install, later]);
+            dialog.Controls.AddRange([notes, title, footer, actions]);
+            dialog.CancelButton = later;
+            dialog.ActiveControl = later;
+            return dialog.ShowDialog() == DialogResult.Yes;
+        }
+
         private static bool IsStartupEnabled() { using var key = Registry.CurrentUser.OpenSubKey(RunKey); return key?.GetValue("PulseDesk") != null; }
         protected override void ExitThreadCore()
         {

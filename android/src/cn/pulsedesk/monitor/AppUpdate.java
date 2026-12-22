@@ -22,13 +22,37 @@ final class AppUpdate {
 
     private static String file(String version) { return "GlanceRelay-" + version + "-android-universal.apk"; }
 
-    void accept(JSONObject item) throws Exception {
+    String accept(JSONObject item) throws Exception {
         available = null;
         String tag = item.getString("tag_name");
-        if (item.getBoolean("draft") || item.getBoolean("prerelease") || !tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+")) return;
+        if (item.getBoolean("draft") || item.getBoolean("prerelease") || !tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+")) return item.toString();
         JSONArray assets = item.getJSONArray("assets");
         for (int i = 0; i < assets.length(); i++)
             if (file(tag.substring(1)).equals(assets.getJSONObject(i).getString("name"))) available = tag.substring(1);
+        if (available != null && (item.isNull("body") || item.optString("body").trim().isEmpty()))
+            addTaggedNotes(item, tag);
+        return item.toString();
+    }
+
+    // The release redirect has no body. Use only the validated tag and keep installation
+    // available even when the matching notes cannot be reached.
+    private void addTaggedNotes(JSONObject item, String tag) {
+        HttpURLConnection request = null;
+        try {
+            request = (HttpURLConnection)new URL("https://raw.githubusercontent.com/AriesOxO/GlanceRelay/"
+                + tag + "/.github/" + tag + ".md").openConnection();
+            request.setConnectTimeout(1500);
+            request.setReadTimeout(1500);
+            if (request.getResponseCode() != 200) return;
+            try (java.io.InputStreamReader reader = new java.io.InputStreamReader(request.getInputStream(), "UTF-8")) {
+                char[] buffer = new char[8193];
+                int size = 0, count;
+                while (size < buffer.length && (count = reader.read(buffer, size, buffer.length - size)) > 0) size += count;
+                item.put("body", new String(buffer, 0, size));
+            }
+        } catch (Exception ignored) {
+            // Notes are optional.
+        } finally { if (request != null) request.disconnect(); }
     }
 
     String latest() throws Exception {
@@ -45,8 +69,7 @@ final class AppUpdate {
             if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) throw new java.io.IOException();
             JSONObject item = new JSONObject().put("tag_name", "v" + version).put("draft", false)
                 .put("prerelease", false).put("assets", new JSONArray().put(new JSONObject().put("name", file(version))));
-            accept(item);
-            return item.toString();
+            return accept(item);
         } finally { page.disconnect(); }
     }
 

@@ -19,7 +19,7 @@ internal static class ReleaseCheck
     private const string Releases = "https://github.com/AriesOxO/GlanceRelay/releases/";
     private const string Api = "https://api.github.com/repos/AriesOxO/GlanceRelay/releases/latest";
     private static readonly HttpClient Downloads = new() { Timeout = TimeSpan.FromMinutes(5), MaxResponseContentBufferSize = 150 * 1024 * 1024 };
-    internal record Result(string Message, Version? Next = null, string? FileName = null)
+    internal record Result(string Message, Version? Next = null, string? FileName = null, string? Notes = null)
     {
         public bool Newer => Next != null;
     }
@@ -44,6 +44,31 @@ internal static class ReleaseCheck
         return "windows-x64" + (lite ? "-lite" : "") + extension;
     }
 
+    // Render release text only. Never load images or follow links in the Markdown.
+    private static string? PlainNotes(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        var shortened = body.Length > 8192;
+        var text = shortened ? body[..8192] : body;
+        text = Regex.Replace(text.ReplaceLineEndings("\n"), @"\A# [^\n]*\n+", "");
+        text = Regex.Replace(text, @"(?m)^#{1,6} +", "");
+        text = Regex.Replace(text, @"(?m)^[-*+] +", "• ");
+        text = Regex.Replace(text, @"!?\[([^\]\n]+)\]\([^)\n]*\)", "$1", RegexOptions.NonBacktracking);
+        text = text.Replace("**", "").Replace("`", "").Trim();
+        return text.Length == 0 ? null : shortened ? text + "\n…（内容已截取）" : text;
+    }
+
+    private static async Task<string?> TaggedNotes(HttpClient client, string tag)
+    {
+        try {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var url = $"https://raw.githubusercontent.com/AriesOxO/GlanceRelay/{tag}/.github/{tag}.md";
+            return PlainNotes(await client.GetStringAsync(url, timeout.Token).ConfigureAwait(false));
+        } catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException) {
+            return null;
+        }
+    }
+
     internal static Result Compare(JsonElement data, Version current, string? suffix = null)
     {
         var tag = data.GetProperty("tag_name").GetString() ?? "";
@@ -53,8 +78,9 @@ internal static class ReleaseCheck
         if (next <= current) return new("已是最新版本");
         var name = $"GlanceRelay-{next}-{suffix ?? PackageSuffix()}";
         var files = data.GetProperty("assets").EnumerateArray().Select(a => a.GetProperty("name").GetString()).ToArray();
+        var body = data.TryGetProperty("body", out var notes) && notes.ValueKind == JsonValueKind.String ? notes.GetString() : null;
         return files.Contains(name) && files.Contains($"GlanceRelay-{next}-SHA256SUMS.txt")
-            ? new($"发现新版本 {next}", next, name) : new("新版安装包或校验文件尚未就绪");
+            ? new($"发现新版本 {next}", next, name, PlainNotes(body)) : new("新版安装包或校验文件尚未就绪");
     }
 
     internal static async Task<Result> CheckAsync(HttpClient client, string suffix)
@@ -66,7 +92,10 @@ internal static class ReleaseCheck
             if (response.StatusCode == HttpStatusCode.NotFound) return new("暂无正式版本");
             response.EnsureSuccessStatusCode();
             using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
-            return Compare(doc.RootElement, Current, suffix);
+            var result = Compare(doc.RootElement, Current, suffix);
+            return result.Newer && result.Notes == null
+                ? result with { Notes = await TaggedNotes(client, "v" + result.Next).ConfigureAwait(false) }
+                : result;
         } catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) {
             // 匿名接口限流或不可用时，从 GitHub 正式版页面的最终地址取得版本。
             using var page = await client.GetAsync(Releases + "latest", HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
@@ -79,7 +108,7 @@ internal static class ReleaseCheck
             if (next <= Current) return new("已是最新版本");
             var name = $"GlanceRelay-{next}-{suffix}";
             var manifest = await client.GetStringAsync($"{Releases}download/{tag}/GlanceRelay-{next}-SHA256SUMS.txt").ConfigureAwait(false);
-            return Digest(manifest, name) != null ? new($"发现新版本 {next}", next, name) : new("新版安装包尚未就绪");
+            return Digest(manifest, name) != null ? new($"发现新版本 {next}", next, name, await TaggedNotes(client, tag).ConfigureAwait(false)) : new("新版安装包尚未就绪");
         }
     }
 

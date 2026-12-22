@@ -293,6 +293,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
             let alert = self.updateAlert("发现新版本 " + next + "，当前版本 " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") + "。\n下载并校验后打开 macOS 安装器，屏脉将退出。")
+            let scroll = NSTextView.scrollableTextView()
+            scroll.frame = NSRect(x: 0, y: 0, width: 360, height: 164)
+            scroll.borderType = .bezelBorder
+            if let notes = scroll.documentView as? NSTextView {
+                notes.isEditable = false
+                notes.isRichText = false
+                notes.font = .systemFont(ofSize: 13)
+                notes.textContainerInset = NSSize(width: 6, height: 8)
+                notes.string = result["notes"] as? String ?? "暂未获取到更新说明。"
+                notes.setAccessibilityLabel("更新内容")
+                notes.scrollToBeginningOfDocument(nil)
+            }
+            alert.accessoryView = scroll
             alert.buttons[0].title = "稍后"
             alert.addButton(withTitle: "下载安装")
             guard alert.runModal() == .alertSecondButtonReturn else { self.updating = false; return }

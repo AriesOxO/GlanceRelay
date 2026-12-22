@@ -322,7 +322,7 @@ public class MainActivity extends Activity {
                                 buffer.write(chunk, 0, count);
                             }
                             result = buffer.toString("UTF-8");
-                            updates.accept(new JSONObject(result));
+                            result = updates.accept(new JSONObject(result));
                         }
                     }
                 } catch (Exception ignored) {

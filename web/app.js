@@ -684,8 +684,16 @@
         (event.shiftKey ? last : first).focus();
       } });
   }
+  function releaseNotes(body) {
+    const fallback = '暂未获取到更新说明。';
+    if (typeof body !== 'string') return fallback;
+    const notes = body.slice(0, 8192).replace(/\r\n?/g, '\n')
+      .replace(/^# [^\n]*\n+/, '').replace(/^#{1,6} +/gm, '').replace(/^[-*+] +/gm, '• ')
+      .replace(/!?\[([^\]\n]+)\]\([^)\n]*\)/g, '$1').replace(/\*\*|`/g, '').trim();
+    return notes ? notes + (body.length > 8192 ? '\n…（内容已截取）' : '') : fallback;
+  }
   function setupReleaseChecks() {
-    const bundledVersion = '1.5.0';
+    const bundledVersion = '1.5.1';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}
@@ -713,7 +721,7 @@
       return;
     }
     const dialog = byId('update-dialog');
-    let candidate = '', pending = false, state = '';
+    let candidate = '', notes = '', pending = false, state = '';
     function offer() {
       if (!candidate || install.disabled) return;
       if (document.hidden) { pending = true; return; }
@@ -723,6 +731,8 @@
       text('update-title', (ready ? '下载完成 · ' : '发现新版本 ') + candidate);
       text('update-copy', ready ? '安装包已就绪，现在打开系统安装器吗？' :
         '当前版本 ' + version + '。下载完成后将打开系统安装器，由你确认安装。');
+      text('update-notes', notes);
+      byId('update-notes').scrollTop = 0;
       text('update-now', ready ? '立即安装' : state === 'retry' ? '重新下载' : '现在下载安装');
       if (!dialog.open) dialog.showModal();
     }
@@ -779,7 +789,10 @@
           if (part >= 0 && next[part] > installed[part]) {
             const name = 'GlanceRelay-' + tag + (native ? '-android-universal.apk' : '-windows-x64.zip');
             message = release.assets.some(asset => asset.name === name) ? '发现新版本 ' + tag : '新版暂无对应安装包';
-            if (message.startsWith('发现')) candidate = tag;
+            if (message.startsWith('发现')) {
+              candidate = tag;
+              notes = releaseNotes(release.body);
+            }
           }
         }
         install.classList.toggle('hidden', !candidate);

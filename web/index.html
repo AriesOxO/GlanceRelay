@@ -144,7 +144,7 @@
         </div>
         <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
         <div id="tab-about" class="tab-content hidden">
-          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.5.0</span></div></div>
+          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.5.1</span></div></div>
           <div class="release-panel">
             <div class="update-row">
               <div><strong>版本更新</strong><span id="release-state" role="status">尚未检查</span></div>
@@ -174,6 +174,8 @@
   <dialog id="qr-dialog" aria-labelledby="qr-dialog-title"><div class="settings-header"><h3 id="qr-dialog-title">扫码快速配对</h3><button id="close-qr" class="outline-button">完成</button></div><img id="large-qr-image" alt="放大的手机配对二维码"><p class="settings-message">将完整二维码放入手机取景框，保持稳定并避开反光。</p></dialog>
   <dialog id="update-dialog" aria-labelledby="update-title" aria-describedby="update-copy">
     <div class="about-brand"><img src="icon.svg" width="42" height="42" alt=""><h3 id="update-title">发现新版本</h3></div>
+    <h4 id="update-notes-title">本次更新</h4>
+    <div id="update-notes" role="region" aria-labelledby="update-notes-title" tabindex="0"></div>
     <p id="update-copy"></p>
     <div class="update-actions"><button id="update-later" class="outline-button" autofocus>稍后</button><button id="update-now" class="solid-button">现在下载安装</button></div>
   </dialog>
