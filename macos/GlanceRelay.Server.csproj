@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>GlanceRelay.Server</AssemblyName>
-    <Version>1.4.2</Version>
+    <Version>1.5.0</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
@@ -17,6 +17,7 @@
     <Compile Include="../desktop/UsbBridge.cs" Link="UsbBridge.cs" />
     <Compile Include="../desktop/PairingRequests.cs" Link="PairingRequests.cs" />
     <Compile Include="../desktop/Telemetry.cs" Link="Telemetry.cs" />
+    <Compile Include="../desktop/GameNetwork.cs" Link="GameNetwork.cs" />
     <Compile Include="../desktop/BrowserSession.cs" Link="BrowserSession.cs" />
     <Compile Include="../desktop/Log.cs" Link="Log.cs" />
     <Compile Include="../desktop/Protocol.cs" Link="Protocol.cs" />

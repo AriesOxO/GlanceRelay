@@ -23,6 +23,7 @@ public sealed class Collector : IDisposable
     private double baseClock;
     private volatile Snapshot? latest;
     public Snapshot? Latest => latest;
+    internal GameFrames Frames { get; } = new();
 
     public Collector(Configuration configuration) { config = configuration; }
 
@@ -116,6 +117,8 @@ public sealed class Collector : IDisposable
             new Metric("物理内存", totalMemory > 0 ? usedMemory / totalMemory * 100 : null, Used: usedMemory, Total: totalMemory), network, disks.ToArray(), fans, processes, notices.Distinct().ToArray(),
             new PlatformMetric("windows", System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant(), Configuration.CpuVendor(cpuName), ["cpu", "memory", "network", "disks", "processes", "bluetooth", "https"]),
             new Dictionary<string, object?> {
+                ["game"] = Frames.Sample(previousProcesses),
+                ["gameNetwork"] = GameNetwork.Latest,
                 ["logicalProcessors"] = Environment.ProcessorCount,
                 ["gpuHotspot"] = PickGpu(SensorType.Temperature, s => s.Name.Contains("Hot Spot") || s.Name.Contains("Hotspot")),
                 ["gpuMemoryClock"] = PickGpu(SensorType.Clock, s => s.Name.Contains("Memory")),
@@ -165,7 +168,7 @@ public sealed class Collector : IDisposable
         return values.OrderByDescending(p => p.Cpu).ThenByDescending(p => p.Memory).Take(5).ToArray();
     }
 
-    public void Dispose() { try { computer.Close(); cpuPerformance?.Dispose(); } catch { } }
+    public void Dispose() { Frames.Dispose(); try { computer.Close(); cpuPerformance?.Dispose(); } catch { } }
     [StructLayout(LayoutKind.Sequential)] private struct FileTime { public uint Low, High; public readonly ulong Value => ((ulong)High << 32) | Low; }
     [StructLayout(LayoutKind.Sequential)] private struct MemoryStatus { public uint Length, Load; public ulong TotalPhysical, AvailablePhysical, TotalPageFile, AvailablePageFile, TotalVirtual, AvailableVirtual, AvailableExtendedVirtual; }
     [DllImport("kernel32.dll")] private static extern bool GetSystemTimes(out FileTime idle, out FileTime kernel, out FileTime user);

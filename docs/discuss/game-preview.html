@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>屏脉 · 游戏模式交互预览</title>
+<style>
+:root{color-scheme:dark;--mint:#54e3be;--blue:#82a9ff;--violet:#d2b2ff;--soft:#a0b2c9;--line:#26374b;--amber:#ffb866;font:clamp(12px,min(1.65vw,2.6vh),20px) system-ui,"PingFang SC",sans-serif;color:#edf4ff;background:#0b111b;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1600px;padding:max(1rem,env(safe-area-inset-top)) max(1.35rem,env(safe-area-inset-right),env(safe-area-inset-left)) max(.85rem,env(safe-area-inset-bottom));height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:1rem}
+header,footer,.row,nav,.brand,.mode,.values,.title{display:flex;align-items:center;gap:.65rem}
+header,footer,.row,.title{justify-content:space-between}
+.brand{font-size:1.24rem;font-weight:650}
+.brand svg{width:2.2rem}
+small,footer,select,.row,.hint{color:var(--soft);font-size:.87rem;font-weight:450}
+nav,select{border:1px solid var(--line);background:#101a28;border-radius:.75rem;padding:.22rem}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:none;padding:0}
+.mode{color:var(--soft);padding:.46rem 1.35rem;font-weight:600;border-radius:.55rem}
+.mode svg,.title svg{width:1.24rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mode[aria-pressed=true]{background:var(--mint);color:#092422}
+select{padding:.6rem .7rem;font-size:.9rem}
+button:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+main,.tiles{display:grid;gap:.85rem}
+main{grid-template-rows:1.33fr 1fr}
+.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+article,section{background:#111b28;border:1px solid var(--line);border-radius:1rem;padding:1.12rem 1.3rem;min-width:0}
+section{display:grid;grid-template-columns:30% 1fr;gap:1.6rem;background:linear-gradient(105deg,#132933,#111c2b 42%)}
+.summary,article,.trend,.empty{display:flex;flex-direction:column;justify-content:space-between;gap:.5rem}
+.summary{border-right:1px solid #314351;padding-right:1.35rem}
+.title{font-weight:600;font-size:1.02rem}
+.title span{display:flex;align-items:center;gap:.55rem}
+.title svg,.temp{color:var(--c,var(--mint))}
+strong{font-size:3.1rem;line-height:1.12;font-weight:580;letter-spacing:-.045em}
+strong small{margin-left:.35rem;font-size:1.1rem;letter-spacing:0}
+.fps{font-size:5.25rem;color:var(--mint)}
+.fps small{font-size:1.35rem;color:inherit}
+b{color:#edf4ff;font-weight:600}
+.values{justify-content:space-between}
+.values b,.trend b{font-size:1.55rem;line-height:1.2}
+.values small{display:block;margin-bottom:.2rem}
+.track{height:.38rem;border-radius:1rem;background:#25374b;overflow:hidden}
+.track i{display:block;height:100%;background:var(--c);border-radius:inherit}
+.plot{position:relative;flex:1;min-height:5rem;margin-top:.35rem}
+.plot svg, .spark{position:absolute;width:100%;height:100%;inset:0}
+.scale{position:absolute;right:0;top:53.7%;transform:translateY(-100%);font-size:.74rem;color:var(--soft)}
+.plot button{position:absolute;left:60%;top:0;transform:translate(-100%,-10%);padding:.25rem .56rem;color:var(--amber);background:#392f28;border:1px solid #77552e;border-radius:.45rem;font-size:.84rem}
+.axis{display:flex;justify-content:space-between;font-size:.78rem;color:var(--soft)}
+article .row{font-size:.92rem}
+article .temp{color:var(--c)}article .row b{font-size:1.02rem}
+article .title small{color:var(--c)}
+footer span{display:flex;align-items:center;gap:.4rem}
+footer i{width:.47rem;height:.47rem;border-radius:50%;background:var(--mint)}
+.empty{justify-content:center;align-items:center;text-align:center}
+.empty button,dialog button{padding:.6rem 1rem;background:#21394a;color:var(--mint);border-radius:.5rem}
+dialog{max-width:min(27rem,91vw);background:#152231;color:inherit;border:1px solid #36506c;border-radius:1rem;padding:1.5rem}
+dialog::backdrop{background:#050912ba}
+dialog p{color:#bccde1;line-height:1.7}
+main.system{grid-template-rows:1fr 1fr}
+@media(max-height:475px) and (orientation:landscape){
+ :root{font-size:clamp(12px,min(1.65vw,3.25vh),15px)}body{gap:.55rem;padding-block:.55rem}
+ main,.tiles{gap:.55rem}article,section{padding:.7rem 1rem}
+ .summary,article,.trend{gap:.28rem}.fps{font-size:4.25rem}strong{font-size:2.55rem}
+ .plot{min-height:4rem}.values b,.trend b{font-size:1.32rem}
+}
+@media(max-width:720px){.brand small,.wide{display:none}.mode{padding:.45rem .86rem}section{gap:.8rem;grid-template-columns:32% 1fr}.summary{padding-right:.85rem}}
+@media(max-height:335px) and (orientation:landscape){
+ body{padding-block:.32rem;gap:.35rem}article,section{padding:.48rem .75rem}.fps{font-size:3.35rem}strong{font-size:2rem}.plot{min-height:3.4rem}
+ .summary,article,.trend{gap:.17rem}
+ .summary strong,article strong{line-height:1}
+ article,section{padding-block:.28rem}
+ .row,.title,.values,.axis{line-height:1.18}
+ .plot{min-height:2.6rem}
+ .mode,select{font-size:.92rem}
+ main,.tiles{gap:.35rem}
+ .mode,select{padding-block:.32rem}.values small{margin:0}
+}
+@media(max-width:550px),(orientation:portrait){
+ :root{font-size:14px}body{height:auto;padding:1rem;gap:.85rem}
+ header{flex-wrap:wrap}.brand small{display:none}nav{order:3;width:100%}.mode{flex:1;justify-content:center}
+ main,main.system,.tiles,section{grid-template-columns:1fr;grid-template-rows:auto}
+ .summary{border:0;border-bottom:1px solid var(--line);padding:0 0 1rem;display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ .summary .title{grid-column:span 2}.fps{font-size:3.35rem}.fps small{font-size:.96rem}.values b{font-size:1.3rem}
+ .plot{min-height:7rem}footer{flex-wrap:wrap}.empty{padding:1rem}
+}
+</style>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 40"><path d="M3 22h9l5-14 7 26 5-17 3 5h5" fill="none" stroke="#54e3be" stroke-width="3" stroke-linejoin="round"/></svg>屏脉 <small>玩家电脑</small></div>
+ <nav aria-label="监控视图">
+  <button class="mode" id="system"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>系统</button>
+  <button class="mode" id="game"><svg viewBox="0 0 24 24"><path d="M8 6h8q4 0 5 6l1 6q-1 4-5 0l-2-2H9l-2 2q-4 4-5 0l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2"/></svg>游戏</button>
+ </nav>
+ <select id="scene" aria-label="模拟数据场景"></select>
+</header>
+<main></main><footer></footer>
+<dialog><div class="title">12 秒前的长帧 <button onclick="this.closest('dialog').close()">关闭</button></div>
+<p>这一帧耗时 32.4 ms，超过 60 FPS 对应的 16.7 ms。同期 GPU 占用 97%，CPU 最忙核心 89%，显存占用 78%。</p>
+<p>硬件读数取自最近一秒的快照，无法据此确定卡顿原因。</p></dialog>
+<script>
+const $ = s => document.querySelector(s);
+let gaming = true, scenario = 0, preset = 0;
+const paths = [
+  'M3 5h18v12H3zM6 20h12M6 11a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 9h3m-3 4h3',
+  'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  'M2 6h20v11H2zM5 10v3m4-3v3m5-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2'
+];
+const row = (key,val) => '<div class="row">'+key+'<b>'+val+'</b></div>';
+function spark(i){
+  const line = Array.from({length:100},(_,n)=>[n,21+7*Math.sin(n/(4+i))+4*Math.sin(n*1.3+i)+3*Math.sin(n*6.7+i)]).join(' ');
+  return `<div style="position:relative;flex:1;min-height:1.2rem"><svg class="spark" viewBox="0 0 99 42" preserveAspectRatio="none"><polygon points="0,42 ${line} 99,42" fill="var(--c)" opacity=".12"/><polyline points="${line}" stroke="var(--c)" fill="none" vector-effect="non-scaling-stroke" stroke-width="1.6"/></svg></div>`;
+}
+function hardware(i) {
+  const [name,usage,temp,a,b,c,d] = [
+    ['显卡',96,'72 °C','热点 84 °C','285 W','核心频率','2,685 MHz'],
+    ['处理器',46,'65 °C','最忙核心 89%','86 W','核心频率','5,200 MHz'],
+    ['内存',62,'19.8 / 32 GB','可用内存','12.2 GB','显存 78%','9.4 / 12 GB']
+  ][i];
+  return `<article style="--c:var(--${['blue','mint','violet'][i]})">
+    <div class="title"><span><svg viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${name}</span><small>${['GPU','CPU','RAM'][i]}</small></div>
+    <div class="row"><strong style="color:#edf4ff">${usage}<small>%</small></strong><b class="temp">${temp}</b></div>
+    ${gaming?'<div class="track"><i style="width:'+usage+'%"></i></div>':spark(i)}${row(a,i===2?b:'功耗 '+b)}${row(c,d)}</article>`;
+}
+function chart() {
+  let seed = 11;
+  const points = Array.from({length:301},(_,i)=>{
+    seed = seed*16807%2147483647;
+    const ms = ({54:12,113:15,180:32.4,181:18,234:11,300:6.1})[i] || 5.9 + 1.35*seed/2147483647 + .5*Math.sin(i/6);
+    return [i*3,108-ms*3];
+  }).join(' ');
+  return `<div class="plot"><svg viewBox="0 0 900 108" preserveAspectRatio="none" aria-label="最近 30 秒帧时间，最高 32.4 毫秒">
+    <defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#54e3be" stop-opacity=".52"/><stop offset="1" stop-color="#54e3be" stop-opacity=".04"/></linearGradient></defs>
+    <path d="M0 8H900M0 58H900M0 83H900M0 107H900" stroke="#324356" stroke-dasharray="4 4"/>
+    <polygon points="0,108 ${points} 900,108" fill="url(#fill)"/>
+    <polyline points="${points}" fill="none" stroke="#54e3be" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <path d="M537 88L540 10.8L543 54L546 88" fill="none" stroke="#ffb866" stroke-width="2"/>
+  </svg><span class="scale">16.7 ms</span><button onclick="$('dialog').showModal()">32.4 ms ›</button></div>
+  <div class="axis"><span>30 秒前</span><span>20 秒前</span><span>10 秒前</span><span>现在</span></div>`;
+}
+function hero(){
+  const waiting = scenario===1;
+  if(waiting || scenario===2) return `<section><div class="summary"><div class="title">游戏帧率</div><strong class="fps">— <small>FPS</small></strong><small>1% Low　—</small></div><div class="empty"><b>${waiting?'等待游戏启动':'当前采集端不支持帧数据'}</b><small>${waiting?'进入游戏后将在这里显示帧时间。':'仍可查看下方硬件指标，或返回系统视图。'}</small><button onclick="switchView(false)">查看系统</button></div></section>`;
+  return `<section><div class="summary"><div class="title">极夜竞速 <small>00:18:42</small></div>
+    <strong class="fps">165<small>FPS</small></strong>
+    <div class="values"><div><small>1% Low</small><b>118</b></div><div><small>30 秒平均</small><b>156</b></div></div></div>
+    <div class="trend"><div class="title"><span>帧时间 <b>6.1 <small>ms</small></b></span><small>最近 30 秒</small></div>${chart()}</div></section>`;
+}
+function render(){
+  $('#game').setAttribute('aria-pressed',gaming);
+  $('#system').setAttribute('aria-pressed',!gaming);
+  const options = gaming?['游戏中','未启动','不支持帧数据','无网络数据']:['综合监控','性能三卡','网络与存储','自定义示例'];
+  $('#scene').innerHTML = options.map(x=>'<option>'+x+'</option>').join('');
+  $('#scene').selectedIndex = gaming?scenario:preset;
+  const tiles = html=>'<div class="tiles">'+html+'</div>';
+  const extra = [['网络吞吐','↓ 2.8 MB/s','↑ 186 KB/s'],['磁盘容量','C　386 / 512 GB','D　628 / 1024 GB'],['活跃进程','极夜竞速　32%','浏览器　4%']];
+  $('main').className = !gaming && (!preset || preset===3)?'system':'';
+  $('main').innerHTML = gaming?hero()+tiles([0,1,2].map(hardware).join('')):
+    (preset===2?'':tiles((preset===3?[2,0,1]:[1,0,2]).map(hardware).join('')))+(preset===1?'':tiles(extra.map(([name,a,b])=>`<article><div class="title">${name}</div><b>${a}</b><small>${b}</small></article>`).join('')));
+  $('footer').innerHTML='<span><i></i>模拟数据</span>' + (!gaming?'<span>运行时间　3 小时 26 分</span>':scenario===0?'<span>游戏延迟 <b>24 ms</b></span><span>抖动 <b>3 ms</b></span><span>丢包 <b>0.2%</b></span>':'<span>游戏网络数据不可用</span>')+'<span class="wide">Wi-Fi 已连接</span>';
+}
+function switchView(value){gaming=value;render()}
+$('#scene').onchange=e=>{if(gaming)scenario=e.target.selectedIndex;else preset=e.target.selectedIndex;render()};
+$('#game').onclick=()=>switchView(true);
+$('#system').onclick=()=>switchView(false);
+render();
+</script>
+</html>

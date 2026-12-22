@@ -1,7 +1,15 @@
 import AppKit
 import Darwin
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let commands = Pipe()
+    private let canTrace = FileManager.default.isExecutableFile(atPath: "/usr/bin/metalperftrace")
+    private var followFront = UserDefaults.standard.object(forKey: "followFront") as? Bool ?? true
+    private var candidate: NSRunningApplication?
+    private var game: NSRunningApplication?
+    private var gameActive: Bool?
+    private var networkAddress = ""
+
     private var item: NSStatusItem?
     private var server: Process?
     private var log: FileHandle?
@@ -35,6 +43,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             entry.target = self; menu.addItem(entry)
         }
         menu.addItem(.separator())
+        let frames = menu.addItem(withTitle: "游戏帧率", action: nil, keyEquivalent: "")
+        let targets = NSMenu(title: frames.title)
+        targets.delegate = self
+        frames.submenu = targets
+        let network = menu.addItem(withTitle: "网络测量…", action: #selector(measureNetwork), keyEquivalent: "")
+        network.target = self
+        menu.addItem(.separator())
         let check = NSMenuItem(title: "检查更新…", action: #selector(manualCheckUpdate), keyEquivalent: "")
         check.target = self; menu.addItem(check); updateItem = check
         let automatic = NSMenuItem(title: "每天自动检查更新", action: #selector(toggleUpdates), keyEquivalent: "")
@@ -49,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let resources = Bundle.main.resourceURL!
             let process = Process()
             process.executableURL = resources.appendingPathComponent("server/GlanceRelay.Server")
+            signal(SIGPIPE, SIG_IGN)
+            process.arguments = ["--menu"]
+            process.standardInput = commands
             process.currentDirectoryURL = resources
             var environment = ProcessInfo.processInfo.environment
             environment["GLANCERELAY_METRICS"] = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/GlanceRelay.Metrics").path
@@ -67,11 +85,115 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             try process.run(); server = process
-            updateTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.pollUpdateRequest(); self?.pollPairingRequest() }
+            updateTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.pollUpdateRequest(); self?.pollPairingRequest(); self?.syncGame() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in self?.checkUpdate(manual: false) }
             scheduleAutomaticUpdate()
             if !CommandLine.arguments.contains("--background") { waitForPanel(attempt: 0) }
         } catch { fail("无法启动 Mac 服务端，请检查应用文件是否完整。") }
+    }
+
+    private func sendCommand(_ command: [String: Any]) {
+        guard server?.isRunning == true, var data = try? JSONSerialization.data(withJSONObject: command) else { return }
+        data.append(10)
+        try? commands.fileHandleForWriting.write(contentsOf: data)
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        guard canTrace else {
+            menu.addItem(withTitle: "此系统缺少 Metal 帧率工具", action: nil, keyEquivalent: "")
+            return
+        }
+        let follow = menu.addItem(withTitle: "自动跟随前台应用", action: #selector(selectGame(_:)), keyEquivalent: "")
+        follow.target = self
+        follow.tag = 1
+        follow.state = followFront ? .on : .off
+        let off = menu.addItem(withTitle: "关闭采集", action: #selector(selectGame(_:)), keyEquivalent: "")
+        off.target = self
+        off.state = !followFront && game == nil ? .on : .off
+        menu.addItem(.separator())
+        let apps = NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier != getpid()
+        }.sorted {
+            if $0.isActive != $1.isActive { return $0.isActive }
+            return ($0.localizedName ?? "") < ($1.localizedName ?? "")
+        }
+        for app in apps {
+            let title = "\(app.localizedName ?? "应用") · \(app.processIdentifier)"
+            let entry = menu.addItem(withTitle: title, action: #selector(selectGame(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = app
+            entry.state = !followFront && game == app ? .on : .off
+        }
+    }
+
+    @objc private func selectGame(_ sender: NSMenuItem) {
+        followFront = sender.tag == 1
+        UserDefaults.standard.set(followFront, forKey: "followFront")
+        candidate = nil
+        game = sender.representedObject as? NSRunningApplication
+        gameActive = nil
+        syncGame()
+    }
+
+    private func syncGame() {
+        if followFront {
+            guard canTrace else { return }
+            let front = NSWorkspace.shared.frontmostApplication
+            let next = front?.activationPolicy == .regular && front?.processIdentifier != getpid() ? front : nil
+            // Stop immediately on focus loss, then wait for two matching ticks before starting.
+            if candidate != next {
+                candidate = next
+                game = nil
+            } else if game != next {
+                game = next
+                gameActive = nil
+            }
+            if game == nil && gameActive == true { gameActive = nil }
+        }
+        guard let target = game, !target.isTerminated else {
+            if game != nil || gameActive == nil {
+                game = nil
+                gameActive = false
+                sendCommand(["kind": "frames", "pid": 0, "name": "", "active": false, "automatic": followFront])
+            }
+            return
+        }
+        let active = target.isActive
+        guard gameActive != active else { return }
+        gameActive = active
+        sendCommand(["kind": "frames", "pid": target.processIdentifier,
+                     "name": target.localizedName ?? "应用", "active": active, "automatic": followFront])
+    }
+
+    @objc private func measureNetwork() {
+        let alert = NSAlert()
+        alert.messageText = "网络测量"
+        alert.informativeText = "输入单个 IP 地址，每秒测量一次 ICMP 延迟。地址仅在本机使用，退出后清除。"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        field.stringValue = networkAddress
+        field.placeholderString = "IPv4 或 IPv6"
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        alert.addButton(withTitle: "开始测量")
+        alert.addButton(withTitle: "取消")
+        if !networkAddress.isEmpty { alert.addButton(withTitle: "停止测量") }
+        NSApp.activate(ignoringOtherApps: true)
+        while true {
+            let response = alert.runModal()
+            if response == .alertThirdButtonReturn { networkAddress = ""; break }
+            guard response == .alertFirstButtonReturn else { return }
+            let input = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            var v4 = in_addr(), v6 = in6_addr()
+            if (inet_pton(AF_INET, input, &v4) == 1 && (1..<224).contains(v4.s_addr.bigEndian >> 24)) ||
+                (inet_pton(AF_INET6, input, &v6) == 1 && v6.__u6_addr.__u6_addr8.0 != 255 &&
+                 withUnsafeBytes(of: v6, { $0.contains { $0 != 0 } })) {
+                networkAddress = input
+                break
+            }
+            alert.informativeText = "请输入有效的单播 IP 地址。"
+        }
+        sendCommand(["kind": "network", "address": networkAddress])
     }
 
     private func waitForPanel(attempt: Int) {
@@ -204,6 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         quitting = true
         updateTimer?.invalidate()
+        try? commands.fileHandleForWriting.close()
         if let updateHelper, updateHelper.isRunning { updateHelper.terminate() }
         if let server, server.isRunning {
             server.terminate()

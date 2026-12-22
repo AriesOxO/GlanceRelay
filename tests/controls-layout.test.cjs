@@ -16,7 +16,7 @@ function webSource(native) {
   const icon = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(root, 'web/icon.svg')).toString('base64');
   html = html.replaceAll('src="icon.svg"', 'src="' + icon + '"').replace('</head>', '<style>' + fs.readFileSync(path.join(root, 'web/style.css'), 'utf8') + '</style></head>');
   const fixture = native ? `window.Android={getConfiguration:()=>"null",getBrightness:()=>.45,clientInfo:()=>JSON.stringify({platform:"Android",native:true,appVersion:"${require('../package.json').version}"}),connectionName:()=>"",discover:()=>{},discoverBluetooth:()=>{},queryRelease:()=>{},scanQr:()=>{},brightness:()=>{},temporaryBrightness:()=>{},openRepository:()=>{}};` : `window.fetch=async()=>new Response('',{status:404});`;
-  const scripts = ['core.js','features.js','protection.js','pairing.js','app.js'].map(name => fs.readFileSync(path.join(root, 'web', name), 'utf8')).join('\n;\n');
+  const scripts = ['core.js','features.js','protection.js','pairing.js','game.js','app.js'].map(name => fs.readFileSync(path.join(root, 'web', name), 'utf8')).join('\n;\n');
   return html.replace('</body>', '<script>' + fixture + '\n' + scripts.replaceAll('</script', '<\\/script') + '\nqueueMicrotask(()=>Pulse.openSettings());</script></body>');
 }
 async function selectTopic(page, topic) { await page.locator('[data-tab=' + topic + ']').click(); }

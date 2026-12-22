@@ -8,14 +8,15 @@
     const elapsed = Math.max(0, now - lastInput), minute = Math.floor(now / 60000);
     return { dim: elapsed >= settings.dimMinutes * 60000, rest: elapsed >= settings.restMinutes * 60000, x: minute % 9 - 4, y: Math.floor(minute / 9) % 9 - 4 };
   }
-  let settings, lastInput, preview = false, initialized = false;
+  let settings, lastInput, onWake, preview = false, initialized = false;
   function load() {
     let value = {}; try { value = JSON.parse(localStorage.getItem('pulse-protection') || '{}') || {}; } catch (_) {}
     let legacy = true; try { legacy = localStorage.getItem('pulse-burn-in') !== 'false'; } catch (_) {}
     return { enabled: typeof value.enabled === 'boolean' ? value.enabled : legacy, dimMinutes: [1, 5, 10, 15].includes(value.dimMinutes) ? value.dimMinutes : 5, restMinutes: [5, 10, 15, 30].includes(value.restMinutes) ? value.restMinutes : 15 };
   }
-  function init() {
+  function init(refreshDashboard) {
     if (initialized) return; initialized = true; settings = load(); lastInput = Date.now();
+    onWake = refreshDashboard;
     const byId = id => document.getElementById(id);
     byId('protection-input').checked = settings.enabled; byId('dim-time-input').value = settings.dimMinutes; byId('rest-time-input').value = settings.restMinutes;
     const save = () => { settings = { enabled: byId('protection-input').checked, dimMinutes: Number(byId('dim-time-input').value), restMinutes: Number(byId('rest-time-input').value) }; try { localStorage.setItem('pulse-protection', JSON.stringify(settings)); } catch (_) {} lastInput = Date.now(); preview = false; tick(); };
@@ -34,7 +35,10 @@
     if (!initialized) return; const result = state(settings, Date.now(), lastInput);
     const resting = preview || result.rest, shell = document.querySelector('.shell');
     shell.style.transform = 'translate(' + result.x + 'px,' + result.y + 'px)'; document.body.classList.toggle('oled-protection', settings.enabled); document.body.classList.toggle('screen-dimmed', result.dim || resting);
-    const overlay = document.getElementById('screen-rest'); overlay.classList.toggle('hidden', !resting); overlay.setAttribute('aria-hidden', String(!resting));
+    const overlay = document.getElementById('screen-rest');
+    const waking = !resting && !overlay.classList.contains('hidden');
+    overlay.classList.toggle('hidden', !resting); overlay.setAttribute('aria-hidden', String(!resting));
+    if (waking && onWake) onWake();
     if (resting) { const clock = document.getElementById('rest-clock'), date = new Date(); clock.textContent = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0'); clock.style.transform = 'translate(' + result.x * 6 + 'px,' + result.y * 6 + 'px)'; }
     if (typeof window.Android !== 'undefined' && window.Android.temporaryBrightness) { const normal = Number(document.getElementById('brightness-input').value || .45); window.Android.temporaryBrightness(resting ? .05 : result.dim ? Math.min(.15, normal) : normal); }
   }

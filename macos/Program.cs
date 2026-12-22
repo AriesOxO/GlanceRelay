@@ -31,7 +31,8 @@ server.PairingRequests.Changed = () => {
     var path = Path.Combine(Configuration.StateDirectory, "pairing-request");
     File.WriteAllText(path, "pending"); if (OperatingSystem.IsMacOS()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 };
-var services = new[] { collector.RunAsync(stop.Token), server.RunAsync(stop.Token), server.DiscoverAsync(stop.Token), bluetooth.RunAsync(stop.Token) };
+var services = new List<Task> { collector.RunAsync(stop.Token), server.RunAsync(stop.Token), server.DiscoverAsync(stop.Token), bluetooth.RunAsync(stop.Token) };
+if (args.Contains("--menu")) services.Add(MetalFrames.RunMenuAsync(stop.Token));
 var exitCode = 0;
 try { await await Task.WhenAny(services); }
 catch (OperationCanceledException) when (stop.IsCancellationRequested) { }

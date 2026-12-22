@@ -34,6 +34,8 @@ public sealed class Collector : IDisposable
                     var line = await helper.StandardOutput.ReadLineAsync(deadline.Token);
                     if (line == null) throw new IOException("原生采集进程已退出");
                     var value = JsonSerializer.Deserialize<NativeSample>(line, Configuration.JsonOptions) ?? throw new InvalidDataException("原生采集数据为空");
+                    value.Details["game"] = MetalFrames.Latest;
+                    value.Details["gameNetwork"] = GameNetwork.Latest;
                     var sample = new Snapshot("snapshot", 1, config.ServerId, config.Name, ++sequence, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                         value.Uptime, value.Cpu, value.Gpu, value.Memory, value.Network, value.Disks, value.Fans, value.Processes, value.Notices, value.Platform, value.Details);
                     latest = sample;

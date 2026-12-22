@@ -156,7 +156,7 @@ public sealed class Server
         });
         app.MapGet("/{**path}", (string? path) =>
         {
-            var file = path switch { null or "" => "index.html", "app.js" => "app.js", "pairing.js" => "pairing.js", "style.css" => "style.css", "core.js" => "core.js", "features.js" => "features.js", "protection.js" => "protection.js", "manifest.webmanifest" => "manifest.webmanifest", "sw.js" => "sw.js", "icon.svg" => "icon.svg", _ => null };
+            var file = path switch { null or "" => "index.html", "app.js" => "app.js", "game.js" => "game.js", "pairing.js" => "pairing.js", "style.css" => "style.css", "core.js" => "core.js", "features.js" => "features.js", "protection.js" => "protection.js", "manifest.webmanifest" => "manifest.webmanifest", "sw.js" => "sw.js", "icon.svg" => "icon.svg", _ => null };
             if (file == null) return Results.NotFound();
             var full = Path.Combine(AppContext.BaseDirectory, "web", file);
             var mime = file.EndsWith(".js") ? "text/javascript; charset=utf-8" : file.EndsWith(".css") ? "text/css; charset=utf-8" : file.EndsWith(".webmanifest") ? "application/manifest+json" : file.EndsWith(".svg") ? "image/svg+xml" : "text/html; charset=utf-8";

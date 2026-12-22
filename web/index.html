@@ -12,6 +12,7 @@
   <script src="features.js" defer></script>
   <script src="protection.js" defer></script>
   <script src="pairing.js" defer></script>
+  <script src="game.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -19,7 +20,11 @@
     <div class="workspace">
       <header><div class="brand" aria-label="屏脉"><svg viewBox="0 0 40 40"><path d="M3 22h9l5-14 7 26 5-17 3 5h5"/></svg></div>
 
-        <div class="identity"><span class="eyebrow">屏脉 · 系统监控</span><h1 id="computer-name">等待连接电脑</h1></div>
+        <div class="identity"><span class="eyebrow">屏脉 · <span class="system-label">系统</span><span class="game-label">游戏</span>监控</span><h1 id="computer-name">等待连接电脑</h1></div>
+        <nav class="view-switch" aria-label="监控视图">
+          <button id="view-system" aria-pressed="true" aria-controls="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>系统</button>
+          <button id="view-game" aria-pressed="false" aria-controls="game-dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h8q4 0 5 6l1 6q-1 4-5 0l-2-2H9l-2 2q-4 4-5 0l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2"/></svg>游戏</button>
+        </nav>
         <div class="header-right"><button id="connection-button" class="status-pill"><i id="status-dot"></i><span id="connection-label">未配对</span></button><time id="clock">--:--</time><button id="pair-button" aria-label="配对" class="text-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4m-7-1v1m7-7v1"/></svg><span id="pair-button-label">配对</span></button><button id="fullscreen-button" class="icon-button" aria-label="全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="settings-button" class="icon-button" aria-label="打开设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span>设置</span></button></div>
       </header>
       <div id="message-bar" class="message-bar"><span id="message">发现电脑并申请连接，或扫码快速配对</span><span id="freshness">等待数据</span></div>
@@ -59,11 +64,57 @@
           <div id="process-list" class="process-list"><p class="empty">等待进程信息</p></div>
         </section>
       </main>
-      <footer><span id="notice">数据来自电脑本地采集</span><span><span id="uptime">运行时长 —</span><span class="footer-separator">·</span>曲线 60 秒 · 每秒更新</span></footer>
+      <main id="game-dashboard" aria-label="游戏监控">
+        <section class="game-frames" aria-label="游戏帧率">
+          <div class="game-summary">
+            <div class="game-row"><h2 id="game-name">游戏帧率</h2><span id="game-elapsed">—</span></div>
+            <div class="game-rate"><span id="game-fps">—</span><small>FPS</small></div>
+            <div class="game-row game-stats">
+              <div><span id="game-low-label">1% Low</span><b id="game-low">—</b></div>
+              <div>30 秒平均<b id="game-average">—</b></div>
+            </div>
+          </div>
+          <div class="game-trend hidden" id="game-trend">
+            <div class="game-row"><h2><span id="game-frame-label">帧时间</span> <b id="game-frame">—</b> ms</h2><span id="game-window">最近 30 秒</span></div>
+            <div class="game-plot">
+              <canvas id="game-chart" aria-label="最近 30 秒帧时间趋势"></canvas>
+              <button id="game-peak" class="hidden" aria-haspopup="dialog" aria-controls="game-dialog"></button>
+            </div>
+            <div class="game-row game-axis"><span>30 秒前</span><span>20 秒前</span><span>10 秒前</span><span>现在</span></div>
+          </div>
+          <div class="game-trend" id="game-empty">
+            <h2 id="game-state">等待连接电脑</h2>
+            <p id="game-hint" role="status">连接后即可查看游戏和硬件数据。</p>
+            <button id="game-back" class="outline-button">查看系统</button>
+          </div>
+        </section>
+        <section class="game-device game-gpu">
+          <div class="game-row"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM6 20h12M6 11a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 9h3m-3 4h3"/></svg>显卡</h2><span id="game-gpu-label">GPU</span></div>
+          <div class="game-row"><strong><span id="game-gpu-usage">—</span><small>%</small></strong><b id="game-gpu-temperature">—</b></div>
+          <div class="game-meter"><i id="game-gpu-bar"></i></div>
+          <div class="game-row"><span><span id="game-hotspot-label">热点</span> <b id="game-hotspot">—</b></span><span>功耗 <b id="game-gpu-power">—</b></span></div>
+          <div class="game-row">核心频率<b id="game-gpu-clock">—</b></div>
+        </section>
+        <section class="game-device game-cpu">
+          <div class="game-row"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>处理器</h2>CPU</div>
+          <div class="game-row"><strong><span id="game-cpu-usage">—</span><small>%</small></strong><b id="game-cpu-temperature">—</b></div>
+          <div class="game-meter"><i id="game-cpu-bar"></i></div>
+          <div class="game-row"><span><span id="game-busiest-label">最忙核心</span> <b id="game-busiest">—</b></span><span>功耗 <b id="game-cpu-power">—</b></span></div>
+          <div class="game-row">核心频率<b id="game-cpu-clock">—</b></div>
+        </section>
+        <section class="game-device game-memory">
+          <div class="game-row"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v11H2zM5 10v3m4-3v3m5-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2"/></svg>内存</h2>RAM</div>
+          <div class="game-row"><strong><span id="game-memory-usage">—</span><small>%</small></strong><b id="game-memory-used">—</b></div>
+          <div class="game-meter"><i id="game-memory-bar"></i></div>
+          <div class="game-row">可用内存<b id="game-memory-free">—</b></div>
+          <div class="game-row"><span id="game-vram-label">显存</span><b id="game-vram">—</b></div>
+        </section>
+      </main>
+      <footer><span id="notice">数据来自电脑本地采集</span><span class="game-network" id="game-network">等待网络数据</span><span class="system-label"><span id="uptime">运行时长 —</span><span class="footer-separator">·</span>曲线 60 秒 · 每秒更新</span></footer>
     </div>
   </div>
   <div id="welcome" class="welcome-overlay">
-    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>发现附近电脑并申请连接，在电脑端同意后查看实时性能。也可以扫码快速配对。</p><button id="quick-scan" class="solid-button hidden">扫码连接</button><button id="welcome-pair" class="solid-button">连接我的电脑</button><small>请先在电脑上启动屏脉</small></div>
+    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>发现附近电脑并申请连接，在电脑端同意后查看实时性能。也可以扫码快速配对。</p><div class="welcome-actions"><button id="quick-scan" class="solid-button hidden">扫码连接</button><button id="welcome-pair" class="solid-button">连接我的电脑</button></div><small>请先在电脑上启动屏脉</small></div>
   </div>
   <div id="settings" class="modal-overlay hidden">
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -83,7 +134,7 @@
           <div class="form-row"><label class="field">电脑蓝牙地址<input id="bluetooth-input" placeholder="配对后自动填入"></label><button id="save-connection" class="solid-button save-button">保存并连接</button></div>
           </details><p id="settings-message" class="settings-message">首次连接可在手机发现电脑后申请，二维码是快捷方式。</p>
         </div>
-        <div id="tab-cards" class="tab-content hidden"><div class="form-row"><label class="field">卡片组合<select id="card-preset"><option value="all">综合监控</option><option value="performance">CPU / GPU / 内存</option><option value="storage">网络 / 磁盘 / 进程</option><option value="custom">自定义布局</option></select></label><button id="reset-cards" class="outline-button">恢复默认布局</button></div><p class="settings-message">点击卡片翻转查看详情。每个位置可切换卡片，字体和显示状态独立保存。</p><div id="card-settings-list"></div></div>
+        <div id="tab-cards" class="tab-content hidden"><p class="settings-message game-label">这里的设置仅影响系统视图，游戏布局独立显示。</p><div class="form-row"><label class="field">卡片组合<select id="card-preset"><option value="all">综合监控</option><option value="performance">CPU / GPU / 内存</option><option value="storage">网络 / 磁盘 / 进程</option><option value="custom">自定义布局</option></select></label><button id="reset-cards" class="outline-button">恢复默认布局</button></div><p class="settings-message">点击卡片翻转查看详情。每个位置可切换卡片，字体和显示状态独立保存。</p><div id="card-settings-list"></div></div>
         <div id="tab-appearance" class="tab-content hidden">
           <div class="form-row"><label class="field">主题<select id="theme-input"><option value="dark">深色</option><option value="oled">纯黑 · OLED</option><option value="light">浅色</option></select></label><label class="field">强调色<select id="accent-input"><option value="mint">薄荷绿</option><option value="blue">冰川蓝</option><option value="amber">琥珀金</option></select></label></div>
           <label class="field"><span>屏幕亮度 <output id="brightness-value" for="brightness-input"></output></span><input id="brightness-input" type="range" min="0.08" max="1" step="0.01" value="0.55"></label>
@@ -93,7 +144,7 @@
         </div>
         <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
         <div id="tab-about" class="tab-content hidden">
-          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.4.2</span></div></div>
+          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.5.0</span></div></div>
           <div class="release-panel">
             <div class="update-row">
               <div><strong>版本更新</strong><span id="release-state" role="status">尚未检查</span></div>
@@ -125,6 +176,10 @@
     <div class="about-brand"><img src="icon.svg" width="42" height="42" alt=""><h3 id="update-title">发现新版本</h3></div>
     <p id="update-copy"></p>
     <div class="update-actions"><button id="update-later" class="outline-button" autofocus>稍后</button><button id="update-now" class="solid-button">现在下载安装</button></div>
+  </dialog>
+  <dialog id="game-dialog" aria-labelledby="game-dialog-title" aria-describedby="game-dialog-copy">
+    <div class="game-row"><h3 id="game-dialog-title">帧时间峰值</h3><button class="outline-button" id="game-dialog-close">关闭</button></div>
+    <p id="game-dialog-copy"></p>
   </dialog>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <button id="screen-rest" class="screen-rest hidden" aria-label="屏幕休息，轻触恢复" aria-hidden="true"><span id="rest-clock">--:--</span><small>屏幕休息 · 轻触恢复</small></button>

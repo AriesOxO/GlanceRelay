@@ -7,6 +7,9 @@
   const C = window.PulseCore;
   const byId = id => document.getElementById(id);
   const history = new C.History(300);
+  const game = window.PulseGame;
+  let gameMode = false, autoView = false, ignoredSession = null;
+  let candidateSession = null, candidateEnd = 0;
   const native = typeof window.Android !== 'undefined';
   let localConfigToken = '', configuration = null, localPairingText = '', latest = null, receivedAt = null, toastTimer, usbPairingActive = false;
   let currentState = 'offline', activeTransport = '', browserGeneration = 0, abort = null;
@@ -58,8 +61,8 @@
     byId('message-bar').classList.toggle('warning', value.state !== 'connected');
     if (value.state === 'error') setMessage(value.message, true);
     if (native && showSettings && !byId('tab-connection').classList.contains('hidden')) setMessage(value.message || byId('connection-label').textContent, value.state === 'error');
-    if (native && value.state === 'connected' && previousState !== 'connected') notify(value.message || '电脑连接成功');
-    if (value.state === 'offline') { receivedAt = null; render(null); if (window.PulseFeatures) window.PulseFeatures.render(null, history); }
+    if (native && !gameMode && value.state === 'connected' && previousState !== 'connected') notify(value.message || '电脑连接成功');
+    if (value.state !== 'connected') receivedAt = null;
     updateFreshness();
     if (window.PulsePairingUI) window.PulsePairingUI.updateState(value, configuration);
   }
@@ -67,7 +70,13 @@
     configuration = value;
     updateMobileStatus();
     if (!native && value) { try { const publicValue = { protocol: value.protocol, name: value.name, serverId: value.serverId, version: value.version, host: value.host, port: value.port, mode: 'wifi', os: value.os }; localStorage.setItem('pulse-browser-config', JSON.stringify(publicValue)); } catch (_) {} }
-    if (value && latest && value.serverId !== latest.serverId) { latest = null; receivedAt = null; render(null); }
+    if (history.serverId && (!value || value.serverId !== history.serverId)) {
+      history.items.length = 0;
+      history.serverId = null;
+      receivedAt = null;
+      updateFreshness();
+      charts();
+    }
     byId('welcome').classList.toggle('hidden', !!value);
     if (value) {
       text('discovered-list',''); text('bluetooth-devices','');
@@ -86,6 +95,7 @@
     if (window.PulsePairingUI) window.PulsePairingUI.updateState({ state: currentState }, configuration);
   }
   function onSample(value) {
+    if (configuration && configuration.serverId && value && value.serverId !== configuration.serverId) return;
     if (!history.append(value)) return;
     latest = value; receivedAt = performance.now();
     if (configuration && configuration.serverId === value.serverId && value.name && configuration.name !== value.name) {
@@ -94,8 +104,54 @@
     }
     if (showSettings && !byId('tab-about').classList.contains('hidden')) renderAbout();
     text('computer-name', value.name || '我的电脑');
-    render(value); charts(); updateFreshness();
-    if (window.PulseFeatures) window.PulseFeatures.render(value, history);
+    if (game) {
+      game.ingest(value);
+      followFrames(value.details && value.details.game);
+    }
+    updateFreshness();
+    paintDashboard();
+  }
+  function paintDashboard() {
+    if (document.hidden || !byId('screen-rest').classList.contains('hidden')) return;
+    if (!gameMode) {
+      render(latest);
+      if (window.PulseFeatures) window.PulseFeatures.render(latest, history);
+    }
+    charts();
+  }
+  function followFrames(frames) {
+    const session = frames && frames.automatic && frames.state === 'live' && frames.session;
+    if (!session) {
+      candidateSession = null;
+      if (autoView) selectView(false, true);
+      return;
+    }
+    if (gameMode || session === ignoredSession) return;
+    // Require two distinct intervals. Hardware snapshots may repeat a Metal sample.
+    if (!(frames.fps >= 12) || !C.finite(frames.endTimestamp)) {
+      candidateSession = null;
+    } else if (session !== candidateSession || frames.endTimestamp - candidateEnd > 2500) {
+      candidateSession = session;
+      candidateEnd = frames.endTimestamp;
+    } else if (frames.endTimestamp > candidateEnd) {
+      selectView(true, true);
+    }
+  }
+  function selectView(enabled, automatic = false) {
+    autoView = enabled && automatic;
+    if (!automatic) {
+      const frames = latest && latest.details && latest.details.game;
+      ignoredSession = !enabled && frames ? frames.session : null;
+      savePref('view', enabled ? 'game' : 'system');
+    }
+    if (gameMode === enabled) return;
+    if (!enabled) game.back();
+    gameMode = enabled;
+    document.body.classList.toggle('game-mode', enabled);
+    byId('view-game').setAttribute('aria-pressed', String(enabled));
+    byId('view-system').setAttribute('aria-pressed', String(!enabled));
+    if (enabled && !showSettings) byId('toast').classList.add('hidden');
+    if (!automatic) paintDashboard();
   }
   function updateFreshness() {
     const old = C.stale(receivedAt, performance.now());
@@ -105,7 +161,11 @@
       const age = Math.max(0, Math.floor((performance.now() - receivedAt) / 1000));
       text('freshness', old ? '数据已过期 · ' + age + ' 秒前' : age < 2 ? '实时 · 刚刚更新' : age + ' 秒前更新');
     }
-    if (old && latest) { render(null); if (window.PulseFeatures) window.PulseFeatures.render(null, history); }
+    if (old && latest) {
+      latest = null;
+      if (game) { game.ingest(null); followFrames(null); }
+      paintDashboard();
+    }
     if (!old && latest && currentState === 'connected') byId('message-bar').classList.remove('warning');
   }
   function render(sample) {
@@ -132,7 +192,6 @@
       text('notice', sample.notices && sample.notices.length ? sample.notices[0] : native || location.protocol === 'https:' ? '数据来自电脑本地采集 · 已加密传输' : '数据来自电脑本地采集 · 本机连接');
       byId('notice').title = (sample.notices || []).join('\n');
     }
-    if (showSettings && !byId('tab-about').classList.contains('hidden')) renderAbout();
   }
   function renderDisks(disks) {
     const parent = byId('disk-list'); parent.textContent = '';
@@ -156,6 +215,8 @@
   function empty(parent, message) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = message; parent.append(p); }
 
   function charts() {
+    if (document.hidden || !byId('screen-rest').classList.contains('hidden')) return;
+    if (gameMode) return game.render();
     const style = getComputedStyle(document.documentElement);
     draw('cpu-chart', 'cpu.usage', style.getPropertyValue('--accent').trim(), 100);
     draw('gpu-chart', 'gpu.usage', style.getPropertyValue('--gpu').trim(), 100);
@@ -293,7 +354,9 @@
   }
   function back() { if (window.PulsePairingUI && window.PulsePairingUI.back()) return true; if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; byId('settings').classList.add('hidden');
     if (opener) opener.focus();
-    return true; } return window.PulseFeatures ? window.PulseFeatures.back() : false; }
+    return true; }
+    if (gameMode) return game.back();
+    return window.PulseFeatures ? window.PulseFeatures.back() : false; }
   function selectTab(name) { document.querySelectorAll('.tab-content').forEach(element => element.classList.toggle('hidden', element.id !== 'tab-' + name)); document.querySelectorAll('[data-tab]').forEach(button => {
       button.classList.toggle('active', button.dataset.tab === name);
       button.setAttribute('aria-pressed', String(button.dataset.tab === name));
@@ -430,7 +493,8 @@
       el.style.setProperty('--avoid-left', Math.ceil(left) + 'px');
       el.style.setProperty('--avoid-right', Math.ceil(right) + 'px');
     }
-    document.querySelectorAll('.workspace>header,.workspace>.message-bar,.workspace>footer,.dashboard>.card').forEach(el => {
+    const targets = gameMode ? '.game-summary,.game-trend,.game-device,.game-network' : '.dashboard>.card';
+    document.querySelectorAll('.workspace>header,.workspace>.message-bar,.workspace>footer,' + targets).forEach(el => {
       const box = el.getBoundingClientRect();
       avoid(el,box);
       if (el.classList.contains('primary')) {
@@ -539,7 +603,20 @@
     byId('brightness-input').addEventListener('input', () => { if (native) window.Android.brightness(Number(byId('brightness-input').value)); });
     byId('fullscreen-button').addEventListener('click', () => { if (native && window.Android.fullscreen) { window.Android.fullscreen(); notify('已进入全屏'); } else if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => notify('请使用浏览器的添加到主屏幕功能')); else notify('当前浏览器不支持全屏'); });
     byId('permissions-button').addEventListener('click', () => { if (native && window.Android.openPermissions) window.Android.openPermissions(); });
-    if (window.PulseFeatures) window.PulseFeatures.init(); if (window.PulseProtection) window.PulseProtection.init();
+    if (window.PulseFeatures) window.PulseFeatures.init();
+    if (window.PulseProtection) window.PulseProtection.init(paintDashboard);
+    if (game) {
+      game.init();
+      byId('view-system').addEventListener('click', () => selectView(false));
+      byId('view-game').addEventListener('click', () => selectView(true));
+      byId('game-back').addEventListener('click', () => {
+        selectView(false);
+        byId('view-system').focus();
+      });
+      selectView(pref('view', 'system') === 'game');
+    } else if (byId('view-game')) {
+      byId('view-game').disabled = true;
+    }
     if (window.PulseProtection) byId('burn-in-input').checked = window.PulseProtection.getSettings().enabled;
     byId('protection-input').addEventListener('change', () => { byId('burn-in-input').checked = byId('protection-input').checked; savePref('burn-in', String(byId('protection-input').checked)); });
     if (native) {
@@ -580,7 +657,13 @@
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
       requestWakeLock(); document.addEventListener('visibilitychange', requestWakeLock); document.addEventListener('pointerdown', requestWakeLock, { passive: true });
     }
-    render(null); charts();
+    paintDashboard();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        updateFreshness();
+        paintDashboard();
+      }
+    });
     if (window.PulsePairingUI) window.PulsePairingUI.init({ native, getConfiguration: () => configuration, getLocalToken: () => localConfigToken, getState: () => currentState, selectTab, openSettings });
     if (showAbout) { selectTab('about'); openSettings(); }
     if (showPairing && !native) { selectTab('connection'); openSettings(); }
@@ -590,7 +673,7 @@
     }
     updateClock();
     setInterval(updateClock, 1000);
-    window.addEventListener('resize', charts);
+    window.addEventListener('resize', () => { if (!cutout) charts(); });
     document.addEventListener('keydown', event => { if (byId('update-dialog').open) return; if (event.key === 'Escape') back();
       if (!showSettings || event.key !== 'Tab') return;
       const controls = Array.from(byId(activeSelect ? 'picker' : 'settings').querySelectorAll('button, input, select, textarea'))
@@ -602,7 +685,7 @@
       } });
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.4.2';
+    const bundledVersion = '1.5.0';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}

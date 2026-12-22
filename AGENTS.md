@@ -1,40 +1,38 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Project Structure
 
-- `desktop/`: .NET 8 Windows Forms collector, tray application, HTTPS server, and Bluetooth protocol.
-- `android/`: native Java client; sources in `src/cn/pulsedesk/monitor/`, resources in `res/`.
-- `web/`: shared HTML/CSS/JavaScript dashboard and `icon.svg`; bundled into both applications.
-- `installer/` and `scripts/`: Windows installation helpers, dependency manifests, and build tooling.
-- `tests/`: Node.js checks, Playwright acceptance scripts, C# self-tests, and Python installer checks.
-- `docs/`: requirements, architecture, development, and testing documentation. Generated files belong in ignored `.tools/` and `artifacts/` directories.
+- `desktop/` contains the .NET Windows collector and tray app. `bluetooth/` provides Windows BLE support.
+- `macos/` shares server code with `desktop/`. Native Swift/C collectors and AppKit controls live in `macos/native/`.
+- `android/` holds Java sources under `src/cn/pulsedesk/monitor/` and resources under `res/`.
+- `web/` supplies the shared dashboard and `icon.svg`. For WeChat, edit pages in `miniprogram/` and rebuild generated bundles from `miniprogram-src/crypto.js` and `web/core.js`.
 
-## Build, Test, and Development Commands
+## Build and Run
 
-Run commands from the repository root. Full builds require Windows x64, PowerShell 7, JDK 21 with `JAVA_HOME` configured, and Python 3.10+. The .NET SDK is pinned in `global.json`.
+Read `CONTRIBUTING.md` and the relevant guide in `docs/development/`. Run commands from the repository root. Use the SDK pinned in `global.json`.
 
-- `./scripts/Prepare-Tools.ps1`: prepare and verify local build dependencies.
-- `./scripts/Build-All.ps1`: build both applications and package release artifacts.
-- `./scripts/Build-Desktop.ps1`: build only the Windows collector.
-- `./scripts/Start-Desktop.ps1`: launch the built collector and tray interface.
-- `npm test`: run dependency-free dashboard data checks.
-- `node tests/platform.test.cjs`: check platform detection and screen protection.
-- `dotnet run --project tests/SelfTests.csproj -c Release`: verify authentication, encryption, and updates (Windows).
+- On Windows x64 with PowerShell 7, JDK 21 (`JAVA_HOME` set) and Python 3.10+, run `./scripts/Prepare-Tools.ps1`, then `./scripts/Build-All.ps1` to package Windows and Android. Launch with `./scripts/Start-Desktop.ps1`.
+- On macOS, install Apple Command Line Tools and Python 3. Run `./scripts/Build-Mac.sh` for both architectures, then `./scripts/Start-Mac.sh`.
+- For WeChat, run `npm ci` then `npm run build:mini` to refresh `artifacts/miniprogram-candidate/`.
 
-## Coding Style & Naming Conventions
+## Coding Style
 
-Follow surrounding code: two-space JavaScript indentation; four spaces for C#, Java, Python, and PowerShell. Use PascalCase for C# types/methods and Java classes; camelCase for Java/JavaScript methods and variables. Keep script names descriptive, such as `Build-Android.ps1`. No formatter or linter is configured. Preserve LF endings and existing PowerShell UTF-8 BOM encoding for Windows compatibility.
+Indent JavaScript with two spaces and C#, Java, Python and PowerShell with four. Use PascalCase for C# types and methods and Java classes. Use camelCase for Java and JavaScript methods and variables. Preserve existing PowerShell BOMs. No formatter or linter is configured.
 
 ## Testing Guidelines
 
-Tests use custom assertions, Playwright, and C# self-tests; no coverage threshold is configured. Follow `tests/*.test.cjs`, `tests/*.test.py`, and `*Tests.cs` naming patterns. Run relevant checks before submitting. Desktop builds and C# self-tests must run sequentially because they share build intermediates.
+Under `tests/`, follow `*.test.cjs`, `*.test.py` and `*Tests.cs`. No coverage threshold is configured.
 
-For browser acceptance, use Node.js 22.4+, run `npm ci` and `npx playwright install chromium` with `PLAYWRIGHT_BROWSERS_PATH` set to `.tools/browsers`, start the collector, then run `npm run test:browser`. `npm run test:phone` requires an already-paired debug APK and an authorized ADB test device; select it with `ANDROID_SERIAL`.
+- Run `npm test` for dashboard data and `npm run test:mini -- --unit-only` for WeChat client logic.
+- Run `dotnet run --project tests/SelfTests.csproj -c Release` after Windows builds finish. They share intermediate files.
+- For Playwright, use Node.js 22.4+, run `npm ci`, set `PLAYWRIGHT_BROWSERS_PATH` to the absolute path of `.tools/browsers`, then run `npx playwright install chromium webkit`. Check layouts with `npm run test:controls`.
+- Start the Windows collector before `npm run test:browser`. Quit the Mac service before `npm run test:mac` or `npm run test:mac:browser`.
+- Run `npm run test:phone` only on an authorized ADB test device with a paired debug APK. Select it with `ANDROID_SERIAL`. Tests change settings and use the camera.
 
-## Commit & Pull Request Guidelines
+## Commits and Pull Requests
 
-Use concise Chinese, action-oriented subjects, matching Git history; Conventional Commits prefixes are not established. Keep commits focused. PRs should describe the use case, changes, verification commands and environment, and relevant issues. Include screenshots for dashboard changes.
+Write focused Chinese commit subjects such as `优化各端控件布局`. Describe the use case, changes, verification commands and environment. Link relevant issues and include screenshots for UI changes. Redact pairing data, device identifiers and signing credentials.
 
-## Security & Configuration Tips
+## Releases
 
-Keep pairing keys, certificates, signing materials, and private configuration out of commits and reports. Preserve third-party notices and MIT licensing for project-owned code. Read `CONTRIBUTING.md` before contributing.
+Preserve MIT and third-party notices. Synchronize product versions with `package.json`, increment the Android version code and run `python3 scripts/verify-versions.py`. GitHub Actions builds official releases from tags.

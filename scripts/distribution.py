@@ -39,7 +39,7 @@ def build(version):
         with zipfile.ZipFile(apk) as app:
             require(app.testzip() is None and {"AndroidManifest.xml", "classes.dex"} <= set(app.namelist()), "APK 不完整")
             require(not any(n.startswith("lib/") or n.endswith(".so") for n in app.namelist()), "发现原生库，需要重新核对安卓架构")
-            for name in ["index.html", "style.css", "app.js", "core.js", "features.js", "protection.js", "pairing.js",
+            for name in ["index.html", "style.css", "app.js", "game.js", "core.js", "features.js", "protection.js", "pairing.js",
                          "manifest.webmanifest", "sw.js", "icon.svg", "licenses/MIT.txt"]:
                 expected = (root / "web" / name).read_bytes()
                 require(source.read("电脑端/web/"+name) == app.read("assets/"+name) == expected,

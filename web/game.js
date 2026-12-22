@@ -1,0 +1,276 @@
+(function (root) {
+  'use strict';
+  const { finite, format, rate } = root.PulseCore;
+  const byId = id => document.getElementById('game-' + id);
+  const duration = 30000;
+  const frames = [];
+  let latest = null, peak = null;
+
+  function text(id, value) {
+    const element = byId(id);
+    if (element.textContent !== value) element.textContent = value;
+  }
+  const unit = (value, suffix, digits = 0) => finite(value) ? format(value, digits) + suffix : '—';
+  const valid = value => finite(value) && value >= 0;
+  const pad = value => String(Math.floor(value)).padStart(2, '0');
+  const elapsed = seconds => valid(seconds) ? [seconds / 3600, seconds / 60 % 60, seconds % 60].map(pad).join(':') : '—';
+  const time = stamp => new Date(stamp).toTimeString().slice(0, 8);
+  const gameOf = sample => sample && sample.details && sample.details.game;
+  const isMac = sample => (sample.platform && sample.platform.os === 'macos') ||
+    (gameOf(sample) && gameOf(sample).source === 'metal');
+  function windowEnd(sample) {
+    const end = gameOf(sample).endTimestamp;
+    return finite(end) ? end : sample.timestamp;
+  }
+
+  // Keep references to the original snapshots so a peak always opens its own readings.
+  function ingest(sample) {
+    const previous = gameOf(latest), game = gameOf(sample);
+    if (!game || !previous || sample.serverId !== latest.serverId || game.session !== previous.session || game.source !== previous.source ||
+        game.name !== previous.name || sample.sequence < latest.sequence || sample.timestamp < latest.timestamp ||
+        (game.state !== 'live' && game.state !== 'paused') || (game.state === 'live' && previous.state === 'paused')) {
+      if (frames.length || peak) {
+        frames.length = 0;
+        peak = null;
+        back();
+      }
+    }
+    latest = sample;
+    if (!game || game.state !== 'live') return;
+    const end = windowEnd(sample);
+    // The frame window ends before the hardware sample. Keep two earlier readings
+    // so a peak at the left edge can still use the closest hardware timestamp.
+    while (frames.length && end - frames[0].timestamp > duration + 1000) frames.shift();
+    if (!frames.length || windowEnd(frames[frames.length - 1]) < end) frames.push(sample);
+    if (frames.length > 34) frames.shift();
+  }
+
+  function busiest(details) {
+    let max = null;
+    if (Array.isArray(details.cpuCoreLoads)) {
+      for (const core of details.cpuCoreLoads) {
+        if (core && valid(core.value) && core.value <= 100 && !/total|average|总计|平均/i.test(core.name) &&
+            (max === null || core.value > max)) max = core.value;
+      }
+    }
+    return unit(max, '%');
+  }
+  function capacity(metric, scale) {
+    if (!metric || !valid(metric.used) || !finite(metric.total) || metric.total <= 0) return '—';
+    const total = format(metric.total / scale, 1).replace(/\.0$/, '');
+    const amount = format(metric.used / scale, 1) + ' / ' + total + ' GB';
+    return scale === 1 ? amount : amount + ' · ' + unit(metric.used / metric.total * 100, '%');
+  }
+  function hardware(sample) {
+    for (const key of ['gpu', 'cpu', 'memory']) {
+      const metric = sample[key] || {};
+      text(key + '-usage', format(metric.usage));
+      const bar = byId(key + '-bar');
+      const width = (valid(metric.usage) ? Math.min(100, metric.usage) : 0) + '%';
+      if (bar.style.width !== width) bar.style.width = width;
+      if (key === 'memory') continue;
+      text(key + '-temperature', unit(metric.temperature, ' °C'));
+      text(key + '-power', unit(metric.power, ' W'));
+      text(key + '-clock', unit(metric.clock, ' MHz'));
+    }
+    const details = sample.details || {}, memory = sample.memory || {};
+    const mac = isMac(sample), shared = details.memorySharedWithGpu === true;
+    const missingGpu = mac && !['usage', 'clock', 'power', 'temperature', 'used'].some(key => sample.gpu && finite(sample.gpu[key]));
+    text('gpu-label', missingGpu ? '未提供读数' : 'GPU');
+    text('hotspot-label', mac ? '内存' : '热点');
+    text('hotspot', mac ? gpuMemory(sample.gpu) : unit(details.gpuHotspot, ' °C'));
+    text('busiest-label', mac ? '逻辑核' : '最忙核心');
+    text('busiest', mac ? format(details.logicalProcessors) : busiest(details));
+    text('memory-used', capacity(memory, 1));
+    text('memory-free', valid(memory.total) && valid(memory.used) && memory.total >= memory.used ? unit(memory.total - memory.used, ' GB', 1) : '—');
+    text('vram-label', shared ? '内存类型' : '显存');
+    text('vram', shared ? '统一内存' : capacity(sample.gpu, 1024));
+  }
+  function gpuMemory(gpu) {
+    return gpu && valid(gpu.used) ? unit(gpu.used / 1024, ' GB', 1) : '—';
+  }
+  function throughput(value) {
+    if (!valid(value)) return '—';
+    const speed = rate(value);
+    return speed.value + ' ' + speed.unit;
+  }
+  function network(sample) {
+    const net = sample.network || {}, probe = sample.details && sample.details.gameNetwork;
+    if (probe) {
+      const loss = valid(probe.lossPercent) ? '丢包 ' + unit(probe.lossPercent, '%', 1) : '';
+      if (probe.state === 'error') return ('网络探测失败　' + loss).trim();
+      if (probe.state === 'measuring' && !loss) return '正在探测网络…';
+      return ('探测延迟 ' + unit(probe.rttMs, ' ms') + '　抖动 ' + unit(probe.jitterMs, ' ms', 1) + '　' + loss).trim();
+    }
+    return valid(net.download) || valid(net.upload) ? '整机 ↓ ' + throughput(net.download) + '　↑ ' + throughput(net.upload) : '等待网络数据';
+  }
+
+  function emptyState(game) {
+    if (!latest) return ['等待连接电脑', '连接后即可查看游戏和硬件数据。'];
+    if (game && isMac(latest)) {
+      const select = '在 Mac 菜单栏「游戏帧率」开启自动跟随或指定应用。';
+      switch (game.state) {
+        case 'disabled': return ['尚未开启帧率采集', select];
+        case 'waiting': return ['等待 Metal 画面', '切回使用 Metal 的应用，持续渲染后即可查看帧率。'];
+        case 'paused': return ['帧率采集已暂停', '请切回游戏，或' + select];
+        case 'error': return ['帧率采集失败', '请重新' + select];
+        case 'unsupported': return ['暂不支持帧率采集', '请检查系统支持情况，再' + select];
+      }
+    }
+    switch (game && game.state) {
+      case 'disabled': return ['尚未开启帧率采集', '在 Windows 托盘「服务选项 → 游戏帧率」开启自动跟随或指定窗口。'];
+      case 'waiting': return ['等待游戏画面', '请把游戏切到前台。若持续没有数据，请检查所选窗口是否使用 DXGI 或 D3D9。'];
+      case 'paused': {
+        const last = frames[frames.length - 1];
+        return ['帧率采集已暂停', (last ? '上次采样于 ' + time(windowEnd(last)) + '。' : '') + '切回游戏窗口即可继续。'];
+      }
+      case 'error': return ['帧率采集失败', '请检查 Windows 事件跟踪权限，再从托盘重新选择窗口。'];
+      default: return ['当前电脑未提供帧数据', '仍可查看下方硬件指标。'];
+    }
+  }
+  function render() {
+    const game = gameOf(latest), live = !!game && game.state === 'live';
+    const data = live ? game : {};
+    text('name', game && game.name || '游戏帧率');
+    text('elapsed', elapsed(game && game.elapsedSeconds));
+    text('fps', format(data.fps));
+    const metal = latest && isMac(latest);
+    text('low-label', metal ? '跳过帧' : '1% Low');
+    text('low', metal ? format(data.skippedFrames) : live && !finite(data.lowFps) ? '采样中' : format(data.lowFps));
+    text('frame-label', metal ? '平均帧间隔' : '帧时间');
+    text('window', metal ? '30 秒 · 分段峰值' : '最近 30 秒');
+    text('average', format(data.averageFps));
+    text('frame', format(data.frameMs, 1));
+    text('network', network(latest || {}));
+    hardware(latest || {});
+    byId('trend').classList.toggle('hidden', !live);
+    byId('empty').classList.toggle('hidden', live);
+    if (live) draw();
+    else {
+      const [title, hint] = emptyState(game);
+      text('state', title);
+      text('hint', hint);
+    }
+  }
+
+  function eachBucket(start, visit) {
+    for (const sample of frames) {
+      const buckets = gameOf(sample).peaks;
+      const end = windowEnd(sample);
+      if (!Array.isArray(buckets) || end < start) continue;
+      for (let i = 0; i < buckets.length; i++) {
+        const stamp = end - (buckets.length - 1 - i) * 100;
+        if (stamp >= start) visit(stamp, buckets[i]);
+      }
+    }
+  }
+
+  // Draw gaps where snapshots or individual peak buckets are missing.
+  function draw() {
+    const canvas = byId('chart');
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return;
+    const ratio = Math.min(2, root.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(width * ratio)) canvas.width = Math.round(width * ratio);
+    if (canvas.height !== Math.round(height * ratio)) canvas.height = Math.round(height * ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const style = getComputedStyle(document.documentElement);
+    const color = name => style.getPropertyValue('--' + name).trim();
+    const accent = color('accent');
+    const start = windowEnd(latest) - duration;
+    peak = null;
+    eachBucket(start, (stamp, value) => {
+      if (finite(value) && value > 0 && (!peak || value > peak.value)) peak = { value, stamp };
+    });
+    const max = Math.max(25, peak ? peak.value * 1.2 : 0);
+    const x = stamp => 2 + (width - 4) * ((stamp - start) / duration);
+    const y = ms => height - 2 - (height - 4) * ms / max;
+    const reference = y(1000 / 60);
+    ctx.strokeStyle = color('border');
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, reference);
+    ctx.lineTo(width, reference);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = color('muted');
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('16.7 ms', width - 2, reference - 3);
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = accent;
+    const shade = ctx.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(0, accent + '65');
+    shade.addColorStop(1, accent + '05');
+    const gap = gameOf(latest).source === 'metal' ? 2500 : 250;
+    let first, last;
+    function finish() {
+      if (last === undefined) return;
+      if (last === first) {
+        ctx.fillStyle = accent;
+        ctx.fill();
+      } else {
+        ctx.stroke();
+        ctx.lineTo(x(last), height);
+        ctx.lineTo(x(first), height);
+        ctx.closePath();
+        ctx.fillStyle = shade;
+        ctx.fill();
+      }
+      last = undefined;
+    }
+    eachBucket(start, (stamp, value) => {
+      if (!finite(value) || value <= 0) return finish();
+      if (stamp - last > gap) finish();
+      if (last === undefined) {
+        first = stamp;
+        ctx.beginPath();
+        ctx.arc(x(stamp), y(value), 1.4, 0, Math.PI * 2);
+      } else {
+        ctx.lineTo(x(stamp), y(value));
+      }
+      last = stamp;
+    });
+    finish();
+    const button = byId('peak');
+    button.classList.toggle('hidden', !peak);
+    if (!peak) return;
+    ctx.fillStyle = color('warning');
+    ctx.beginPath();
+    ctx.arc(x(peak.stamp), y(peak.value), 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    button.style.left = 'clamp(max(38px,4em),' + x(peak.stamp) / width * 100 + '%,calc(100% - max(38px,4em)))';
+    text('peak', unit(peak.value, ' ms', 1));
+  }
+  function showPeak() {
+    if (!peak) return;
+    const { value, stamp } = peak;
+    const sample = frames.reduce((nearest, item) =>
+      Math.abs(item.timestamp - stamp) < Math.abs(nearest.timestamp - stamp) ? item : nearest);
+    const gpu = sample.gpu || {};
+    text('dialog-title', time(stamp) + ' 附近 · 峰值 ' + unit(value, ' ms', 1));
+    const readings = isMac(sample) ?
+      '\n处理器占用　' + unit(sample.cpu && sample.cpu.usage, '%') + '\n显卡内存用量　' + gpuMemory(gpu) :
+      '\n最忙核心　' + busiest(sample.details) + '\n显存用量　' + capacity(gpu, 1024);
+    text('dialog-copy', Math.abs(sample.timestamp - stamp) > 1500 ? '此时段没有相近的硬件采样。' :
+      '显卡占用　' + unit(gpu.usage, '%') + '　' + unit(gpu.temperature, ' °C') +
+      readings +
+      '\n\n硬件读数取自峰值附近的采样，仅供排查参考。');
+    if (!byId('dialog').open) byId('dialog').showModal();
+  }
+  function back() {
+    const dialog = byId('dialog');
+    if (!dialog.open) return false;
+    dialog.close();
+    return true;
+  }
+  function init() {
+    byId('peak').addEventListener('click', showPeak);
+    byId('dialog-close').addEventListener('click', back);
+  }
+  root.PulseGame = { init, ingest, render, back };
+})(window);
