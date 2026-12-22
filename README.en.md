@@ -4,7 +4,7 @@
 
 <div align="center">
 
-[![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml/badge.svg)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
+[![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://img.shields.io/github/actions/workflow/status/AriesOxO/GlanceRelay/build.yml?branch=main&label=build)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
 
 [Download](#download) · [Quick start](#quick-start) · [Features](#features) · [Troubleshooting](#troubleshooting) · [简体中文](README.md)
 

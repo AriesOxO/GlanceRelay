@@ -4,7 +4,7 @@
 
 <div align="center">
 
-[![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml/badge.svg)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
+[![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://img.shields.io/github/actions/workflow/status/AriesOxO/GlanceRelay/build.yml?branch=main&label=build)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
 
 [下载安装](#按平台下载) · [首次配对](#首次配对) · [使用说明](docs/development/使用说明.md) · [常见问题](#连接问题) · [English](README.en.md)
 
