@@ -50,6 +50,14 @@ public final class ConnectionManager {
     private volatile long lastProbe;
     private volatile JSONObject current;
     private volatile boolean connected;
+    private volatile boolean gameView;
+
+    synchronized void setGameView(boolean enabled) {
+        if (gameView == enabled) return;
+        gameView = enabled;
+        // 仅重建当前连接，让服务端按连接生命周期登记和释放订阅。
+        if (current != null) start(current);
+    }
 
     ConnectionManager(MainActivity owner) {
         activity = owner;
@@ -132,7 +140,7 @@ public final class ConnectionManager {
     }
 
     private void wifi(JSONObject config, int id) throws Exception {
-        HttpsURLConnection request = openHttps(config, "/api/stream");
+        HttpsURLConnection request = openHttps(config, gameView ? "/api/stream?game=1" : "/api/stream");
         if (!install(() -> request.disconnect(), id)) return;
         try {
             int status = request.getResponseCode();
@@ -171,6 +179,7 @@ public final class ConnectionManager {
             byte[] clientNonce = new byte[32]; new SecureRandom().nextBytes(clientNonce);
             byte[] key = decode(config.getString("token"));
             JSONObject auth = new JSONObject(); auth.put("type", "auth"); auth.put("nonce", encode(clientNonce)); auth.put("proof", encode(proof(key, "PD1-client", serverNonce, clientNonce)));
+            if (gameView) auth.put("game", true);
             socket.getOutputStream().write((auth.toString() + "\n").getBytes(StandardCharsets.UTF_8)); socket.getOutputStream().flush();
             JSONObject welcome = new JSONObject(readLine(input, 4096));
             if (!"welcome".equals(welcome.optString("type")) || !config.getString("serverId").equals(welcome.optString("serverId")) || !MessageDigest.isEqual(decode(welcome.getString("proof")), proof(key, "PD1-server", clientNonce, serverNonce))) throw new AuthenticationFailure("蓝牙认证失败，请重新配对");

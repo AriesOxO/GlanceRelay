@@ -107,9 +107,6 @@
 .accent-amber{--accent:#f4c477}
 .light.accent-blue{--accent:#237da5}
 .light.accent-amber{--accent:#a17318}
-.compact .card{padding:10px 12px}
-.compact .dashboard{gap:8px}
-.compact .metric-line{margin-top:5px}
 @media(min-width:1400px){.workspace{padding:0 40px;grid-template-rows:90px 35px minmax(0,1fr) 38px}
 .dashboard{gap:22px}
 .card{padding:26px}
@@ -415,8 +412,6 @@ input[type=range]{-webkit-appearance:none;appearance:none;background:transparent
 input[type=range]::-webkit-slider-runnable-track{height:5px;background:var(--border);border-radius:6px}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;margin-top:-6px;background:var(--accent);border:2px solid var(--bg)}
 .field input[type=range]{height:30px;background:transparent;border:0;margin:0}
-.compact .card{padding:6px 8px;border-radius:7px}
-.compact .dashboard{gap:5px}
 
 html:not(.pointer-input) .settings-tabs button:focus-visible,html:not(.pointer-input) .choice:focus-visible,html:not(.pointer-input) #picker-options button:focus-visible{
  outline:none;box-shadow:inset 0 0 0 1px var(--accent)
@@ -679,7 +674,6 @@ body:not(.game-mode) .game-label,body:not(.game-mode) .game-network,body:not(.ga
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(9.9em,1.32fr) minmax(8.8em,1fr);gap:var(--game-gap);overflow:auto;
  min-width:0;min-height:0;font-size:clamp(11px,min(1.6vw,2.75vh),23px);line-height:1.25;font-variant-numeric:tabular-nums
 }
-.compact #game-dashboard{--game-gap:5px;--pad-y:.55em;--pad-x:.8em}
 .game-frames,.game-device{border-radius:1em;background:linear-gradient(125deg,var(--card),var(--card-alt));border:1px solid var(--border);overflow:hidden;min-width:0;min-height:0}
 .game-frames{display:grid;grid-column:1/-1;grid-template-columns:32% minmax(0,1fr);padding:var(--pad-y) 0}
 .game-summary,.game-trend,.game-device{
@@ -711,6 +705,7 @@ body:not(.game-mode) .game-label,body:not(.game-mode) .game-network,body:not(.ga
 #game-back:before{top:3px;bottom:3px}
 .game-device{padding-top:var(--pad-y);padding-bottom:var(--pad-y);--device:var(--accent)}
 .game-device h2{display:flex;align-items:center}
+#game-cpu-help{padding:0;background:transparent;border:0;color:var(--device);font:inherit;text-decoration:underline;text-underline-offset:2px}
 .game-gpu{--device:var(--gpu)}
 .game-memory{--device:var(--memory)}
 .game-device svg,.game-device .game-row:first-child,.game-device .game-row:nth-child(2) b{color:var(--device)}

@@ -82,7 +82,7 @@ def build(lite, folder):
           Key='Software\\AriesOxO\\GlanceRelay\\Products\\'+product_code,Name='BundleId',Type='raw',Bitness='always64')
     child(pkg,'SetProperty',Id='ARPINSTALLLOCATION',Value='[APPDIR]',After='CostFinalize',Sequence='execute')
     child(pkg,'WixVariable',Id='WixUILicenseRtf',Value=str(out/'InstallLicense.rtf'))
-    child(pkg,'Property',Id='WIXUI_EXITDIALOGOPTIONALTEXT',Value='安装完成后，请从开始菜单打开“屏脉 GlanceRelay”。需要卸载时，可使用开始菜单的“卸载屏脉 GlanceRelay”、安装目录中的 Uninstall.exe，或 Windows 设置中的应用卸载入口。首次启动可能请求管理员授权。')
+    child(pkg,'Property',Id='WIXUI_EXITDIALOGOPTIONALTEXT',Value='查看 CPU 温度和功率，请在开始菜单右键“屏脉 GlanceRelay”，选择“以管理员身份运行”。需要卸载时，可使用开始菜单的“卸载屏脉 GlanceRelay”、安装目录中的 Uninstall.exe，或 Windows 设置中的应用卸载入口。')
     if lite:
         child(pkg,'Binary',Id='RuntimePreparation',SourceFile=str(helper))
         child(pkg,'CustomAction',Id='PrepareRuntimes',BinaryRef='RuntimePreparation',ExeCommand='',

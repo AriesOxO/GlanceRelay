@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
             web.getLocationOnScreen(point);
             android.util.Log.d("PulseDesk", "视口偏移=" + point[0] + "," + point[1]);
         });
-        setBrightness(preferences.getFloat("brightness", .55f));
+        setBrightness(preferences.getFloat("appBrightness", 0f));
         immerse();
         web.loadUrl("file:///android_asset/index.html");
     }
@@ -195,13 +195,9 @@ public class MainActivity extends Activity {
         preferences.edit().putString("configuration", Base64.encodeToString(combined, Base64.NO_WRAP)).apply();
     }
     private void setBrightness(float value) {
-        float brightness = Math.max(.08f, Math.min(1f, value));
-        WindowManager.LayoutParams attributes = getWindow().getAttributes(); attributes.screenBrightness = brightness; getWindow().setAttributes(attributes);
-        preferences.edit().putFloat("brightness", brightness).apply();
-    }
-    private void temporaryBrightness(float value) {
-        WindowManager.LayoutParams attributes = getWindow().getAttributes();
-        attributes.screenBrightness = Math.max(.03f, Math.min(1f, value)); getWindow().setAttributes(attributes);
+        float brightness = value <= 0 ? 0 : Math.max(.08f, Math.min(1f, value));
+        WindowManager.LayoutParams attributes = getWindow().getAttributes(); attributes.screenBrightness = brightness == 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : brightness; getWindow().setAttributes(attributes);
+        preferences.edit().putFloat("appBrightness", brightness).apply();
     }
     private void scan() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.CAMERA}, 41); return; }
@@ -341,16 +337,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void saveConfiguration(String value) { runOnUiThread(() -> MainActivity.this.saveConfiguration(value)); }
         @JavascriptInterface public void scanQr() { runOnUiThread(() -> scan()); }
         @JavascriptInterface public void discover() { connection.discover(); }
+        @JavascriptInterface public void setGameView(boolean enabled) { connection.setGameView(enabled); }
         @JavascriptInterface public void discoverBluetooth() { runOnUiThread(() -> MainActivity.this.discoverBluetooth()); }
         @JavascriptInterface public void reconnect() { connectionWanted = true; if (configuration != null) connection.start(configuration); }
         @JavascriptInterface public void disconnect() { connectionWanted = false; connection.stop(); state("offline", "", "已断开连接", 0); }
         @JavascriptInterface public void requestPairing(String device) { pairingClient.request(device); }
         @JavascriptInterface public void cancelPairing() { pairingClient.cancel(); }
         @JavascriptInterface public void brightness(float value) { runOnUiThread(() -> setBrightness(value)); }
-        @JavascriptInterface public void temporaryBrightness(float value) { runOnUiThread(() -> MainActivity.this.temporaryBrightness(value)); }
         @JavascriptInterface public void openPermissions() { runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName())))); }
         @JavascriptInterface public void fullscreen() { runOnUiThread(() -> immerse()); }
-        @JavascriptInterface public String getBrightness() { return String.valueOf(preferences.getFloat("brightness", .55f)); }
+        @JavascriptInterface public String getBrightness() { return String.valueOf(preferences.getFloat("appBrightness", 0f)); }
         @JavascriptInterface public String pairedDevices() {
             JSONArray devices = new JSONArray();
             try {

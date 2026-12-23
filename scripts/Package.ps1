@@ -19,7 +19,7 @@ Copy-Item -LiteralPath (Join-Path $taskRoot 'ROADMAP.md') -Destination $taskRele
 Copy-Item -LiteralPath (Join-Path $taskRoot 'docs'),(Join-Path $taskRoot 'licenses') -Destination $taskRelease -Recurse
 Copy-Item -LiteralPath (Join-Path $taskRoot 'scripts\Start-Desktop.ps1'),(Join-Path $taskRoot 'scripts\Allow-Lan.ps1') -Destination (Join-Path $taskRelease 'scripts')
 Copy-Item -LiteralPath (Join-Path $taskRoot 'scripts\Install-Desktop.ps1') -Destination (Join-Path $taskRelease 'scripts')
-$taskGuide = "屏脉 GlanceRelay $taskVersion`n`nWindows：完整解压后运行安装并启动电脑端.cmd。Android：安装通用 APK。`n`n游戏模式：从托盘「服务选项 → 游戏帧率」开启自动跟随前台应用，或指定窗口后在仪表盘点「游戏」。`n`nUSB 直连：手机开启 USB 调试并授权电脑，在电脑端配对手机页面点击 USB 数据线直连，再用 Android 版屏脉扫码。数据通过数据线传输，不需要网络共享。`n`n微信小程序正在开发中。完整说明见 README.md 和 docs/development/使用说明.md。`n"
+$taskGuide = "屏脉 GlanceRelay $taskVersion`n`nWindows：完整解压后运行安装并启动电脑端.cmd。Android：安装通用 APK。`n`n游戏模式：在仪表盘点「游戏」即自动跟随前台应用，全部设备离开游戏页后停止采集。查看 CPU 温度和功率，请在启动时允许管理员授权。`n`nUSB 直连：手机开启 USB 调试并授权电脑，在电脑端配对手机页面点击 USB 数据线直连，再用 Android 版屏脉扫码。数据通过数据线传输，不需要网络共享。`n`n微信小程序正在开发中。完整说明见 README.md 和 docs/development/使用说明.md。`n"
 [IO.File]::WriteAllText((Join-Path $taskRelease '使用说明.txt'),$taskGuide,[Text.UTF8Encoding]::new($false))
 foreach($taskScript in Get-ChildItem -LiteralPath (Join-Path $taskRelease 'scripts') -Filter '*.ps1') {
     $taskSource = [IO.File]::ReadAllText($taskScript.FullName)

@@ -102,6 +102,8 @@ def verify(lite, folder):
         require(('coreclr.dll' in files) == (not lite), '安装包运行时与版本不符')
         require('PresentationFramework.dll' not in files, '离线安装包包含未使用的 WPF')
         properties = dict(query(database, 'SELECT `Property`, `Value` FROM `Property`', 2))
+        hint = properties.get('WIXUI_EXITDIALOGOPTIONALTEXT', '')
+        require('CPU 温度和功率' in hint and '以管理员身份运行' in hint, 'MSI 完成页缺少 CPU 传感器授权提示')
         require(properties.get('WIXUI_INSTALLDIR') == 'APPDIR' and 'APPDIR' in properties.get('SecureCustomProperties', '').split(';'),
                 'MSI 安装目录选择未绑定实际程序目录或未传入提权安装')
         dialogs = {row[0] for row in query(database, 'SELECT `Dialog` FROM `Dialog`', 1)}
@@ -203,6 +205,9 @@ def verify(lite, folder):
             and theme.find('.//{*}BrowseDirectoryAction[@VariableName="InstallFolder"]') is not None,
             'EXE 缺少实际目录输入和浏览操作')
     localization = xml.parse(unpacked / 'ba/thm.wxl')
+    for key in ('InstallMessage', 'InstallMessageOptions'):
+        hint = localization.find(f'.//{{*}}String[@Id="{key}"]').get('Value')
+        require('CPU 温度和功率' in hint and '管理员授权' in hint, 'EXE 安装页缺少 CPU 传感器授权提示')
     require(localization.find('.//{*}String[@Id="InstallOptionsButton"]').get('Value') == '安装位置', 'EXE 安装位置入口没有中文说明')
     require([item.tag.split('}')[-1] for item in chain] ==
             (['ExePackage', 'MsiPackage'] if lite else ['MsiPackage']), 'EXE 安装顺序错误')

@@ -96,7 +96,7 @@
           <div class="game-row">核心频率<b id="game-gpu-clock">—</b></div>
         </section>
         <section class="game-device game-cpu">
-          <div class="game-row"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>处理器</h2>CPU</div>
+          <div class="game-row"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>处理器</h2><span id="game-cpu-label">CPU</span><button type="button" id="game-cpu-help" class="hidden">读数缺失？</button></div>
           <div class="game-row"><strong><span id="game-cpu-usage">—</span><small>%</small></strong><b id="game-cpu-temperature">—</b></div>
           <div class="game-meter"><i id="game-cpu-bar"></i></div>
           <div class="game-row"><span><span id="game-busiest-label">最忙核心</span> <b id="game-busiest">—</b></span><span>功耗 <b id="game-cpu-power">—</b></span></div>
@@ -137,14 +137,12 @@
         <div id="tab-cards" class="tab-content hidden"><p class="settings-message game-label">这里的设置仅影响系统视图，游戏布局独立显示。</p><div class="form-row"><label class="field">卡片组合<select id="card-preset"><option value="all">综合监控</option><option value="performance">CPU / GPU / 内存</option><option value="storage">网络 / 磁盘 / 进程</option><option value="custom">自定义布局</option></select></label><button id="reset-cards" class="outline-button">恢复默认布局</button></div><p class="settings-message">点击卡片翻转查看详情。每个位置可切换卡片，字体和显示状态独立保存。</p><div id="card-settings-list"></div></div>
         <div id="tab-appearance" class="tab-content hidden">
           <div class="form-row"><label class="field">主题<select id="theme-input"><option value="dark">深色</option><option value="oled">纯黑 · OLED</option><option value="light">浅色</option></select></label><label class="field">强调色<select id="accent-input"><option value="mint">薄荷绿</option><option value="blue">冰川蓝</option><option value="amber">琥珀金</option></select></label></div>
-          <label class="field"><span>屏幕亮度 <output id="brightness-value" for="brightness-input"></output></span><input id="brightness-input" type="range" min="0.08" max="1" step="0.01" value="0.55"></label>
-          <label class="check-field"><input type="checkbox" id="burn-in-input" checked>OLED 保护 · 像素移动、自动变暗与屏保</label>
-          <label class="check-field"><input type="checkbox" id="compact-input">紧凑布局</label>
-          <p class="settings-message">Android 应用在前台保持常亮，切到后台会停止连接。亮度只作用于本应用。</p>
+          <label class="field"><span>应用亮度 <output id="brightness-value" for="brightness-input"></output></span><input id="brightness-input" type="range" min="0.07" max="1" step="0.01" value="0.07"></label>
+          <p class="settings-message">前台默认常亮。亮度滑块拉到最左侧跟随系统，向右调整仅影响屏脉。</p>
         </div>
-        <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>开启 OLED 保护</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">整个界面定期轻微移动；空闲时变暗并进入纯黑屏保，轻触恢复。推荐纯黑主题与较低亮度。这些措施降低长期静态显示风险，不能消除硬件烧屏。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
+        <div id="tab-protection" class="tab-content hidden"><label class="check-field"><input type="checkbox" id="protection-input" checked>OLED 保护 · 像素移动</label><div class="form-row"><label class="field">空闲后降低亮度<select id="dim-time-input"><option value="0">从不</option><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option></select></label><label class="field">空闲后屏幕休息<select id="rest-time-input"><option value="0">从不</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option></select></label></div><button id="preview-protection" class="solid-button">预览屏幕休息</button><p class="settings-message">两项均选「从不」时，仪表盘持续显示。像素移动独立生效。长时间使用 OLED 屏幕时建议降低亮度，减少烧屏风险。</p><p class="settings-message">锁屏不显示应用。切到后台或锁屏会暂停手机连接，返回前台自动恢复。</p></div>
         <div id="tab-about" class="tab-content hidden">
-          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.5.1</span></div></div>
+          <div class="about-brand"><img src="icon.svg" width="52" height="52" alt=""><div><h3>屏脉 GlanceRelay</h3><span id="edition">版本 1.5.2</span></div></div>
           <div class="release-panel">
             <div class="update-row">
               <div><strong>版本更新</strong><span id="release-state" role="status">尚未检查</span></div>

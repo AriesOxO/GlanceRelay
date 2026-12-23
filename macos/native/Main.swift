@@ -1,13 +1,10 @@
 import AppKit
 import Darwin
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     private let commands = Pipe()
     private let canTrace = FileManager.default.isExecutableFile(atPath: "/usr/bin/metalperftrace")
-    private var followFront = UserDefaults.standard.object(forKey: "followFront") as? Bool ?? true
     private var candidate: NSRunningApplication?
-    private var game: NSRunningApplication?
-    private var gameActive: Bool?
     private var networkAddress = ""
 
     private var item: NSStatusItem?
@@ -43,10 +40,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             entry.target = self; menu.addItem(entry)
         }
         menu.addItem(.separator())
-        let frames = menu.addItem(withTitle: "游戏帧率", action: nil, keyEquivalent: "")
-        let targets = NSMenu(title: frames.title)
-        targets.delegate = self
-        frames.submenu = targets
         let network = menu.addItem(withTitle: "网络测量…", action: #selector(measureNetwork), keyEquivalent: "")
         network.target = self
         menu.addItem(.separator())
@@ -98,72 +91,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? commands.fileHandleForWriting.write(contentsOf: data)
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        guard canTrace else {
-            menu.addItem(withTitle: "此系统缺少 Metal 帧率工具", action: nil, keyEquivalent: "")
-            return
-        }
-        let follow = menu.addItem(withTitle: "自动跟随前台应用", action: #selector(selectGame(_:)), keyEquivalent: "")
-        follow.target = self
-        follow.tag = 1
-        follow.state = followFront ? .on : .off
-        let off = menu.addItem(withTitle: "关闭采集", action: #selector(selectGame(_:)), keyEquivalent: "")
-        off.target = self
-        off.state = !followFront && game == nil ? .on : .off
-        menu.addItem(.separator())
-        let apps = NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier != getpid()
-        }.sorted {
-            if $0.isActive != $1.isActive { return $0.isActive }
-            return ($0.localizedName ?? "") < ($1.localizedName ?? "")
-        }
-        for app in apps {
-            let title = "\(app.localizedName ?? "应用") · \(app.processIdentifier)"
-            let entry = menu.addItem(withTitle: title, action: #selector(selectGame(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.representedObject = app
-            entry.state = !followFront && game == app ? .on : .off
-        }
-    }
-
-    @objc private func selectGame(_ sender: NSMenuItem) {
-        followFront = sender.tag == 1
-        UserDefaults.standard.set(followFront, forKey: "followFront")
-        candidate = nil
-        game = sender.representedObject as? NSRunningApplication
-        gameActive = nil
-        syncGame()
-    }
-
     private func syncGame() {
-        if followFront {
-            guard canTrace else { return }
-            let front = NSWorkspace.shared.frontmostApplication
-            let next = front?.activationPolicy == .regular && front?.processIdentifier != getpid() ? front : nil
-            // Stop immediately on focus loss, then wait for two matching ticks before starting.
-            if candidate != next {
-                candidate = next
-                game = nil
-            } else if game != next {
-                game = next
-                gameActive = nil
-            }
-            if game == nil && gameActive == true { gameActive = nil }
-        }
-        guard let target = game, !target.isTerminated else {
-            if game != nil || gameActive == nil {
-                game = nil
-                gameActive = false
-                sendCommand(["kind": "frames", "pid": 0, "name": "", "active": false, "automatic": followFront])
-            }
-            return
-        }
-        let active = target.isActive
-        guard gameActive != active else { return }
-        gameActive = active
-        sendCommand(["kind": "frames", "pid": target.processIdentifier,
-                     "name": target.localizedName ?? "应用", "active": active, "automatic": followFront])
+        guard canTrace else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        let next = front?.activationPolicy == .regular && front?.processIdentifier != getpid() ? front : nil
+        // 每秒同步一次前台目标，服务端只在有设备查看游戏页时启动 Metal 采集。
+        let stable = candidate == next ? next : nil
+        candidate = next
+        sendCommand(["kind": "frames", "pid": stable?.processIdentifier ?? 0,
+                     "name": stable?.localizedName ?? "应用"])
     }
 
     @objc private func measureNetwork() {

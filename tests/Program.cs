@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Runtime.InteropServices;
 using PulseDesk;
 
 if (args.Contains("--experience-qr"))
@@ -17,6 +18,63 @@ void Check(string name, Action action)
     catch (Exception e) { Console.WriteLine("失败：" + name + "；" + e.Message); Environment.ExitCode = 1; }
 }
 void Assert(bool condition) { if (!condition) throw new InvalidOperationException("结果与预期不一致"); }
+Check("最后一个游戏页离开后释放帧率订阅", () => {
+    var demand = new FrameDemand();
+    Assert(!demand.Active);
+    var phone = demand.Subscribe();
+    var browser = demand.Subscribe();
+    phone.Dispose();
+    phone.Dispose();
+    Assert(demand.Active);
+    browser.Dispose();
+    Assert(!demand.Active);
+    demand.Poll();
+    Assert(demand.Active);
+});
+Check("守望先锋 DXGI 提交识别、探测过滤及嵌套去重", () => {
+    var frames = new List<(long Chain, long Time)>();
+    var trace = new PresentTrace(123, (chain, time) => frames.Add((chain, time)), [123, 456]);
+    var data = Marshal.AllocHGlobal(16);
+    try
+    {
+        var record = new PresentTrace.Record {
+            Provider = new Guid("ca11c036-0102-4a2d-a6ad-f03cfed5d3c9"),
+            ProcessId = 123, ThreadId = 7, Data = data
+        };
+        void Emit(ushort id, long time, int a, int b = 0, int c = 0, int d = 0, ushort length = 16)
+        {
+            Marshal.Copy(new[] { a, b, c, d }, 0, data, 4);
+            record.Id = id; record.Timestamp = time; record.Length = length;
+            trace.Receive(record);
+        }
+        var dxgi = record.Provider;
+        record.Provider = new Guid("802ec45a-1e99-4b83-9920-87c98277ba9d");
+        record.ProcessId = 999;
+        Emit(469, 1, 44);
+        record.ProcessId = 456;
+        Emit(469, 2, 44);
+        record.Provider = dxgi;
+        Emit(178, 10, 11, 0, 1, 0);
+        Emit(179, 11, 0, length: 4);
+        Emit(178, 20, 11, 0, 0, 1);
+        Emit(179, 21, 0);
+        Emit(178, 30, 11, length: 12);
+        Emit(179, 31, 0);
+        Emit(178, 40, 11);
+        Emit(179, 41, -1);
+        Emit(178, 50, 11);
+        Emit(42, 51, 22);
+        Emit(43, 52, 0);
+        Emit(179, 53, 0);
+        record.Flags = 0x20;
+        Emit(178, 60, 33, 1, 0, length: 12);
+        Emit(179, 61, 0);
+        record.Provider = new Guid("802ec45a-1e99-4b83-9920-87c98277ba9d");
+        Emit(469, 62, 44);
+        Assert(frames.SequenceEqual(new (long, long)[] { (44, 2), (11, 10), (22, 51), (33, 60) }));
+    }
+    finally { Marshal.FreeHGlobal(data); }
+});
 Check("USB 隧道只接受完整的客户端端口映射", () => {
     Assert(UsbBridge.HasMapping("host tcp:47631 tcp:47631\n"));
     Assert(!UsbBridge.HasMapping("host tcp:476310 tcp:47631\n"));

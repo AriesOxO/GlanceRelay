@@ -75,6 +75,8 @@ public sealed class BluetoothServer : IDisposable
                 var sessionKey = Protocol.Proof(key, "PD1-session", serverNonce, clientNonce);
                 var prefix = RandomNumberGenerator.GetBytes(4); ulong counter = 0; long last = -1;
                 Log.Write("蓝牙客户端认证成功");
+                using var viewer = auth.RootElement.TryGetProperty("game", out var game) && game.ValueKind == JsonValueKind.True
+                    ? collector.FrameViewers.Subscribe() : null;
                 while (!ct.IsCancellationRequested)
                 {
                     var sample = collector.Latest;

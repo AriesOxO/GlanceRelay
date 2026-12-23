@@ -127,13 +127,17 @@ public sealed class Server
             context.Response.Cookies.Append(BrowserSession.CookieName, BrowserSession.Create(config.Token, DateTimeOffset.UtcNow.ToUnixTimeSeconds()), new CookieOptions { HttpOnly = true, Secure = context.Request.IsHttps, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = TimeSpan.FromDays(28) });
             return Results.Json(PublicConfiguration(context), Configuration.JsonOptions);
         });
-        app.MapGet("/api/snapshot", () => collector.Latest == null ? Results.Json(new { error = "采集初始化中" }, statusCode: 503) : Results.Json(collector.Latest, Configuration.JsonOptions));
+        app.MapGet("/api/snapshot", (HttpContext context) => {
+            if (context.Request.Query["game"] == "1") collector.FrameViewers.Poll();
+            return collector.Latest == null ? Results.Json(new { error = "采集初始化中" }, statusCode: 503) : Results.Json(collector.Latest, Configuration.JsonOptions);
+        });
         app.MapGet("/api/history", () => Results.Json(collector.History(), Configuration.JsonOptions));
         app.MapGet("/api/stream", async (HttpContext context) =>
         {
             if (Interlocked.Increment(ref streamingClients) > 8) { Interlocked.Decrement(ref streamingClients); context.Response.StatusCode = 429; return; }
             try
             {
+                using var viewer = context.Request.Query["game"] == "1" ? collector.FrameViewers.Subscribe() : null;
                 context.Response.ContentType = "application/x-ndjson; charset=utf-8";
                 context.Response.Headers["X-Accel-Buffering"] = "no";
                 var token = context.RequestAborted; long last = -1;

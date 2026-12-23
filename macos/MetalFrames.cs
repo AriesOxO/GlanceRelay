@@ -17,10 +17,11 @@ internal static class MetalFrames
         : latest;
 
     // Only the local launcher writes commands. Serialize changes so listeners never overlap.
-    internal static async Task RunMenuAsync(CancellationToken ct)
+    internal static async Task RunMenuAsync(FrameDemand viewers, CancellationToken ct)
     {
         CancellationTokenSource? active = null;
         Task listener = Task.CompletedTask;
+        int current = 0;
         async Task StopAsync()
         {
             active?.Cancel();
@@ -44,22 +45,14 @@ internal static class MetalFrames
                     continue;
                 }
                 if (!Available) continue;
+                int pid = viewers.Active ? root.GetProperty("pid").GetInt32() : 0;
+                if (current == pid) continue;
+                current = pid;
                 await StopAsync();
-                var pid = root.GetProperty("pid").GetInt32();
+                if (pid <= 0) continue;
                 var name = root.GetProperty("name").GetString() ?? "";
-                var automatic = root.TryGetProperty("automatic", out var auto) && auto.GetBoolean();
-                if (pid <= 0)
-                {
-                    if (automatic) latest = Status("waiting");
-                    continue;
-                }
-                if (!root.GetProperty("active").GetBoolean())
-                {
-                    latest = Status("paused", name);
-                    continue;
-                }
                 active = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                listener = ListenAsync(pid, name, automatic, active.Token);
+                listener = ListenAsync(pid, name, true, active.Token);
             }
         }
         finally

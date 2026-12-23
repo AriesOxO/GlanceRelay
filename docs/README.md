@@ -2,12 +2,12 @@
 category: 开发
 status: 已定型
 references: [requirements/扩展与兼容需求.md, design/架构与协议.md, development/构建与运行.md, development/macOS-构建与运行.md, testing/验证报告.md, testing/macOS-验证报告.md, testing/兼容与交互验收.md]
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 ---
 
 # 屏脉 GlanceRelay 文档索引
 
-统一产品版本 **1.5.1**，三端更新提示支持查看新版本说明。发布范围为 Windows、Android 和 macOS，保留 USB 数据线直连。微信小程序正在开发中。
+统一产品版本 **1.5.2**，游戏页按需采集前台帧率，Android 默认常亮。发布范围为 Windows、Android 和 macOS，保留 USB 数据线直连。微信小程序正在开发中。
 
 目标是将电脑的真实性能数据展示在 Android 仪表盘上。Windows x64 支持局域网或蓝牙；macOS Intel x64 与 Apple Silicon arm64 服务端支持局域网与经典蓝牙。自 v1.2.1 起，所有现有端统一产品版本并由 GitHub Actions 构建发布，通信协议保持 `1`。
 
@@ -33,11 +33,11 @@ last_updated: 2026-12-22
 
 | 分类 | 文档 | 状态 |
 | --- | --- | --- |
-| 讨论 | [游戏模式与系统监控](discuss/游戏模式.md) · [离线交互预览](discuss/game-preview.html) | 1.5.0 版支持前台应用跟随与自动切页，预览使用模拟数据 |
+| 讨论 | [游戏模式与系统监控](discuss/游戏模式.md) · [离线交互预览](discuss/game-preview.html) | 进行中，打开游戏页自动跟随前台应用，预览使用模拟数据 |
 | 需求 | [扩展与兼容需求](requirements/扩展与兼容需求.md) | 已定型 |
 | 设计 | [架构与协议](design/架构与协议.md) | 已定型 |
 | 开发 | [构建与运行](development/构建与运行.md) | 全平台统一版本与发布 |
-| 开发 | [使用说明](development/使用说明.md) | 1.5.1：安装、更新说明、配对、游戏模式、设置布局、USB 直连与连接排查 |
+| 开发 | [使用说明](development/使用说明.md) | 1.5.2：安装、更新说明、配对、游戏模式、设置布局、USB 直连与连接排查 |
 | 开发 | [macOS 构建与运行](development/macOS-构建与运行.md) | 双架构安装包、应用图标、蓝牙与原生检查更新 |
 | 测试 | [验证报告](testing/验证报告.md) | 已定型 |
 | 测试 | [macOS 验证报告](testing/macOS-验证报告.md) | 1.2.2 本机安装与更新入口验证，待界面确认 |

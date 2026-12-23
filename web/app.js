@@ -8,8 +8,7 @@
   const byId = id => document.getElementById(id);
   const history = new C.History(300);
   const game = window.PulseGame;
-  let gameMode = false, autoView = false, ignoredSession = null;
-  let candidateSession = null, candidateEnd = 0;
+  let gameMode = false, frameRequested = false;
   const native = typeof window.Android !== 'undefined';
   let localConfigToken = '', configuration = null, localPairingText = '', latest = null, receivedAt = null, toastTimer, usbPairingActive = false;
   let currentState = 'offline', activeTransport = '', browserGeneration = 0, abort = null;
@@ -106,7 +105,6 @@
     text('computer-name', value.name || '我的电脑');
     if (game) {
       game.ingest(value);
-      followFrames(value.details && value.details.game);
     }
     updateFreshness();
     paintDashboard();
@@ -119,39 +117,27 @@
     }
     charts();
   }
-  function followFrames(frames) {
-    const session = frames && frames.automatic && frames.state === 'live' && frames.session;
-    if (!session) {
-      candidateSession = null;
-      if (autoView) selectView(false, true);
-      return;
-    }
-    if (gameMode || session === ignoredSession) return;
-    // Require two distinct intervals. Hardware snapshots may repeat a Metal sample.
-    if (!(frames.fps >= 12) || !C.finite(frames.endTimestamp)) {
-      candidateSession = null;
-    } else if (session !== candidateSession || frames.endTimestamp - candidateEnd > 2500) {
-      candidateSession = session;
-      candidateEnd = frames.endTimestamp;
-    } else if (frames.endTimestamp > candidateEnd) {
-      selectView(true, true);
+  function syncFrameRequest() {
+    const next = gameMode && !document.hidden && !showSettings && byId('screen-rest').classList.contains('hidden');
+    if (frameRequested === next) return;
+    frameRequested = next;
+    if (native) {
+      if (window.Android.setGameView) window.Android.setGameView(next);
+    } else if (configuration && abort && currentState !== 'offline') {
+      connectBrowser();
     }
   }
-  function selectView(enabled, automatic = false) {
-    autoView = enabled && automatic;
-    if (!automatic) {
-      const frames = latest && latest.details && latest.details.game;
-      ignoredSession = !enabled && frames ? frames.session : null;
-      savePref('view', enabled ? 'game' : 'system');
-    }
+  function selectView(enabled) {
+    savePref('view', enabled ? 'game' : 'system');
     if (gameMode === enabled) return;
     if (!enabled) game.back();
     gameMode = enabled;
+    syncFrameRequest();
     document.body.classList.toggle('game-mode', enabled);
     byId('view-game').setAttribute('aria-pressed', String(enabled));
     byId('view-system').setAttribute('aria-pressed', String(!enabled));
     if (enabled && !showSettings) byId('toast').classList.add('hidden');
-    if (!automatic) paintDashboard();
+    paintDashboard();
   }
   function updateFreshness() {
     const old = C.stale(receivedAt, performance.now());
@@ -163,7 +149,7 @@
     }
     if (old && latest) {
       latest = null;
-      if (game) { game.ingest(null); followFrames(null); }
+      if (game) { game.ingest(null); }
       paintDashboard();
     }
     if (!old && latest && currentState === 'connected') byId('message-bar').classList.remove('warning');
@@ -348,11 +334,11 @@
   function openSettings() {
     refreshChoices();
     if (!showSettings) opener = document.activeElement;
-    showSettings = true; byId('settings').classList.remove('hidden');
+    showSettings = true; syncFrameRequest(); byId('settings').classList.remove('hidden');
     document.querySelector('.settings-tabs .active').focus();
     renderAbout();
   }
-  function back() { if (window.PulsePairingUI && window.PulsePairingUI.back()) return true; if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; byId('settings').classList.add('hidden');
+  function back() { if (window.PulsePairingUI && window.PulsePairingUI.back()) return true; if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; syncFrameRequest(); byId('settings').classList.add('hidden');
     if (opener) opener.focus();
     return true; }
     if (gameMode) return game.back();
@@ -431,14 +417,14 @@
     while (generation === browserGeneration) {
       abort = new AbortController(); onState({ state: 'connecting', transport: 'wifi', message: attempts ? '正在自动重连电脑' : '正在连接本机采集端' });
       try {
-        const response = await fetch('/api/stream', { credentials: 'same-origin', headers: configuration.token ? { Authorization: 'Bearer ' + configuration.token } : {}, signal: abort.signal });
+        const response = await fetch(frameRequested ? '/api/stream?game=1' : '/api/stream', { credentials: 'same-origin', headers: configuration.token ? { Authorization: 'Bearer ' + configuration.token } : {}, signal: abort.signal });
         if (response.status === 401) { onState({ state: 'error', message: '配对密钥无效，请重新配对' }); return; }
         if (!response.ok) throw new Error('采集端暂不可用');
         onState({ state: 'connected', transport: 'wifi', message: '电脑已连接 · 数据传输中' }); attempts = 0;
-        if (!response.body || !response.body.getReader) { abort.abort(); while (generation === browserGeneration) { const polled = await fetch('/api/snapshot', { credentials: 'same-origin', headers: configuration.token ? { Authorization: 'Bearer ' + configuration.token } : {} }); if (polled.status === 401) { onState({state:'error',message:'配对会话已过期，请重新配对'}); return; } if (!polled.ok) throw new Error(); const value = await polled.json(); if (value.serverId !== configuration.serverId) throw new Error('电脑身份不匹配'); onSample(value); await new Promise(resolve => setTimeout(resolve, 1000)); } return; }
+        if (!response.body || !response.body.getReader) { abort.abort(); while (generation === browserGeneration) { const polled = await fetch(frameRequested ? '/api/snapshot?game=1' : '/api/snapshot', { credentials: 'same-origin', headers: configuration.token ? { Authorization: 'Bearer ' + configuration.token } : {} }); if (polled.status === 401) { onState({state:'error',message:'配对会话已过期，请重新配对'}); return; } if (!polled.ok) throw new Error(); const value = await polled.json(); if (value.serverId !== configuration.serverId) throw new Error('电脑身份不匹配'); onSample(value); await new Promise(resolve => setTimeout(resolve, 1000)); } return; }
         const reader = response.body.getReader(), decoder = new TextDecoder(); let pending = '';
         while (generation === browserGeneration) {
-          let timeout; const part = await Promise.race([reader.read(), new Promise((_, reject) => { timeout = setTimeout(() => { if (abort) abort.abort(); reject(new Error('采集端推送超时')); }, 8000); })]); clearTimeout(timeout); if (part.done) throw new Error('采集端连接已断开');
+          let timeout; const part = await Promise.race([reader.read(), new Promise((_, reject) => { timeout = setTimeout(() => { if (generation === browserGeneration && abort) abort.abort(); reject(new Error('采集端推送超时')); }, 8000); })]); clearTimeout(timeout); if (part.done) throw new Error('采集端连接已断开');
           pending += decoder.decode(part.value, { stream: true });
           let index; while ((index = pending.indexOf('\n')) >= 0) { const line = pending.slice(0, index); pending = pending.slice(index + 1); if (line.trim()) { const sample = JSON.parse(line); if (sample.serverId !== configuration.serverId) throw new Error('电脑身份不匹配'); onSample(sample); } }
           if (pending.length > 65536) throw new Error('数据长度异常');
@@ -447,13 +433,16 @@
       await new Promise(resolve => setTimeout(resolve, Math.min(5000, ++attempts * 1000)));
     }
   }
+  function selectedBrightness() {
+    const input = byId('brightness-input');
+    return input.value === input.min ? 0 : Number(input.value);
+  }
   function appearance() {
     document.documentElement.classList.remove('light', 'oled', 'accent-blue', 'accent-amber');
     const theme = byId('theme-input').value, accent = byId('accent-input').value;
     if (theme !== 'dark') document.documentElement.classList.add(theme);
     if (accent !== 'mint') document.documentElement.classList.add('accent-' + accent);
-    document.body.classList.toggle('compact', byId('compact-input').checked);
-    savePref('theme', theme); savePref('accent', accent); savePref('compact', String(byId('compact-input').checked)); charts();
+    savePref('theme', theme); savePref('accent', accent); charts();
   }
   let cutout = null;
   function placeCutout() {
@@ -542,7 +531,9 @@
       byId('bluetooth-discover-button').classList.remove('hidden');
       byId('quick-scan').onclick = () => Android.scanQr();
       byId('brightness-input').addEventListener('input', () => {
-        text('brightness-value', Math.round(byId('brightness-input').value * 100) + '%');
+        const value = selectedBrightness();
+        text('brightness-value', value ? Math.round(value * 100) + '%' : '跟随系统');
+        window.Android.brightness(value);
       });
       byId('connection-button').setAttribute('aria-label', '查看连接状态与重连');
       const labels = ['连接电脑','卡片布局','外观主题','屏幕保护','关于屏脉'];
@@ -551,7 +542,11 @@
     const showAbout = location.hash === '#about';
     const showPairing = location.hash === '#connect';
     window.Pulse = { refreshChoices, onState, onConfiguration, onSample, onDiscovery, onBluetoothDiscovery, onPairingRequest: value => window.PulsePairingUI && window.PulsePairingUI.onRequest(value), onPermissionMessage: value => notify(value.message, true), openSettings, back, notify, redraw: () => cutout ? placeCutout() : charts(), getSnapshot: () => latest };
-    const theme = pref('theme', 'dark'), accent = pref('accent', 'mint'); byId('theme-input').value = ['dark','light','oled'].includes(theme) ? theme : 'dark'; byId('accent-input').value = ['mint','blue','amber'].includes(accent) ? accent : 'mint'; byId('compact-input').checked = pref('compact', 'false') === 'true'; byId('burn-in-input').checked = pref('burn-in', 'true') === 'true'; appearance();
+    try { localStorage.removeItem('pulse-compact'); } catch (_) {}
+    const theme = pref('theme', 'dark'), accent = pref('accent', 'mint');
+    byId('theme-input').value = ['dark','light','oled'].includes(theme) ? theme : 'dark';
+    byId('accent-input').value = ['mint','blue','amber'].includes(accent) ? accent : 'mint';
+    appearance();
     ['pair-button', 'welcome-pair', 'connection-button'].forEach(id => byId(id).addEventListener('click', () => { selectTab('connection'); openSettings(); }));
     byId('settings-button').addEventListener('click', () => { selectTab('appearance'); openSettings(); });
     document.addEventListener('click', event => {
@@ -598,9 +593,8 @@
       finally { button.disabled = false; }
     });
     byId('qr-image').addEventListener('error', () => notify('二维码加载失败，可复制配对信息', true));
-    byId('theme-input').addEventListener('change', appearance); byId('accent-input').addEventListener('change', appearance); byId('compact-input').addEventListener('change', appearance);
-    byId('burn-in-input').addEventListener('change', () => { savePref('burn-in', String(byId('burn-in-input').checked)); byId('protection-input').checked = byId('burn-in-input').checked; byId('protection-input').dispatchEvent(new Event('change')); });
-    byId('brightness-input').addEventListener('input', () => { if (native) window.Android.brightness(Number(byId('brightness-input').value)); });
+    byId('theme-input').addEventListener('change', appearance);
+    byId('accent-input').addEventListener('change', appearance);
     byId('fullscreen-button').addEventListener('click', () => { if (native && window.Android.fullscreen) { window.Android.fullscreen(); notify('已进入全屏'); } else if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => notify('请使用浏览器的添加到主屏幕功能')); else notify('当前浏览器不支持全屏'); });
     byId('permissions-button').addEventListener('click', () => { if (native && window.Android.openPermissions) window.Android.openPermissions(); });
     if (window.PulseFeatures) window.PulseFeatures.init();
@@ -617,12 +611,10 @@
     } else if (byId('view-game')) {
       byId('view-game').disabled = true;
     }
-    if (window.PulseProtection) byId('burn-in-input').checked = window.PulseProtection.getSettings().enabled;
-    byId('protection-input').addEventListener('change', () => { byId('burn-in-input').checked = byId('protection-input').checked; savePref('burn-in', String(byId('protection-input').checked)); });
     if (native) {
       byId('permissions-button').classList.remove('hidden');
       try { onConfiguration(JSON.parse(window.Android.getConfiguration())); byId('brightness-input').value = window.Android.getBrightness();
-        text('brightness-value', Math.round(byId('brightness-input').value * 100) + '%'); } catch (_) { onState({ state: 'error', message: '本地配对信息读取失败，请重新扫码' }); }
+        text('brightness-value', selectedBrightness() ? Math.round(selectedBrightness() * 100) + '%' : '跟随系统'); } catch (_) { onState({ state: 'error', message: '本地配对信息读取失败，请重新扫码' }); }
     } else {
       try {
         const response = await fetch('/api/local-config');
@@ -652,13 +644,15 @@
         byId('pairing-input').parentElement.classList.add('hidden');
         setMessage('请从电脑服务端菜单重新打开本机面板。', true);
       }
-      byId('brightness-input').title = '浏览器由系统控制屏幕亮度，OLED 保护会降低页面亮度';
+      byId('brightness-input').title = '浏览器由系统控制屏幕亮度，空闲变暗仅调整页面亮度';
       byId('discover-button').classList.add('hidden'); byId('mode-input').value = 'wifi'; byId('mode-input').disabled = true;
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
       requestWakeLock(); document.addEventListener('visibilitychange', requestWakeLock); document.addEventListener('pointerdown', requestWakeLock, { passive: true });
     }
     paintDashboard();
+    if (game) new MutationObserver(syncFrameRequest).observe(byId('screen-rest'), { attributes: true, attributeFilter: ['class'] });
     document.addEventListener('visibilitychange', () => {
+      syncFrameRequest();
       if (!document.hidden) {
         updateFreshness();
         paintDashboard();
@@ -693,7 +687,7 @@
     return notes ? notes + (body.length > 8192 ? '\n…（内容已截取）' : '') : fallback;
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.5.1';
+    const bundledVersion = '1.5.2';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}

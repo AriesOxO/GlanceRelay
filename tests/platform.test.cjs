@@ -18,6 +18,18 @@ const settings = { enabled: true, dimMinutes: 5, restMinutes: 15 };
 check('空闲时间到达才变暗', () => !protection.state(settings, 299999, 0).dim && protection.state(settings, 300000, 0).dim);
 check('空闲时间到达才屏幕休息', () => !protection.state(settings, 899999, 0).rest && protection.state(settings, 900000, 0).rest);
 check('触摸恢复会重置保护时间', () => !protection.state(settings, 900000, 899999).rest);
-check('关闭保护时不移动或变暗', () => { const value = protection.state({ ...settings, enabled: false }, 10000000, 0); return !value.dim && !value.rest && value.x === 0 && value.y === 0; });
+check('关闭像素移动不影响自定义计时', () => { const value = protection.state({ ...settings, enabled: false }, 10000000, 0); return value.dim && value.rest && value.x === 0 && value.y === 0; });
+function storedProtection(value) {
+  global.localStorage = { getItem: key => key === 'pulse-protection' ? JSON.stringify(value) : null };
+  try { return protection.load(); } finally { delete global.localStorage; }
+}
+check('默认与旧版默认设置连续空闲一天不变暗也不休息', () => [null, settings].every(value => {
+  const result = protection.state(storedProtection(value), 86400000, 0);
+  return !result.dim && !result.rest && result.x !== 0;
+}));
+check('旧版关闭护屏后升级不会意外变暗', () => !protection.state(storedProtection({ enabled: false, dimMinutes: 1, restMinutes: 10 }), 86400000, 0).dim);
+check('新版主动选择原默认时长仍生效', () => protection.state(storedProtection({ ...settings, version: 2 }), 900000, 0).rest);
+check('可只变暗不休息', () => { const result = protection.state(storedProtection({ ...settings, restMinutes: 0 }), 86400000, 0); return result.dim && !result.rest; });
+check('可只休息不提前变暗', () => { const result = protection.state(storedProtection({ ...settings, dimMinutes: 0 }), 86400000, 0); return !result.dim && result.rest; });
 check('移动范围始终处于预留边距内', () => { for (let i = 0; i < 100; i++) { const value = protection.state(settings, i * 60000, 0); if (Math.abs(value.x) > 4 || Math.abs(value.y) > 4) return false; } return true; });
 console.log('兼容识别与屏幕保护验证完成：' + passed + ' 项。');

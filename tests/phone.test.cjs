@@ -60,9 +60,8 @@ async function slide(selector, percent) { await evaluate(`document.querySelector
   await tap('#tab-appearance .field:nth-child(1) .choice');
   adb(['shell','input','keyevent','KEYCODE_BACK']); await delay(500);
   await check('返回键仅关闭选择面板', "document.getElementById('picker').classList.contains('hidden')&&!document.getElementById('settings').classList.contains('hidden')");
-  const previousCompact = await evaluate("document.body.classList.contains('compact')");
-  await tap('#compact-input'); await check('紧凑布局按钮生效', "document.body.classList.contains('compact')!==" + previousCompact); await tap('#compact-input');
-  await slide('#brightness-input', .65); await check('实际亮度滑块生效', "Number(Android.getBrightness())>.5"); await setValue('#brightness-input', '.45', 'input');
+  await check('外观页仅保留主题、强调色和亮度设置', "document.querySelectorAll('#tab-appearance select').length===2 && !document.querySelector('#tab-appearance input[type=checkbox]')");
+  await slide('#brightness-input', .65); await check('实际亮度滑块生效', "Number(Android.getBrightness())>.5"); await setValue('#brightness-input', '.07', 'input'); await check('最左侧恢复系统亮度', "Number(Android.getBrightness())===0");
   await tap('[data-tab=cards]'); await tap('.card-setting-row[data-type=gpu] input[type=checkbox]'); await check('隐藏卡片生效', "document.querySelector('[data-card=gpu]').classList.contains('card-hidden')"); await tap('.card-setting-row[data-type=gpu] input[type=checkbox]');
   await slide('.card-setting-row[data-type=cpu] .card-font-input', .7); await check('实际拖动独立字号滑块生效', "Number(document.querySelector('[data-card=cpu]').style.getPropertyValue('--card-font'))>1");
   await setValue('.card-setting-row[data-type=cpu] .card-font-input', '1.3', 'input'); await check('独立字体大小生效', "document.querySelector('[data-card=cpu]').style.getPropertyValue('--card-font')==='1.3'"); await choose('.card-setting-row[data-type=cpu] .choice', 'gpu'); await check('切换卡片位置生效', "document.querySelector('[data-card=gpu]').style.order==='0'"); await tap('#reset-cards');
@@ -70,7 +69,7 @@ async function slide(selector, percent) { await evaluate(`document.querySelector
   const initialProtection = await evaluate("document.querySelector('#protection-input').checked");
   for (const expected of [!initialProtection, initialProtection]) {
     await tap('#protection-input');
-    await check((expected ? '开启' : '关闭') + ' OLED 保护生效', "document.body.classList.contains('oled-protection')===" + expected + "&&document.querySelector('#burn-in-input').checked===" + expected);
+    await check((expected ? '开启' : '关闭') + ' OLED 保护生效', "document.body.classList.contains('oled-protection')===" + expected + "&& !document.querySelector(\'#burn-in-input\')");
   }
   await tap('#preview-protection'); await check('屏保正常覆盖全屏', "!document.getElementById('screen-rest').classList.contains('hidden')"); await tap('#screen-rest'); await check('实际轻触退出屏保', "document.getElementById('screen-rest').classList.contains('hidden')"); await tap('#close-settings');
   for (const type of ['cpu', 'gpu', 'memory', 'network', 'disks', 'processes']) { await tap('[data-card=' + type + '] .card-heading'); await check('实际点击翻转卡片：' + type, "document.querySelector('[data-card=" + type + "]').classList.contains('flipped')"); await tap('[data-card=' + type + '] .card-return'); }

@@ -5,8 +5,8 @@
   <String Id="CheckingForUpdatesLabel" Value="正在检查更新" />
   <String Id="UpdateButton" Value="更新到 [WixStdBAUpdateAvailable]" />
   <String Id="InstallHeader" Value="欢迎使用安装向导" />
-  <String Id="InstallMessage" Value="点击“开始安装”继续，或点击“取消”退出。缺少运行环境时，将先展示依赖信息，等待您确认下载和安装。" />
-  <String Id="InstallMessageOptions" Value="点击“安装位置”选择屏脉程序目录，再点击“开始安装”。缺少依赖时会先请求您的确认。" />
+  <String Id="InstallMessage" Value="缺少依赖时会先请求确认。查看 CPU 温度和功率，请在启动屏脉时允许管理员授权。" />
+  <String Id="InstallMessageOptions" Value="可更改安装位置，缺少依赖时会先请求确认。查看 CPU 温度和功率，请在启动时允许管理员授权。" />
   <String Id="InstallVersion" Value="版本 [WixBundleVersion]" />
   <String Id="ConfirmCancelMessage" Value="是否取消本次应用安装？已经安装的共享运行时将保留。" />
   <String Id="ExecuteUpgradeRelatedBundleMessage" Value="之前的版本" />
@@ -33,7 +33,7 @@
   <String Id="ModifyCancelButton" Value="取消" />
   <String Id="SuccessHeader" Value="安装操作已完成" />
   <String Id="SuccessCacheHeader" Value="安装文件缓存完成" />
-  <String Id="SuccessInstallHeader" Value="安装完成，请从开始菜单打开屏脉" />
+  <String Id="SuccessInstallHeader" Value="安装完成，请从开始菜单以管理员身份运行屏脉" />
   <String Id="SuccessLayoutHeader" Value="安装文件提取完成" />
   <String Id="SuccessModifyHeader" Value="安装维护完成" />
   <String Id="SuccessRepairHeader" Value="修复完成" />

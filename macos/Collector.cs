@@ -12,6 +12,7 @@ public sealed class Collector : IDisposable
     private Process? helper;
     private long sequence;
     public Snapshot? Latest => latest;
+    internal FrameDemand FrameViewers { get; } = new();
 
     public Collector(Configuration configuration) { config = configuration; }
     public Snapshot[] History() { lock (gate) return history.ToArray(); }

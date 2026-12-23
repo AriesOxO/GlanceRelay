@@ -75,6 +75,10 @@
     }
     const details = sample.details || {}, memory = sample.memory || {};
     const mac = isMac(sample), shared = details.memorySharedWithGpu === true;
+    const missingCpu = !mac && sample.cpu && (!finite(sample.cpu.temperature) || !finite(sample.cpu.power));
+    byId('cpu-label').classList.toggle('hidden', !!missingCpu);
+    byId('cpu-help').classList.toggle('hidden', !missingCpu);
+    text('cpu-help', details.cpuNeedsAdmin ? '需要管理员权限' : '读数缺失？');
     const missingGpu = mac && !['usage', 'clock', 'power', 'temperature', 'used'].some(key => sample.gpu && finite(sample.gpu[key]));
     text('gpu-label', missingGpu ? '未提供读数' : 'GPU');
     text('hotspot-label', mac ? '内存' : '热点');
@@ -108,23 +112,22 @@
   function emptyState(game) {
     if (!latest) return ['等待连接电脑', '连接后即可查看游戏和硬件数据。'];
     if (game && isMac(latest)) {
-      const select = '在 Mac 菜单栏「游戏帧率」开启自动跟随或指定应用。';
       switch (game.state) {
-        case 'disabled': return ['尚未开启帧率采集', select];
+        case 'disabled': return ['正在启动帧率采集', '请保持游戏页可见，等待前台应用更新画面。'];
         case 'waiting': return ['等待 Metal 画面', '切回使用 Metal 的应用，持续渲染后即可查看帧率。'];
-        case 'paused': return ['帧率采集已暂停', '请切回游戏，或' + select];
-        case 'error': return ['帧率采集失败', '请重新' + select];
-        case 'unsupported': return ['暂不支持帧率采集', '请检查系统支持情况，再' + select];
+        case 'paused': return ['帧率采集已暂停', '切回应用后自动继续。'];
+        case 'error': return ['帧率采集失败', '请检查 Mac 上的 Metal 帧率工具。'];
+        case 'unsupported': return ['暂不支持帧率采集', '系统缺少 Metal 帧率工具。'];
       }
     }
     switch (game && game.state) {
-      case 'disabled': return ['尚未开启帧率采集', '在 Windows 托盘「服务选项 → 游戏帧率」开启自动跟随或指定窗口。'];
-      case 'waiting': return ['等待游戏画面', '请把游戏切到前台。若持续没有数据，请检查所选窗口是否使用 DXGI 或 D3D9。'];
+      case 'disabled': return ['正在启动帧率采集', '请保持游戏页可见，等待前台应用更新画面。'];
+      case 'waiting': return ['等待前台画面更新', '请在电脑上切到应用并滚动或播放画面。静止窗口或不提供帧事件的应用可能没有读数。'];
       case 'paused': {
         const last = frames[frames.length - 1];
         return ['帧率采集已暂停', (last ? '上次采样于 ' + time(windowEnd(last)) + '。' : '') + '切回游戏窗口即可继续。'];
       }
-      case 'error': return ['帧率采集失败', '请检查 Windows 事件跟踪权限，再从托盘重新选择窗口。'];
+      case 'error': return ['帧率采集失败', '请检查 Windows 事件跟踪权限，或以管理员身份运行采集端。'];
       default: return ['当前电脑未提供帧数据', '仍可查看下方硬件指标。'];
     }
   }
@@ -269,6 +272,11 @@
     return true;
   }
   function init() {
+    byId('cpu-help').addEventListener('click', () => {
+      text('dialog-title', 'CPU 温度和功率');
+      text('dialog-copy', '在 Windows 托盘中退出屏脉，然后在开始菜单右键「屏脉 GlanceRelay」，选择「以管理员身份运行」并允许授权。\n\n如仍缺少读数，请检查 PawnIO 驱动是否运行。部分处理器不提供全部传感器数据。');
+      if (!byId('dialog').open) byId('dialog').showModal();
+    });
     byId('peak').addEventListener('click', showPeak);
     byId('dialog-close').addEventListener('click', back);
   }

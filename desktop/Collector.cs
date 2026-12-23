@@ -8,6 +8,13 @@ namespace PulseDesk;
 public sealed class Collector : IDisposable
 {
     private readonly Configuration config;
+    private readonly bool elevated = IsElevated();
+    private static bool IsElevated()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return new System.Security.Principal.WindowsPrincipal(identity)
+            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    }
     private readonly Computer computer = new() { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true, IsStorageEnabled = true, IsMotherboardEnabled = true, IsNetworkEnabled = false };
     private readonly Dictionary<int, (double Cpu, long Start)> previousProcesses = new();
     private readonly Queue<Snapshot> history = new();
@@ -23,7 +30,8 @@ public sealed class Collector : IDisposable
     private double baseClock;
     private volatile Snapshot? latest;
     public Snapshot? Latest => latest;
-    internal GameFrames Frames { get; } = new();
+    private GameFrames Frames { get; } = new();
+    internal FrameDemand FrameViewers { get; } = new();
 
     public Collector(Configuration configuration) { config = configuration; }
 
@@ -88,7 +96,13 @@ public sealed class Collector : IDisposable
             var type = gpuHardware.HardwareType;
             gpu = new Metric(gpuHardware.Name, PickGpu(SensorType.Load, s => s.Name.Contains("Core") || s.Name.Contains("D3D 3D")), PickGpu(SensorType.Temperature, s => s.Name.Contains("Core")) ?? PickGpu(SensorType.Temperature), PickGpu(SensorType.Clock, s => s.Name.Contains("Core")), PickGpu(SensorType.Power, s => s.Name.Contains("Package") || s.Name.Contains("Total")), PickGpu(SensorType.SmallData, s => s.Name.Contains("Memory Used")), PickGpu(SensorType.SmallData, s => s.Name.Contains("Memory Total")));
         }
-        if (cpuTemp == null) notices.Add("CPU 温度不可用；可尝试以管理员身份运行采集端");
+        if (cpuTemp == null || cpuPower == null)
+        {
+            var missing = cpuTemp == null ? cpuPower == null ? "温度和功率" : "温度" : "功率";
+            notices.Add($"CPU {missing}不可用，" + (elevated
+                ? "请检查 PawnIO 驱动及处理器传感器支持情况"
+                : "请先退出托盘中的屏脉，再右键屏脉选择“以管理员身份运行”"));
+        }
         if (sensorError != null) notices.Add(sensorError);
         if (gpu == null) notices.Add("未检测到可读取的 GPU 传感器");
         var memoryStatus = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
@@ -117,9 +131,10 @@ public sealed class Collector : IDisposable
             new Metric("物理内存", totalMemory > 0 ? usedMemory / totalMemory * 100 : null, Used: usedMemory, Total: totalMemory), network, disks.ToArray(), fans, processes, notices.Distinct().ToArray(),
             new PlatformMetric("windows", System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant(), Configuration.CpuVendor(cpuName), ["cpu", "memory", "network", "disks", "processes", "bluetooth", "https"]),
             new Dictionary<string, object?> {
-                ["game"] = Frames.Sample(previousProcesses),
+                ["game"] = Frames.Sample(previousProcesses, FrameViewers.Active),
                 ["gameNetwork"] = GameNetwork.Latest,
                 ["logicalProcessors"] = Environment.ProcessorCount,
+                ["cpuNeedsAdmin"] = !elevated && (cpuTemp == null || cpuPower == null),
                 ["gpuHotspot"] = PickGpu(SensorType.Temperature, s => s.Name.Contains("Hot Spot") || s.Name.Contains("Hotspot")),
                 ["gpuMemoryClock"] = PickGpu(SensorType.Clock, s => s.Name.Contains("Memory")),
                 ["cpuCoreLoads"] = sensors.Where(s => s.Hardware.HardwareType == HardwareType.Cpu && s.Sensor.SensorType == SensorType.Load && s.Sensor.Name.Contains("Core")).Select(s => new { name = s.Sensor.Name, value = s.Sensor.Value }).ToArray(),

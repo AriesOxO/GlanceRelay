@@ -20,7 +20,7 @@
 
 ## 按平台下载
 
-**v1.5.1** · 下载一个电脑端安装包和一个手机 APK。Windows 用户也可以直接下载[电脑与手机组合包][bundle]。
+**v1.5.2** · 下载一个电脑端安装包和一个手机 APK。Windows 用户也可以直接下载[电脑与手机组合包][bundle]。
 
 | 设备 | 推荐下载 |
 | --- | --- |
@@ -29,7 +29,7 @@
 | macOS 13 及以上，Apple Silicon | [M 系列安装包][arm] |
 | macOS 13 及以上，Intel | [Intel x64 安装包][intel] |
 
-[全部安装包](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) · [SHA-256 校验清单][sha] · [最新版本](https://github.com/AriesOxO/GlanceRelay/releases/latest)
+[全部安装包](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.2) · [SHA-256 校验清单][sha] · [最新版本](https://github.com/AriesOxO/GlanceRelay/releases/latest)
 
 - **Windows** 首次安装推荐轻量版。缺少 .NET 8 时，确认下载并安装依赖，复检通过后点击「继续安装」。无法联网时选自带运行时的离线版。
 - **Mac** 安装包自带运行时，尚未经过 Apple 公证。Intel 版本仍待实机验收。详见 [Mac 构建与安装说明](docs/development/macOS-构建与运行.md)。
@@ -39,9 +39,9 @@
 
 | 格式 | 联网轻量版 | 离线完整版 | 适用场景 |
 | --- | --- | --- | --- |
-| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
-| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
-| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
+| EXE | [windows-x64-lite.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64-lite.exe) | [windows-x64.exe](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64.exe) | 点击“安装位置”选择程序目录，再开始安装；缺少依赖时先请求下载安装确认 |
+| MSI | [windows-x64-lite.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64-lite.msi) | [windows-x64.msi](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64.msi) | 提供目录选择和最终确认页；轻量版先展示缺失依赖，由用户确认后补装 |
+| ZIP | [windows-x64-lite.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64-lite.zip) | [windows-x64.zip](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64.zip) | 解压运行，轻量版的一键脚本使用 WinGet 交互补装并复检 |
 
 ZIP 用户请完整解压后双击 `安装并启动电脑端.cmd`。缺少 WinGet 时建议选择离线版。
 
@@ -99,7 +99,7 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 - **Mac** 默认跟随前台应用，也可在菜单栏「游戏帧率」指定应用。需要系统提供 Metal 帧率工具且应用输出有效数据。可查看呈现帧率和跳过帧，不显示 1% Low。
 - **网络测量** 可指定一个 IP，查看探测延迟、抖动和丢包率。结果仅反映到该地址的探测情况，可能与游戏内延迟不同。
 
-自动跟随会将有帧数据的应用名发给已授权的客户端。播放视频也可能触发切页。详见[游戏模式说明](docs/development/使用说明.md#游戏模式)和[设计讨论](docs/discuss/游戏模式.md)。
+自动跟随会将有帧数据的应用名发给已授权的客户端。最后一台设备离开游戏页后停止采集。静止画面和未提供可读帧事件的应用可能没有读数。详见[游戏模式说明](docs/development/使用说明.md#游戏模式)和[设计讨论](docs/discuss/游戏模式.md)。
 
 ### 布局与屏幕保护
 
@@ -112,7 +112,7 @@ MSI 需使用完整或精简界面（双击、`/qf` 或 `/qr`）执行自动准�
 
 </details>
 
-手机在前台全屏常亮，切到后台暂停连接。「屏幕保护」支持像素移动、空闲变暗和纯黑屏保，轻触即可恢复。长时间使用时建议降低亮度，软件保护无法消除 OLED 烧屏风险。
+手机在前台默认常亮，亮度跟随系统，切到后台暂停连接。「屏幕保护」默认只移动像素，空闲变暗和屏幕休息均为「从不」，可分别设定时间。长时间使用时建议降低亮度，软件保护无法消除 OLED 烧屏风险。
 
 ## 连接方式
 
@@ -153,6 +153,7 @@ Windows x64 和 macOS 提供采集端，Android 8.0 及以上提供手机仪表�
 
 ## 更新与兼容
 
+- [v1.5.2](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.2) 打开「游戏」自动跟随前台应用，修复守望先锋等应用的帧率采集。Android 默认常亮。请同步更新手机和电脑。
 - [v1.5.1](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) 安装后，下一次发现新版时可在下载前查看更新说明。从旧版升级到 v1.5.1 时仍显示旧提示。
 - [v1.5.0](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.0) 新增游戏监控、前台应用跟随和网络测量。
 
@@ -198,7 +199,7 @@ Windows 配置、证书和日志位于 `%LOCALAPPDATA%/PulseDesk/`，Mac 位于 
 ./scripts/Build-All.ps1
 ```
 
-生成的 `artifacts/GlanceRelay-1.5.1-bundle.zip` 包含电脑端和安卓安装包。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
+生成的 `artifacts/GlanceRelay-1.5.2-bundle.zip` 包含电脑端和安卓安装包。只调试 Windows 端时，完成电脑端构建即可运行 `./scripts/Start-Desktop.ps1`。详见[构建与运行](docs/development/构建与运行.md)。
 
 主分支推送、版本标签、拉取请求及手动运行会触发自动构建。进入成功的工作流运行页面，在产物区下载测试包，保留 14 天。正式版本由 GitHub Actions 在推送匹配版本的标签后统一构建 Windows、Mac 双架构和 Android，核验各端版本、固定 Android 签名和文件哈希后，在同一个 Release 自动发布全部文件和统一 SHA-256 清单。通信协议独立保持为 `1`。普通测试构建使用临时安卓签名，不能覆盖其他签名的安装版本。日常使用请保留原签名，避免卸载丢失配对。
 
@@ -217,7 +218,7 @@ Windows 配置、证书和日志位于 `%LOCALAPPDATA%/PulseDesk/`，Mac 位于 
 python3 tests/macos.test.py     # 先退出服务端，再执行隔离验证
 ```
 
-脚本校验并准备仓库固定版本的 .NET SDK，生成 `artifacts/GlanceRelay-1.5.1-macos-{x64,arm64}.pkg` 安装包与 SHA-256 清单。仅构建单一架构可传入 `arm64` 或 `x64`。双击对应架构的安装包，按系统提示安装到 `/Applications/GlanceRelay.app`，打开应用后从菜单栏选择“配对 Android 手机”，两端接入同一局域网，手机使用自动或 Wi-Fi 模式。Mac 包包含运行时，不需要另装 .NET，也不会构建 Windows 或 Android。
+脚本校验并准备仓库固定版本的 .NET SDK，生成 `artifacts/GlanceRelay-1.5.2-macos-{x64,arm64}.pkg` 安装包与 SHA-256 清单。仅构建单一架构可传入 `arm64` 或 `x64`。双击对应架构的安装包，按系统提示安装到 `/Applications/GlanceRelay.app`，打开应用后从菜单栏选择“配对 Android 手机”，两端接入同一局域网，手机使用自动或 Wi-Fi 模式。Mac 包包含运行时，不需要另装 .NET，也不会构建 Windows 或 Android。
 
 Mac 版读取真实 CPU 使用率、内存、网络、磁盘和进程信息，并通过 SMC、IOHID、IOReport 和 IORegistry 采集可用的 CPU/GPU 温度、功耗、频率、GPU 负载及风扇转速。频率按活动状态驻留时间加权，Apple Silicon 共享内存不冒充独立显存；硬件或系统未提供有效读数时返回 `null`，无风扇的机型返回空列表。支持经典蓝牙 RFCOMM，首次扫描请打开 Mac 系统蓝牙设置并允许应用访问蓝牙。下载并校验后需在系统安装器中确认。配置与证书位于 `~/Library/Application Support/GlanceRelay/`。本地包使用临时签名，尚未经过 Apple 公证；Intel 包仍需实机运行验收。详见 [Mac 构建指南](docs/development/macOS-构建与运行.md)。暂不开发 iPhone 客户端。
 
@@ -261,10 +262,10 @@ python -X utf8 tests/installer-installed.test.py --exe
 
 [项目源码](https://github.com/AriesOxO/GlanceRelay) · [贡献指南](CONTRIBUTING.md) · [第三方组件及其独立许可](THIRD_PARTY_NOTICES.md)
 
-[lite]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe
-[offline]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.exe
-[apk]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-android-universal.apk
-[arm]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-arm64.pkg
-[intel]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-x64.pkg
-[bundle]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-bundle.zip
-[sha]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-SHA256SUMS.txt
+[lite]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64-lite.exe
+[offline]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64.exe
+[apk]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-android-universal.apk
+[arm]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-macos-arm64.pkg
+[intel]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-macos-x64.pkg
+[bundle]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-bundle.zip
+[sha]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-SHA256SUMS.txt

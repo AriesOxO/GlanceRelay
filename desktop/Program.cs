@@ -59,7 +59,6 @@ internal static class Program
             startup.CheckedChanged += (_, _) => { try { using var key = Registry.CurrentUser.CreateSubKey(RunKey); if (startup.Checked) key.SetValue("PulseDesk", $"\"{Environment.ProcessPath}\" --background"); else key.DeleteValue("PulseDesk", false); } catch { startup.Checked = false; } };
             var options = new ToolStripMenuItem("服务选项(&S)");
             options.DropDownItems.Add(startup);
-            options.DropDownItems.Add(collector.Frames.CreateMenu());
             options.DropDownItems.Add(GameNetwork.CreateMenu());
             var check = new ToolStripMenuItem("检查更新");
             var automatic = new ToolStripMenuItem("每天自动检查更新") { Checked = ReleaseCheck.Enabled, CheckOnClick = true };

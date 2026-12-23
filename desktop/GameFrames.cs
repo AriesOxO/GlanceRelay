@@ -5,67 +5,11 @@ namespace PulseDesk;
 
 internal sealed class GameFrames : IDisposable
 {
-    private readonly object gate = new();
     private Session? active;
-    private bool followFront;
     private (int Pid, long Start) candidate;
     private static readonly object Waiting = new { state = "waiting", automatic = true };
     private Task worker = Task.CompletedTask;
     private static readonly object Disabled = new { state = "disabled" };
-
-    public ToolStripMenuItem CreateMenu()
-    {
-        var menu = new ToolStripMenuItem("游戏帧率");
-        menu.DropDownItems.Add("选择窗口");
-        menu.DropDownOpening += (_, _) =>
-        {
-            while (menu.DropDownItems.Count != 0) menu.DropDownItems[0].Dispose();
-            Session? selected;
-            bool follow;
-            lock (gate) { selected = active; follow = followFront; }
-            var auto = new ToolStripMenuItem("自动跟随前台应用") { Checked = follow };
-            auto.Click += (_, _) => Select(null, true);
-            menu.DropDownItems.Add(auto);
-            var off = new ToolStripMenuItem("关闭采集") { Checked = !follow && selected == null };
-            off.Click += (_, _) => Select(null);
-            menu.DropDownItems.Add(off);
-            menu.DropDownItems.Add(new ToolStripSeparator());
-            menu.DropDownItems.Add("选择正在运行的游戏窗口").Enabled = false;
-            var windows = new HashSet<int>();
-            EnumWindows((hwnd, _) => {
-                if (IsWindowVisible(hwnd) && GetWindowTextLengthW(hwnd) > 0)
-                {
-                    GetWindowThreadProcessId(hwnd, out var id);
-                    if (id > 0 && id != Environment.ProcessId) windows.Add(id);
-                }
-                return true;
-            }, 0);
-            foreach (var id in windows)
-            {
-                try
-                {
-                    using var process = Process.GetProcessById(id);
-                    var name = process.ProcessName;
-                    var started = process.StartTime.Ticks;
-                    var item = new ToolStripMenuItem($"{name.Replace("&", "&&")}  ·  {id}") { Checked = !follow && selected?.Pid == id };
-                    item.Click += (_, _) => Select(new Session(id, name, started));
-                    menu.DropDownItems.Add(item);
-                }
-                catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            }
-        };
-        return menu;
-    }
-
-    private void Select(Session? next, bool automatic = false)
-    {
-        lock (gate)
-        {
-            followFront = automatic;
-            candidate = default;
-            ReplaceSession(next);
-        }
-    }
 
     private void ReplaceSession(Session? next)
     {
@@ -78,59 +22,44 @@ internal sealed class GameFrames : IDisposable
                 TaskContinuationOptions.LongRunning, TaskScheduler.Default);
     }
 
-    public object Sample(Dictionary<int, (double Cpu, long Start)> processes)
+    public object Sample(Dictionary<int, (double Cpu, long Start)> processes, bool watching)
     {
-        lock (gate)
+        int foreground = 0;
+        if (watching) GetWindowThreadProcessId(GetForegroundWindow(), out foreground);
+        var next = foreground > 0 && foreground != Environment.ProcessId && processes.TryGetValue(foreground, out var info)
+            ? (foreground, info.Start) : default;
+        if (next != candidate)
         {
-            if (active == null && !followFront) return Disabled;
-            GetWindowThreadProcessId(GetForegroundWindow(), out var foreground);
-            if (followFront)
-            {
-                bool valid = foreground > 0 && foreground != Environment.ProcessId && processes.ContainsKey(foreground);
-                var next = valid ? (foreground, processes[foreground].Start) : default;
-                if (next != candidate)
-                {
-                    ReplaceSession(null);
-                    candidate = next;
-                    return Waiting;
-                }
-                if (!valid) return Waiting;
-                if (active == null)
-                {
-                    try
-                    {
-                        using var process = Process.GetProcessById(foreground);
-                        if (process.StartTime.Ticks != candidate.Start) return Waiting;
-                        ReplaceSession(new Session(foreground, process.ProcessName, candidate.Start, true));
-                    }
-                    catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
-                    {
-                        return Waiting;
-                    }
-                }
-            }
-            if (active == null) return Disabled;
-            // Never follow a reused PID. Reuse the collector's process table.
-            if (!processes.TryGetValue(active.Pid, out var target) || target.Start != active.Started)
-            {
-                active.Cancel();
-                active = null;
-                return Disabled;
-            }
-            return active.Sample(foreground == active.Pid);
+            ReplaceSession(null);
+            candidate = next;
+            return watching ? Waiting : Disabled;
         }
+        if (!watching) return Disabled;
+        if (candidate == default) return Waiting;
+        if (active == null)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(foreground);
+                if (process.StartTime.Ticks != candidate.Start) return Waiting;
+                ReplaceSession(new Session(foreground, process.ProcessName));
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                return Waiting;
+            }
+        }
+        return active!.Sample();
     }
 
     public void Dispose()
     {
-        Select(null);
+        ReplaceSession(null);
         worker.Wait(TimeSpan.FromSeconds(3));
     }
 
-    private sealed class Session(int pid, string name, long started, bool automatic = false)
+    private sealed class Session(int pid, string name)
     {
-        public int Pid => pid;
-        public long Started => started;
         private readonly CancellationTokenSource stop = new();
         private readonly FrameWindow window = new();
         private volatile bool failed;
@@ -141,7 +70,7 @@ internal sealed class GameFrames : IDisposable
             try
             {
                 if (!stop.IsCancellationRequested)
-                    new PresentTrace(pid, window.Add).Run(stop.Token);
+                    new PresentTrace(pid, window.Add, RenderProcesses.Find(pid, name)).Run(stop.Token);
             }
             catch (Exception ex)
             {
@@ -153,15 +82,11 @@ internal sealed class GameFrames : IDisposable
             }
         }
 
-        public object Sample(bool foreground) => failed
-            ? new { state = "error", name = automatic ? "" : name }
-            : window.Read(name, foreground, Stopwatch.GetTimestamp(), automatic);
+        public object Sample() => failed
+            ? new { state = "error", name = "" }
+            : window.Read(name, true, Stopwatch.GetTimestamp(), true);
     }
 
-    private delegate bool WindowCallback(nint window, nint state);
-    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, nint state);
-    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
-    [DllImport("user32.dll", ExactSpelling = true)] private static extern int GetWindowTextLengthW(nint window);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int processId);
 }

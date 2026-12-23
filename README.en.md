@@ -20,7 +20,7 @@ The desktop app collects the data. Your phone displays it over a local network, 
 
 ## Download
 
-**v1.5.1** · Choose one desktop installer and the Android APK, or get the [Windows and Android bundle][bundle].
+**v1.5.2** · Choose one desktop installer and the Android APK, or get the [Windows and Android bundle][bundle].
 
 | Device | Download |
 | --- | --- |
@@ -29,7 +29,7 @@ The desktop app collects the data. Your phone displays it over a local network, 
 | macOS 13+, Apple Silicon | [Apple silicon package][arm] |
 | macOS 13+, Intel | [Intel x64 package][intel] |
 
-[All packages](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) · [SHA-256 checksums][sha] · [Latest release](https://github.com/AriesOxO/GlanceRelay/releases/latest)
+[All packages](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.2) · [SHA-256 checksums][sha] · [Latest release](https://github.com/AriesOxO/GlanceRelay/releases/latest)
 
 - **Windows** users can start with the light installer. It asks before downloading missing .NET 8 dependencies. Once the checks pass, continue installation. The offline installer includes the runtimes.
 - **Mac** packages include the runtime. They are not notarized by Apple. Intel hardware validation is still pending.
@@ -40,8 +40,8 @@ The desktop app collects the data. Your phone displays it over a local network, 
 | Package | Light | Offline |
 | --- | --- | --- |
 | Standard installer | [EXE][lite] | [EXE][offline] |
-| Managed deployment | [MSI](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.msi) | [MSI](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.msi) |
-| Portable | [ZIP](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.zip) | [ZIP](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.zip) |
+| Managed deployment | [MSI](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64-lite.msi) | [MSI](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64.msi) |
+| Portable | [ZIP](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64-lite.zip) | [ZIP](https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64.zip) |
 
 Extract the entire ZIP and run `安装并启动电脑端.cmd`. The light ZIP uses WinGet to install missing runtimes. Choose the offline ZIP if WinGet is unavailable.
 
@@ -85,11 +85,11 @@ Switch between **系统** (System) and **游戏** (Game) without losing your car
 
 *Game screenshots use sample data to illustrate the interface.*
 
-- **Windows** offers foreground tracking or manual window selection under **服务选项 → 游戏帧率** in the tray menu. Measuring submitted frames and 1% lows requires event tracing permissions.
-- **Mac** follows the foreground app by default. Select an app under **游戏帧率** in the menu bar. Presented frame rates and skipped frames require Metal frame statistics from the system and app. Mac data does not support 1% lows.
+- **Windows** tracks the foreground app while Game is visible. If CPU temperature or power is missing, quit GlanceRelay from the tray, then right-click its Start menu shortcut and choose **Run as administrator**.
+- **Mac** tracks the foreground app while Game is visible. Presented frame rates and skipped frames require Metal frame statistics from the system and app. Mac data does not support 1% lows.
 - **Network measurements** show latency, jitter and packet loss for one IP address. These probes may differ from the latency reported by a game.
 
-Foreground tracking shares the name of the app producing frame data with paired clients. Video playback can also trigger a switch to game view.
+Foreground tracking shares the name of the app producing frame data with paired clients. Frame collection stops when the last viewer leaves Game. Static windows and apps without supported frame events may show no readings.
 
 ### Layout and screen protection
 
@@ -102,7 +102,7 @@ Rearrange six cards, hide individual cards and adjust their font sizes. Choose a
 
 </details>
 
-The display stays awake in the foreground. The connection pauses in the background. Pixel shifting, idle dimming and a black screensaver help protect OLED displays. Tap to wake the dashboard. Lower brightness for extended use. Software cannot eliminate burn-in risk.
+The dashboard stays awake in the foreground and follows system brightness by default. The connection pauses in the background. Pixel shifting is enabled by default. Idle dimming and the screensaver are optional. Lower brightness for extended use. Software cannot eliminate burn-in risk.
 
 ## Connection options
 
@@ -139,6 +139,7 @@ Performance data travels directly between devices. Update checks read public rel
 
 ## Updates and compatibility
 
+- [v1.5.2](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.2) Game view tracks the foreground app and fixes missing FPS in Overwatch. Android stays awake by default. Update both devices.
 - [v1.5.1](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.1) shows release notes before downloading the next update. The upgrade to v1.5.1 itself still uses the older prompt.
 - [v1.5.0](https://github.com/AriesOxO/GlanceRelay/releases/tag/v1.5.0) added game monitoring, foreground tracking and network measurements.
 
@@ -198,7 +199,7 @@ On macOS 13+, with Apple Command Line Tools and Python 3 installed:
 python3 tests/macos.test.py  # Quit the application before testing
 ```
 
-The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.5.1-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Classic Bluetooth RFCOMM is supported; keep Mac Bluetooth settings open for initial discovery and allow Bluetooth access. Android discovery only lists computers advertising the GlanceRelay Bluetooth service. The applications use ad-hoc signing. The installers are unsigned and have not been notarized. See the [Mac build guide](docs/development/macOS-构建与运行.md).
+The script verifies the pinned .NET SDK and bundles the runtime into each `artifacts/GlanceRelay-1.5.2-macos-{x64,arm64}.pkg` installer. It builds only the Mac server. Open the matching installer to install `/Applications/GlanceRelay.app`, then launch the app. Pair the existing Android app from the menu bar and connect over the local network. CPU usage, memory, network, disks and processes come from native APIs. SMC, IOHID, IOReport and IORegistry provide available CPU/GPU temperatures, power, active residency frequencies, GPU usage and fan RPM. Unified memory is not reported as dedicated VRAM; unavailable sensors remain `null`, and fanless Macs report no fans. Classic Bluetooth RFCOMM is supported; keep Mac Bluetooth settings open for initial discovery and allow Bluetooth access. Android discovery only lists computers advertising the GlanceRelay Bluetooth service. The applications use ad-hoc signing. The installers are unsigned and have not been notarized. See the [Mac build guide](docs/development/macOS-构建与运行.md).
 
 </details>
 
@@ -208,10 +209,10 @@ The script verifies the pinned .NET SDK and bundles the runtime into each `artif
 
 GlanceRelay supports the [LINUX DO community](https://linux.do/) and its spirit of open exchange.
 
-[lite]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64-lite.exe
-[offline]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-windows-x64.exe
-[apk]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-android-universal.apk
-[arm]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-arm64.pkg
-[intel]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-macos-x64.pkg
-[bundle]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-bundle.zip
-[sha]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.1/GlanceRelay-1.5.1-SHA256SUMS.txt
+[lite]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64-lite.exe
+[offline]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-windows-x64.exe
+[apk]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-android-universal.apk
+[arm]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-macos-arm64.pkg
+[intel]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-macos-x64.pkg
+[bundle]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-bundle.zip
+[sha]: https://github.com/AriesOxO/GlanceRelay/releases/download/v1.5.2/GlanceRelay-1.5.2-SHA256SUMS.txt

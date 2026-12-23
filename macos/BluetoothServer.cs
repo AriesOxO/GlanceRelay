@@ -100,6 +100,8 @@ public sealed class BluetoothServer : IDisposable
                     || !CryptographicOperations.FixedTimeEquals(proof, Protocol.Proof(key, "PD1-client", serverNonce, clientNonce))) return;
                 await writer.WriteLineAsync(JsonSerializer.Serialize(new { type = "welcome", protocol = 1, serverId = config.ServerId, proof = Convert.ToBase64String(Protocol.Proof(key, "PD1-server", clientNonce, serverNonce)) }, Configuration.JsonOptions));
                 var sessionKey = Protocol.Proof(key, "PD1-session", serverNonce, clientNonce);
+                using var viewer = auth.RootElement.TryGetProperty("game", out var game) && game.ValueKind == JsonValueKind.True
+                    ? collector.FrameViewers.Subscribe() : null;
                 var prefix = RandomNumberGenerator.GetBytes(4); ulong counter = 0; long last = -1;
                 while (!ct.IsCancellationRequested)
                 {

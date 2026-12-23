@@ -2,7 +2,7 @@
 category: 开发
 status: 双架构构建与自动发布
 references: [../../macos/GlanceRelay.Server.csproj, ../../macos/native/Telemetry.swift, ../../macos/native/Main.swift, ../../macos/MacUpdates.cs, ../../macos/MetalFrames.cs, ../../desktop/ReleaseCheck.cs, ../../scripts/Build-Mac.sh, ../../tests/macos.test.py, ../../.github/workflows/build.yml]
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 ---
 
 # macOS 构建与运行
@@ -58,7 +58,7 @@ gh workflow run build.yml --ref main -f release_tag=v1.2.1
 
 双击本机架构对应的 `.pkg`，在系统安装器中完成安装；管理员授权只在 macOS 系统提示框内输入。安装后打开 `/Applications/GlanceRelay.app`。升级前退出屏脉，安装不删除用户配置。开发时可执行 `./scripts/Start-Mac.sh` 打开构建目录中的应用。应用位于菜单栏，可打开面板、配对 Android、检查更新、查看关于信息和日志、退出服务。选择“配对 Android 手机”，在手机扫描二维码；使用同一局域网中的自动或 Wi-Fi 模式。Mac 支持经典蓝牙 RFCOMM 传输：允许应用访问蓝牙；首次发现电脑时若需要系统配对，可手动打开 macOS 蓝牙设置。手机在“设置 → 连接”选择“查找蓝牙服务端”，列表按屏脉专用蓝牙服务过滤其他设备，点击目标电脑后保存手动蓝牙模式；仍需该电脑二维码中的密钥完成身份认证。
 
-1.5.0 版默认跟随前台应用，有持续帧数据时自动进入游戏页。菜单栏「游戏帧率」可指定应用或关闭采集。需要系统提供 `/usr/bin/metalperftrace` 且目标进程产生可读的 Metal 呈现统计。切出时停止监听，切回重新计时。网络测量单独启用。详见[游戏模式与系统监控](../discuss/游戏模式.md)。
+打开游戏页后自动跟随前台应用，最后一台设备离开游戏页后停止采集。需要系统提供 `/usr/bin/metalperftrace` 且目标进程产生可读的 Metal 呈现统计。切出时停止监听，切回重新计时。网络测量单独启用。详见[游戏模式与系统监控](../discuss/游戏模式.md)。
 
 本机面板只绑定 `127.0.0.1:47630`；手机使用 TCP `47631` 的 HTTPS 与 UDP `47632` 的发现。macOS 请求本地网络或防火墙访问时，允许此应用与自己的测试设备通信。
 
