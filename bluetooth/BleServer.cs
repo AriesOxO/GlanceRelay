@@ -52,13 +52,17 @@ internal sealed class BleServer
                 Peer[] connected; lock (peers) connected = peers.Values.ToArray();
                 if (connected.Any(peer => !peer.Closed && peer.Session?.Authenticated == true))
                 {
+                    var game = connected.Any(peer => !peer.Closed && peer.Session?.GameRequested == true);
+                    var query = game ? "?game=1" : "";
                     Snapshot? snapshot = null;
-                    try { snapshot = await http.GetFromJsonAsync<Snapshot>($"http://127.0.0.1:{Configuration.LocalPort}/api/snapshot", Configuration.JsonOptions, ct); }
+                    try { snapshot = await http.GetFromJsonAsync<Snapshot>($"http://127.0.0.1:{Configuration.LocalPort}/api/snapshot{query}", Configuration.JsonOptions, ct); }
                     catch (Exception exception) when (exception is HttpRequestException or JsonException or TaskCanceledException) { }
                     if (snapshot != null && snapshot.ServerId == config.ServerId)
                     {
                         var json = BleSnapshot.Serialize(snapshot);
-                        await Task.WhenAll(connected.Select(peer => Push(peer, snapshot.Sequence, json, ct)));
+                        var extended = game ? BleSnapshot.Serialize(snapshot, true) : json;
+                        await Task.WhenAll(connected.Select(peer => Push(peer, snapshot.Sequence,
+                            peer.Session?.GameRequested == true ? extended : json, ct)));
                     }
                 }
                 await Task.Delay(200, ct);
@@ -141,6 +145,11 @@ internal sealed class BleServer
                     var pairingStop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
                     peer.CancelPairing(); peer.PairingStop = pairingStop;
                     pairingResult = PollPairing(peer, endpoint, id, pairingStop);
+                }
+                else if (json.RootElement.GetProperty("type").GetString() == "game")
+                {
+                    if (peer.Session == null) throw new InvalidDataException("帧率订阅尚未认证");
+                    peer.Session.AcceptGame(json.RootElement);
                 }
                 else if (json.RootElement.GetProperty("type").GetString() == "ping")
                 {

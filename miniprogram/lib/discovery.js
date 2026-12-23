@@ -97,7 +97,7 @@ class Discovery {
             if (event.message.byteLength > 8192) return;
             const value = JSON.parse(B.text(new Uint8Array(event.message))); const host = event.remoteInfo.address;
             if (value.protocol !== 1 || typeof value.serverId !== 'string' || value.serverId.length > 128 || !/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(host)) return;
-            if (value.os !== 'windows' || value.pairingRequestProtocol !== 1 || value.miniProgramPort !== 47633) return;
+            if (!['windows', 'macos'].includes(value.os) || value.pairingRequestProtocol !== 1 || value.miniProgramPort !== 47633) return;
             devices.set(value.serverId, { id: value.serverId, serverId: value.serverId, name: String(value.name || '我的电脑').slice(0, 64), host, miniProgramPort: value.miniProgramPort, transport: 'wifi' });
             changed(true, '已发现电脑，点击后可申请连接');
           } catch (_) { }

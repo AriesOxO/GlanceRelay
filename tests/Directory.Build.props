@@ -3,4 +3,8 @@
     <BaseIntermediateOutputPath>obj/BleHostTests/</BaseIntermediateOutputPath>
     <MSBuildProjectExtensionsPath>obj/BleHostTests/</MSBuildProjectExtensionsPath>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'MacMiniTests'">
+    <BaseIntermediateOutputPath>obj/MacMiniTests/</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>obj/MacMiniTests/</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
 </Project>

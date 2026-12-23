@@ -17,13 +17,14 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--app', type=Path, help='验证已安装的应用路径')
 parser.add_argument('--arch', choices=['arm64', 'x64'], default='arm64' if platform.machine() == 'arm64' else 'x64')
+parser.add_argument('--mini-only', action='store_true', help='只验证安装包内小程序服务的启动、配对参数和发现')
 args = parser.parse_args()
 app = args.app or root / 'artifacts' / ('macos-' + args.arch) / 'GlanceRelay.app'
 executable = app / 'Contents/Resources/server/GlanceRelay.Server'
 metrics = app / 'Contents/MacOS/GlanceRelay.Metrics'
 if not executable.exists():
     raise SystemExit('请先运行 ./scripts/Build-Mac.sh')
-for port, kind in [(47630, socket.SOCK_STREAM), (47631, socket.SOCK_STREAM), (47632, socket.SOCK_DGRAM)]:
+for port, kind in [(47630, socket.SOCK_STREAM), (47631, socket.SOCK_STREAM), (47632, socket.SOCK_DGRAM), (47633, socket.SOCK_STREAM)]:
     with socket.socket(socket.AF_INET, kind) as probe:
         try:
             probe.bind(('0.0.0.0', port))
@@ -125,16 +126,35 @@ report_dir = Path(tempfile.mkdtemp(prefix='macos-verification-', dir=root / 'art
 try:
     log = (report_dir / 'server.log').open('w')
     environment = dict(os.environ, GLANCERELAY_STATE_DIR=str(report_dir / 'state'), GLANCERELAY_METRICS=str(metrics))
+    if args.mini_only:
+        # CI 无需蓝牙授权，验证无线组件不可用时局域网仍正常启动。
+        environment['GLANCERELAY_BLUETOOTH'] = '/usr/bin/false'
     start(environment)
     _, body, _ = request('/api/health')
     health = json.loads(body)
-    computer_name = subprocess.check_output(['/usr/sbin/scutil', '--get', 'ComputerName'], text=True).strip()
     check('macOS 服务发现与协议版本', health['os'] == 'macos' and health['protocol'] == 1 and isinstance(health['bluetoothAvailable'], bool)
           and health['version'] == json.loads((root / 'package.json').read_text())['version'])
     _, body, _ = request('/api/local-config')
     identity = json.loads(body)
     pairing = identity['pairing']
     token = pairing['token']
+    mini = pairing['miniProgram']
+    check('微信配对提供 TCP 和 BLE 参数', mini['port'] == health['miniProgramPort'] == 47633
+          and mini['transportProtocol'] == 2 and all(len(mini[name]) == 36 for name in ('bleService', 'bleWrite', 'bleNotify')))
+    with socket.create_connection(('127.0.0.1', mini['port']), timeout=5) as tcp:
+        challenge = json.loads(tcp.makefile('rb').readline(4096))
+        check('微信服务就绪并声明配对与游戏订阅', challenge['serverId'] == pairing['serverId']
+              and challenge['pairingRequestProtocol'] == challenge['gameProtocol'] == 1)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.settimeout(5)
+        udp.sendto(b'PULSEDESK_DISCOVER_V1', ('127.0.0.1', 47632))
+        discovery = json.loads(udp.recv(8192))
+        check('微信可通过 UDP 发现 Mac', discovery['os'] == 'macos' and discovery['miniProgramPort'] == 47633)
+        check('UDP 发现身份一致且不泄露密钥', discovery['serverId'] == pairing['serverId'] and 'token' not in discovery)
+    if args.mini_only:
+        print('安装包内微信服务验证完成，未启用蓝牙硬件。')
+        raise SystemExit(0)
+    computer_name = subprocess.check_output(['/usr/sbin/scutil', '--get', 'ComputerName'], text=True).strip()
     update_headers = {'X-GlanceRelay': 'check'}
     check('更新入口拒绝未认证请求', request('/api/browser/update', method='POST', extra_headers=update_headers)[0] == 401)
     check('更新入口不向手机开放', request('/api/browser/update', token, remote=True, method='POST', extra_headers=update_headers)[0] == 404)
@@ -175,11 +195,6 @@ try:
         check('Apple Silicon 真实 GPU 温度负载频率功耗', all(first['gpu'][key] is not None for key in ['temperature', 'usage', 'clock', 'power']))
         check('共享 GPU 内存不冒充独立显存', first['gpu']['total'] is None and first['details']['memorySharedWithGpu'])
         check('功耗记录实际采集来源', first['details']['cpuPowerSource'] in ['SMC', 'IOReport PMP', 'IOReport Energy Model'])
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
-        udp.settimeout(5)
-        udp.sendto(b'PULSEDESK_DISCOVER_V1', ('127.0.0.1', 47632))
-        discovery = json.loads(udp.recv(8192))
-        check('UDP 发现身份一致且不泄露密钥', discovery['serverId'] == pairing['serverId'] and 'token' not in discovery)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE

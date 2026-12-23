@@ -1,5 +1,7 @@
 'use strict';
 const C = require('../../lib/core');
+const createGame = require('../../lib/game');
+const protection = require('../../lib/protection');
 const D = require('../../lib/dashboard');
 const { parsePairing } = require('../../lib/protocol');
 const { Connection } = require('../../lib/connection');
@@ -8,22 +10,27 @@ const { call } = require('../../lib/transports');
 const { Discovery } = require('../../lib/discovery');
 const { PairingRequest } = require('../../lib/pairing-request');
 const { layout } = require('../../lib/layout');
+const viewKey = 'glancerelay-view';
 const pairingKey = 'glancerelay-pairing-v2'; const settingsKey = 'glancerelay-settings';
 Page({
   data: Object.assign({ state: 'offline', message: '请先配对电脑', name: '我的电脑', host: '', hasPairing: false, showSettings: false,
+    version: require('../../lib/version'), gameMode: false, game: {}, dimOptions: protection.dimOptions, restOptions: protection.restOptions,
     settings: D.settings(), settingsTab: 'connection', showPairingInput: false, pairingInput: '', flipped: {}, showPrivacy: false, rest: false, dim: false, shift: '0px,0px',
-    scanning: false, discoveredDevices: [], discoveryMessage: '发现电脑后可申请连接，二维码是快捷方式。', showPairingRequest: false, pairingRequestState: '', pairingRequestMessage: '', pairingRequestCode: '',
+    scanning: false, discoveredDevices: [], discoveryMessage: '', showPairingRequest: false, pairingRequestState: '', pairingRequestMessage: '', pairingRequestCode: '',
     clock: '', updated: '尚未收到数据', screenStyle: '', headerStyle: '', settingsHeaderStyle: '', bluetoothPermissionState: 'checking',
     bluetoothPermissionTitle: '正在检查蓝牙权限', bluetoothPermissionMessage: '首次进入将自动申请，用于连接附近的电脑。', bluetoothPermissionAction: '', cardOptions: [
       { type: 'cpu', title: '处理器' }, { type: 'gpu', title: '显卡' }, { type: 'memory', title: '内存' },
       { type: 'network', title: '网络' }, { type: 'disks', title: '磁盘' }, { type: 'processes', title: '活跃进程' }] }, D.view(null)),
   onLoad() {
+    this.frames = createGame(C);
     this.history = new C.History(); this.receivedAt = null; this.lastTouch = Date.now(); this.resolvers = []; this.unloaded = false; this.pageReady = false;
     this.keepScreen = new D.KeepScreen(wx, message => { if (this.foreground && !this.unloaded) this.toast(message); });
     let preferences; let pairing;
     try { preferences = wx.getStorageSync(settingsKey); const saved = wx.getStorageSync(pairingKey); if (saved) pairing = parsePairing(JSON.stringify(saved)); }
     catch (_) { this.setData({ message: '保存的配对信息不可用，请重新配对', state: 'error' }); }
-    this.setData({ settings: D.settings(preferences) });
+    let gameMode = false;
+    try { gameMode = !!pairing && wx.getStorageSync(viewKey) === 'game'; } catch (_) { }
+    this.setData({ settings: D.settings(preferences), gameMode, game: this.frames.view() });
     this.connection = new Connection(wx, (state, message) => this.setData({ state, message }), (sample, kind) => this.acceptSample(sample, kind));
     this.discovery = new Discovery(wx, result => { if (!this.unloaded) this.setData({ scanning: result.scanning, discoveryMessage: result.message, discoveredDevices: result.devices }); });
     this.pairingRequest = new PairingRequest(wx, result => {
@@ -36,7 +43,7 @@ Page({
     if (pairing) { this.pairing = pairing; this.setData({ name: pairing.name, host: pairing.host, hasPairing: true }); this.connection.configure(pairing, this.data.settings.mode); }
     this.privacyHandler = resolve => {
       if (!this.foreground || this.unloaded) return resolve({ event: 'disagree' });
-      this.resolvers.push(resolve); this.setData({ showPrivacy: true }); resolve({ event: 'exposureAuthorization' });
+      this.resolvers.push(resolve); this.setData({ showPrivacy: true }); this.syncGame(); resolve({ event: 'exposureAuthorization' });
     };
     if (wx.onNeedPrivacyAuthorization) wx.onNeedPrivacyAuthorization(this.privacyHandler);
   },
@@ -48,7 +55,7 @@ Page({
   },
   onReady() { this.pageReady = true; this.updateLayout(); this.setData({}, () => { this.applyScreen(); this.drawCharts(); }); },
   onHide() {
-    this.foreground = false; clearInterval(this.ticker); this.connection.hide(); this.rejectPrivacy();
+    this.foreground = false; this.syncGame(); clearInterval(this.ticker); this.connection.hide(); this.rejectPrivacy();
     this.discovery.stop(); this.pairingRequest.stop(); this.setData({ scanning: false, showPairingRequest: false });
     this.keepScreen.hide(this.pageReady);
   },
@@ -62,23 +69,52 @@ Page({
   },
   tick() {
     const now = Date.now(); const date = new Date(now); const old = C.stale(this.receivedAt, now);
-    const idle = now - this.lastTouch; const protect = this.data.settings.protection && !this.data.showSettings && !this.data.showPrivacy;
-    const shift = Math.floor(now / 60000) % 5 - 2;
+    const settings = this.data.settings;
+    const screen = protection.state({ ...settings, enabled: settings.protection }, now, this.lastTouch);
+    const active = !this.data.showSettings && !this.data.showPrivacy;
     this.setData({ clock: date.getHours().toString().padStart(2, '0') + ':' + date.getMinutes().toString().padStart(2, '0'),
       updated: this.receivedAt === null ? '尚未收到数据' : (old ? '数据已过期 · ' : '更新于 ') + this.time(this.receivedAt),
-      rest: protect && idle >= 900000, dim: protect && idle >= 300000, shift: protect ? shift + 'px,' + (-shift) + 'px' : '0px,0px' });
-    if (old !== this.data.stale) this.setData(D.view(this.latest, old), () => this.drawCharts());
+      rest: this.previewing || (active && screen.rest), dim: active && screen.dim,
+      // 横屏安全区只预留了两个像素的移动空间。
+      shift: active ? Math.round(screen.x / 2) + 'px,' + Math.round(screen.y / 2) + 'px' : '0px,0px' });
+    this.syncGame();
+    if (old !== this.data.stale) {
+      if (old) this.frames.ingest(null);
+      this.setData({ ...D.view(this.latest, old), game: this.frames.view() }, () => this.drawCharts());
+    }
   },
   acceptSample(sample) {
     if (!this.history.append(sample)) return;
+    const client = this.connection.active && this.connection.active.client;
+    if (client && client.gameProtocol === false && (!sample.details || !sample.details.game || sample.details.game.state === 'disabled')) {
+      sample = { ...sample, details: { ...sample.details, game: { state: 'upgrade' } } };
+    }
+    this.frames.ingest(sample);
     this.latest = sample; this.receivedAt = Date.now(); this.setData(Object.assign(D.view(sample), {
-      updated: '更新于 ' + this.time(this.receivedAt) }), () => this.drawCharts());
+      game: this.frames.view(), updated: '更新于 ' + this.time(this.receivedAt) }), () => this.drawCharts());
   },
   time(at) { const date = new Date(at); return [date.getHours(), date.getMinutes(), date.getSeconds()].map(value => String(value).padStart(2, '0')).join(':'); },
   showNotices() { if (this.data.notices) wx.showModal({ title: '采集提示', content: this.data.notices, showCancel: false }); },
-  wake() { this.lastTouch = Date.now(); this.setData({ rest: false, dim: false }); },
-  openSettings() { this.wake(); this.setData({ showSettings: true }); },
-  closeSettings() { this.wake(); this.setData({ showSettings: false, pairingInput: '', showPairingInput: false }, () => this.drawCharts()); },
+  syncGame() {
+    this.connection.setGame(!!(this.foreground && this.data.hasPairing && this.data.gameMode &&
+      !this.data.showSettings && !this.data.showPrivacy && !this.data.rest));
+  },
+  toggleGame() {
+    const gameMode = !this.data.gameMode;
+    this.setData({ gameMode, game: this.frames.view() }, () => this.drawCharts());
+    try { wx.setStorageSync(viewKey, gameMode ? 'game' : 'system'); }
+    catch (_) { this.toast('本次切换已生效，未能保存视图偏好'); }
+    this.syncGame();
+  },
+  cpuHelp() { wx.showModal({ title: 'CPU 温度和功率', content: this.frames.cpuHelp, showCancel: false }); },
+  showPeak() {
+    const info = this.frames.peakInfo();
+    if (info) wx.showModal({ ...info, showCancel: false });
+  },
+  previewRest() { this.previewing = true; this.tick(); },
+  wake() { this.previewing = false; this.lastTouch = Date.now(); this.setData({ rest: false, dim: false }); this.syncGame(); },
+  openSettings() { this.wake(); this.setData({ showSettings: true }); this.syncGame(); },
+  closeSettings() { this.wake(); this.setData({ showSettings: false, pairingInput: '', showPairingInput: false }, () => this.drawCharts()); this.syncGame(); },
   selectSettingsTab(event) { this.wake(); this.setData({ settingsTab: event.currentTarget.dataset.tab }); },
   openPairingInput() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection', showPairingInput: true }); },
   togglePairingInput() { this.wake(); this.setData({ showPairingInput: !this.data.showPairingInput, pairingInput: '' }); },
@@ -90,7 +126,7 @@ Page({
     if(this.pairing&&this.data.state!=='error'&&(this.selectedDevice.serverId===this.pairing.serverId||this.selectedDevice.bleService===this.pairing.miniProgram.bleService)) {
       try { const pairing=Object.assign({},this.pairing,{host:this.selectedDevice.host||this.pairing.host}),settings=D.settings(Object.assign({},this.data.settings,{mode:this.selectedDevice.transport}));
         wx.setStorageSync(pairingKey,pairing);wx.setStorageSync(settingsKey,settings);this.pairing=pairing;this.discovery.stop();
-        this.setData({settings,host:pairing.host,scanning:false,discoveredDevices:[],showSettings:false,discoveryMessage:'已选择保存的电脑，正在重新连接'});this.connection.configure(pairing,settings.mode);
+        this.setData({settings,host:pairing.host,scanning:false,discoveredDevices:[],showSettings:false,discoveryMessage:''});this.connection.configure(pairing,settings.mode);
       }catch(_){this.toast('连接设置保存失败，请重试');}return;
     }
     this.startPairingRequest();
@@ -108,23 +144,27 @@ Page({
     try {
       const pairing = parsePairing(input); wx.setStorageSync(pairingKey, pairing); this.pairing = pairing;
       this.latest = null; this.receivedAt = null; this.history = new C.History();
-      this.setData(Object.assign({ name: pairing.name, host: pairing.host, hasPairing: true, pairingInput: '', showPairingInput: false, showSettings: false, discoveredDevices: [], discoveryMessage: '发现其他电脑后可申请连接' }, D.view(null)));
-      this.connection.configure(pairing, this.data.settings.mode); this.toast('配对信息已保存');
+      this.frames.ingest(null);
+      this.setData(Object.assign({ game: this.frames.view(), name: pairing.name, host: pairing.host, hasPairing: true, pairingInput: '', showPairingInput: false, showSettings: false, discoveredDevices: [], discoveryMessage: '' }, D.view(null)));
+      this.syncGame(); this.connection.configure(pairing, this.data.settings.mode); this.toast('配对信息已保存');
     } catch (error) { this.toast(error.fatal ? error.message : '保存失败，请重试'); }
   },
   reconnect() { this.wake(); if (!this.pairing) return this.openSettings(); this.connection.reconnect(); },
-  disconnect() { this.wake(); this.connection.disconnect(); this.receivedAt = null; this.setData(D.view(null, true)); },
+  disconnect() { this.wake(); this.connection.disconnect(); this.receivedAt = null; this.frames.ingest(null); this.setData({ ...D.view(null, true), game: this.frames.view() }); },
   forget() {
     wx.showModal({ title: '忘记这台电脑？', content: '下次连接时需要重新扫描配对二维码。', confirmText: '忘记电脑',
       success: result => { if (!result.confirm) return;
         try { wx.removeStorageSync(pairingKey); this.connection.forget(); this.pairing = null; this.latest = null; this.receivedAt = null; this.history = new C.History();
-          this.setData(Object.assign({ name: '我的电脑', host: '', hasPairing: false, message: '请先配对电脑' }, D.view(null))); }
+          this.frames.ingest(null); this.connection.setGame(false);
+          try { wx.removeStorageSync(viewKey); } catch (_) { }
+          this.setData(Object.assign({ gameMode: false, game: {}, name: '我的电脑', host: '', hasPairing: false, message: '请先配对电脑' }, D.view(null))); }
         catch (_) { this.toast('删除配对信息失败，请重试'); }
       } });
   },
   preference(event) {
     this.wake(); const key = event.currentTarget.dataset.key; const input = Object.assign({}, this.data.settings);
     if (key === 'visible') input.visible = Object.assign({}, input.visible, { [event.currentTarget.dataset.type]: event.detail.value });
+    else if (key === 'dimMinutes' || key === 'restMinutes') input[key] = Number(event.detail.value);
     else input[key] = event.detail.value;
     const next = D.settings(input);
     try { wx.setStorageSync(settingsKey, next); this.setData({ settings: next }, () => { this.drawCharts(); if (key === 'keepScreenOn') this.applyScreen(); });
@@ -180,11 +220,26 @@ Page({
     });
   },
   toast(title) { wx.showToast({ title, icon: 'none', duration: 3000 }); },
-  agreePrivacy() { const pending = this.resolvers.splice(0); pending.forEach(resolve => resolve({ buttonId: 'privacy-agree', event: 'agree' })); this.setData({ showPrivacy: false }); },
+  agreePrivacy() { const pending = this.resolvers.splice(0); pending.forEach(resolve => resolve({ buttonId: 'privacy-agree', event: 'agree' })); this.setData({ showPrivacy: false }); this.syncGame(); },
   rejectPrivacy() { if (!this.resolvers) return; this.resolvers.splice(0).forEach(resolve => resolve({ event: 'disagree' })); this.setData({ showPrivacy: false }); },
   openPrivacy() { wx.openPrivacyContract({ fail: () => this.toast('暂时无法打开隐私指引，请稍后重试') }); },
   drawCharts() {
     if (!this.foreground || this.data.showSettings || !this.history) return;
+    if (this.data.gameMode) {
+      if (!this.data.game.live || this.data.rest) return;
+      wx.createSelectorQuery().in(this).selectAll('.game-chart').fields({ node: true, size: true }).exec(result => {
+        const item = result && result[0] && result[0][0];
+        if (!item || !item.node || !item.width || !item.height || !this.foreground || !this.data.game.live) return;
+        const ratio = Math.min(2, wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 1);
+        item.node.width = item.width * ratio; item.node.height = item.height * ratio;
+        const ctx = item.node.getContext('2d'); ctx.scale(ratio, ratio);
+        const colors = this.data.settings.theme === 'light'
+          ? { accent: '#188c72', muted: '#63778c', border: '#d5dfeb', warning: '#b55b12' }
+          : { accent: '#55d6ad', muted: '#90a1b6', border: '#233043', warning: '#ffbf69' };
+        this.frames.draw(ctx, item.width, item.height, key => colors[key]);
+      });
+      return;
+    }
     const types = ['cpu', 'gpu', 'memory'].filter(type => this.data.settings.visible[type] && !this.data.flipped[type]);
     wx.createSelectorQuery().in(this).selectAll('.trend').fields({ node: true, size: true }).exec(result => {
       if (!this.foreground || !result || !result[0]) return;

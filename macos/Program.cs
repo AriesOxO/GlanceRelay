@@ -32,6 +32,13 @@ server.PairingRequests.Changed = () => {
     File.WriteAllText(path, "pending"); if (OperatingSystem.IsMacOS()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 };
 var services = new List<Task> { collector.RunAsync(stop.Token), server.RunAsync(stop.Token), server.DiscoverAsync(stop.Token), bluetooth.RunAsync(stop.Token) };
+var mini = new MiniServer(config, () => collector.Latest, pairingRequests: server.PairingRequests,
+    subscribeFrames: collector.FrameViewers.Subscribe);
+var ble = new MiniServer(config, () => collector.Latest, 0, server.PairingRequests,
+    collector.FrameViewers.Subscribe, BleSnapshot.Serialize);
+services.Add(mini.RunAsync(stop.Token));
+services.Add(ble.RunAsync(stop.Token));
+services.Add(bluetooth.RunMiniAsync(ble.Port, stop.Token));
 if (args.Contains("--menu")) services.Add(MetalFrames.RunMenuAsync(collector.FrameViewers, stop.Token));
 var exitCode = 0;
 try { await await Task.WhenAny(services); }

@@ -44,15 +44,17 @@ function runtime(modules, template, pageSource) {
     },
     getRandomValues: options => options.success({ randomValues: crypto.getRandomValues(new Uint8Array(options.length)).buffer }),
     onNeedPrivacyAuthorization() {}, offNeedPrivacyAuthorization() {}, openPrivacyContract() {},
-    createSelectorQuery() { return { in() { return this; }, selectAll() { return this; }, fields() { return this; }, exec(callback) {
-      callback([Array.from(document.querySelectorAll('.trend'), node => ({ node, width: node.clientWidth, height: node.clientHeight }))]);
+    createSelectorQuery() { return { in() { return this; }, selectAll(selector) { this.selector = selector; return this; }, fields() { return this; }, exec(callback) {
+      callback([Array.from(document.querySelectorAll(this.selector), node => ({ node, width: node.clientWidth, height: node.clientHeight }))]);
     } }; },
     createTCPSocket() {
       let timer; let closed = false; let sequence = 0; let counter = 0;
       const socket = { onMessage: fn => { socket.message = fn; }, onError: fn => { socket.error = fn; }, onClose: fn => { socket.closedEvent = fn; },
-        connect() { setTimeout(() => emit({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce), pairingRequestProtocol: 1 }), 0); },
+        connect() { setTimeout(() => emit({ type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce), pairingRequestProtocol: 1, gameProtocol: 1 }), 0); },
         write(bytes) {
-          const auth = JSON.parse(B.text(new Uint8Array(bytes))); const clientNonce = B.unbase64(auth.nonce);
+          const auth = JSON.parse(B.text(new Uint8Array(bytes)));
+          if (auth.type === 'game') { api.game = auth.enabled; return; }
+          const clientNonce = B.unbase64(auth.nonce);
           if(auth.type==='pairRequest'){
             const privateKey=new Uint8Array(32).fill(9),serverPublic=B.concat(Uint8Array.from('3059301306072a8648ce3d020106082a8648ce3d030107034200'.match(/../g),v=>parseInt(v,16)),G.p256.getPublicKey(privateKey,false));
             const clientPublic=B.unbase64(auth.publicKey),label=B.utf8('GR-PAIR-1'),code=B.hex(G.sha256(B.concat(label,clientPublic,clientNonce,serverPublic))).slice(0,12).toUpperCase();
@@ -65,10 +67,17 @@ function runtime(modules, template, pageSource) {
           emit({ type: 'welcome', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, proof: B.base64(P.proof(key, 'PD2-server', clientNonce, serverNonce)) });
           function push() {
             const value = { type: 'snapshot', protocol: 1, serverId: pairing.serverId, sequence: ++sequence, timestamp: Date.now(),
+              details: { cpuNeedsAdmin: true, game: api.game ? { state: 'live', name: '前台窗口', fps: 63, lowFps: 45,
+                elapsedSeconds: 5, frameMs: 16, averageFps: 61, peaks: [15, 19, 26, 12] } : { state: 'disabled' } },
               cpu: { name: '验收 CPU · 零值与缺失传感器', usage: 0, temperature: null, clock: 3200, power: null }, gpu: null,
               memory: { name: '系统内存', usage: 40, used: 8, total: 20 }, network: { download: 1024, upload: 0 },
               disks: Array.from({ length: 12 }, (_, i) => ({ name: String.fromCharCode(67 + i) + ':', used: 40 + i, total: 100 })),
               processes: Array.from({ length: 5 }, (_, i) => ({ name: '用于核对超长进程名称的界面验收程序-' + i + '.exe', cpu: 0, memory: 32 })), notices: [] };
+            if (api.mac && api.game) {
+              value.platform = { os: 'macos' };
+              value.details = { logicalProcessors: 10, memorySharedWithGpu: true,
+                game: { ...value.details.game, source: 'metal', skippedFrames: 3 } };
+            }
             const nonce = Uint8Array.from([1, 2, 3, 4, 0, 0, 0, 0, 0, 0, counter >>> 8, counter++ & 255]);
             emit({ type: 'encrypted', nonce: B.base64(nonce), ciphertext: B.base64(G.gcm(sessionKey, nonce, B.utf8('PD1')).encrypt(B.utf8(JSON.stringify(value)))) });
           }
@@ -79,7 +88,7 @@ function runtime(modules, template, pageSource) {
     }
   };
   function evaluate(source, scope) { return new Function('scope', 'with(scope){ return (' + source + ') }')(scope); }
-  function interpolate(value, scope) { const exact = /^\{\{([\s\S]*)\}\}$/.exec(value); if (exact) return evaluate(exact[1], scope);
+  function interpolate(value, scope) { const exact = /^\{\{([^{}]*)\}\}$/.exec(value); if (exact) return evaluate(exact[1], scope);
     return value.replace(/\{\{([\s\S]*?)\}\}/g, (_, source) => String(evaluate(source, scope))); }
   const source = document.createElement('template');
   source.innerHTML = template.replace(/<(radio|switch|textarea)(\s[^>]*?)?\s*\/>/g, '<$1$2></$1>');
@@ -144,6 +153,11 @@ async function main() {
     check(await page.evaluate(() => window.previewAPI.authorizationRequests === 1), '首次进入自动申请蓝牙权限');
     check(await page.getByText('让手机成为电脑仪表盘', { exact: true }).isVisible(), '未配对显示操作入口');
     check(await page.locator('.brand-icon').evaluate(node => node.complete && node.naturalWidth === 144), '项目图标正常加载');
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    check(await page.locator('.connection-pane .primary').textContent() === '发现附近电脑' &&
+      await page.locator('.connection-pane .connection-toggle,.connection-pane .forget-button').count() === 0,
+      '未配对时突出发现电脑并隐藏断开和忘记操作');
+    await page.getByRole('button', { name: '完成', exact: true }).click();
     await page.getByRole('button', { name: '发现附近电脑', exact: true }).click();
     await page.waitForFunction(() => window.previewPage.data.discoveredDevices.length === 1);
     check(await page.locator('.discovered-device').isVisible(), '无需扫码即可发现电脑');
@@ -157,6 +171,29 @@ async function main() {
     check(await page.evaluate(()=>!window.previewPage.data.showPairingRequest&&!window.previewPage.data.showSettings),'已配对电脑发现后直接重连，无需重复申请');
     check(await page.locator('.cpu .metric-value').textContent() === '0%', '认证后页面显示真实零值');
     check(await page.locator('.cpu .card-header .muted').textContent() === '— °C', '缺失温度显示破折号');
+    check(await page.locator('.cpu .game-link').isVisible(), 'CPU 缺失读数时显示权限入口');
+    await page.getByRole('button', { name: '游戏', exact: true }).click();
+    await page.waitForFunction(() => previewAPI.game && previewPage.data.game.live, null, { timeout: 5000 });
+    check(await page.locator('.game-fps').textContent() === '63 FPS', '游戏页自动订阅前台帧率');
+    for (const [width, height] of [[844, 390], [568, 280]]) {
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
+      check(await page.locator('.game-chart').evaluate(node => node.width > 0 && node.clientHeight > 30 &&
+        document.querySelector('.game-network').getBoundingClientRect().bottom <= innerHeight), '游戏曲线和硬件读数在横屏内展示 ' + width);
+      await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-game-' + width + '.png') });
+    }
+    await page.evaluate(() => { previewAPI.mac = true; });
+    await page.waitForFunction(() => previewPage.data.game.low === '3', null, { timeout: 5000 });
+    const mac = await page.locator('.game-panel').textContent();
+    check(mac.includes('跳过帧') && mac.includes('逻辑核 10') && mac.includes('统一内存') &&
+      !mac.includes('管理员权限'), 'Mac 显示 Metal 跳过帧、逻辑核及统一内存，隐藏 Windows 权限提示');
+    await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-mac-game.png') });
+    await page.evaluate(() => { previewAPI.mac = false; });
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.waitForFunction(() => !previewAPI.game);
+    await page.getByRole('button', { name: '完成', exact: true }).click();
+    await page.waitForFunction(() => previewAPI.game);
+    await page.getByRole('button', { name: '系统', exact: true }).click();
+    await page.waitForFunction(() => !previewAPI.game);
     for (const [width, height] of [[844, 390], [880, 360], [720, 320], [568, 280]]) {
       await page.setViewportSize({ width, height }); await page.waitForTimeout(100);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), width + ' × ' + height + ' 无横向溢出');
@@ -183,11 +220,14 @@ async function main() {
       check(Math.abs(bounds.width - 820) <= 1, name + '：保持完整卡片网格宽度');
       check(Math.abs(bounds.x + bounds.width / 2 - 422) <= 3, name + '：仪表盘保持水平居中');
       // 网格保持位置，只有遮挡边缘的卡片内部增加缩进；包括屏幕保护平移与取整的 3px 余量。
-      check(await page.locator('.card').evaluateAll((nodes, safe) => nodes.every(node => {
-        const box = node.getBoundingClientRect(); const style = getComputedStyle(node);
-        return box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) >= safe.left + 5 &&
-          box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) <= 844 - safe.right - 5;
-      }), { left, right }), name + '：卡片内部内容自动避让遮挡区');
+      check(await page.evaluate(safe => {
+        const nodes = Array.from(document.querySelectorAll('.card'));
+        return nodes.length === 6 && nodes.every(node => {
+          const box = node.getBoundingClientRect(); const style = getComputedStyle(node);
+          return box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) >= safe.left + 5 &&
+            box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) <= 844 - safe.right - 5;
+        });
+      }, { left, right }), name + '：卡片内部内容自动避让遮挡区');
       // 模拟时钟每秒重建 DOM，同步选择和测量当前卡片，避免读取已脱离页面的旧节点。
       const cardMeasure = await page.evaluate(() => {
         const node = document.querySelector('.cpu');
@@ -223,6 +263,14 @@ async function main() {
       await page.setViewportSize({ width, height });
       for (const tab of ['连接电脑', '显示偏好', '关于与隐私']) {
         await page.getByRole('button', { name: tab, exact: true }).click();
+        if (tab === '连接电脑') {
+          check(await page.locator('.settings-content').evaluate(node => {
+            const choices = Array.from(node.querySelectorAll('.connection-mode label'));
+            return choices.length === 3 && choices.every(item => item.offsetTop === choices[0].offsetTop) &&
+              !node.querySelector('.discovery-feedback') && node.scrollHeight <= node.clientHeight + 1;
+          }), width + ' × ' + height + ' 已配对连接页首屏完整，无残留发现提示');
+          if (width === 568) await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-settings-connection-small.png') });
+        }
         check(await page.locator('.settings-panel').evaluate(node => {
           const box = node.getBoundingClientRect(); const content = node.querySelector('.settings-content');
           return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth && content.scrollWidth <= content.clientWidth + 1;
@@ -237,6 +285,7 @@ async function main() {
     await page.getByRole('button', { name: '连接电脑', exact: true }).click();
     await page.evaluate(async () => { window.previewAPI.authSetting['scope.bluetooth'] = false; await window.previewPage.refreshBluetoothPermission(); });
     check(await page.locator('.permission-action').count() === 1, '拒绝授权仅显示一个恢复入口');
+    await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-settings-connection-permission.png') });
     await page.getByRole('button', { name: '去开启', exact: true }).click();
     await page.waitForFunction(() => window.previewPage.data.bluetoothPermissionState === 'granted');
     check(await page.evaluate(() => window.previewAPI.settingsOpened === 1 && window.previewAPI.authorizationRequests === 1), '统一恢复入口打开权限设置且不重复申请');
@@ -244,6 +293,15 @@ async function main() {
     check(await page.locator('.pairing-input').isVisible() && await page.getByRole('button', { name: '保存并连接', exact: true }).isDisabled(), '展开配对输入并阻止空内容保存');
     await page.getByRole('button', { name: '收起配对信息', exact: true }).click();
     await page.getByRole('button', { name: '显示偏好', exact: true }).click();
+    await page.locator('.idle-options').first().locator('input').nth(2).click();
+    await page.locator('.idle-options').last().locator('input').nth(3).click();
+    check(await page.evaluate(() => previewPage.data.settings.dimMinutes === 5 &&
+      previewPage.data.settings.restMinutes === 15), '显示偏好可分别选择变暗和休息时间');
+    await page.getByText('预览屏幕休息', { exact: true }).click();
+    await page.waitForTimeout(1100);
+    check(await page.locator('.rest').isVisible(), '预览休息保持到用户唤醒');
+    await page.locator('.rest').click();
+    check(await page.locator('.rest').count() === 0, '轻触恢复设置页');
     await page.locator('input[value=light]').check(); check(await page.locator('.screen.light').count() === 1, '浅色主题即时生效');
     check(await page.locator('.settings-title').evaluate(node => getComputedStyle(node).color === 'rgb(24, 44, 64)'), '浅色设置文字保持清晰对比度');
     await page.screenshot({ path: path.join(root, 'artifacts/miniprogram-settings-light.png'), fullPage: true });

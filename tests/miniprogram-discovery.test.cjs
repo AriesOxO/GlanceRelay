@@ -33,7 +33,7 @@ function fixture() {
       options.success({ characteristics });
     },
     closeBLEConnection(options) { stats.closed.push(options.deviceId); options.success({}); },
-    createUDPSocket() { return { onMessage() {}, onError() {}, bind() {}, send() {}, close() { stats.udpClosed = true; } }; }
+    createUDPSocket() { return { onMessage(fn) { stats.udpMessage = fn; }, onError() {}, bind() {}, send() {}, close() { stats.udpClosed = true; } }; }
   };
   const module = { exports: {} };
   const source = process.argv.includes('--baseline') ? execFileSync('git', ['show', 'HEAD:miniprogram/lib/discovery.js'], { cwd: root, encoding: 'utf8' })
@@ -132,6 +132,17 @@ async function main() {
     const starting = value.discovery.start('bluetooth'); await flush(); const old = value.handler(); value.discovery.stop(); complete(); await starting;
     const count = value.updates.length; old({ devices: [{ deviceId: 'late', serviceData: { [service]: serviceData() } }] });
     assert.equal(value.updates.length, count); assert.equal(value.pending(), 0); assert.equal(value.handler(), null);
+  });
+  await check('发现 Windows 和 Mac，忽略不支持小程序的旧服务端', async () => {
+    const value = fixture();
+    await value.discovery.start('wifi');
+    try {
+      for (const [serverId, os, miniProgramPort] of [['old', 'macos', 0], ['mac', 'macos', 47633], ['pc', 'windows', 47633]]) {
+        const message = Buffer.from(JSON.stringify({ protocol: 1, os, serverId, miniProgramPort, pairingRequestProtocol: 1 }));
+        value.stats.udpMessage({ message, remoteInfo: { address: '127.0.0.1' } });
+      }
+      assert.deepEqual(Array.from(value.latest().devices, item => item.id).sort(), ['mac', 'pc']);
+    } finally { value.discovery.stop(); }
   });
   await check('局域网发现仍在四秒结束并关闭 UDP 套接字', async () => {
     const value = fixture(); await value.discovery.start('wifi'); value.clock.advance(3999); assert.equal(value.latest().scanning, true);

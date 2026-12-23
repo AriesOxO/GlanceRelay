@@ -106,7 +106,7 @@ async function main() {
         await page.setViewportSize({ width: 568, height: 320 }); await capture(page, surface, '08-small-settings');
         if (phase === 'after') {
           if (results.filter(result => result.surface === surface).some(result => result.horizontalOverflow || result.contentOverflow)) throw new Error(surface + ' 设置存在横向溢出');
-          if (surface === 'macos' && !(await page.locator('#pairing-instructions').textContent()).includes('小程序暂不支持')) throw new Error('Mac 配对说明没有明确小程序支持边界');
+          if (surface === 'macos' && !/微信小程序.*发现这台 Mac.*扫码/.test(await page.locator('#pairing-instructions').textContent())) throw new Error('Mac 配对页缺少微信发现与扫码说明');
           if (surface !== 'android' && (await page.locator('#disconnect-button').isVisible() || await page.locator('#reconnect-button').isVisible())) throw new Error('电脑配对页出现手机连接控制按钮');
         }
         if (errors.length) throw new Error(surface + ' 页面异常：' + errors.join('；'));

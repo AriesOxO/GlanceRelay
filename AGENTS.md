@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## 跨端功能验收
+
+所有用户可见功能默认同步 Android、Windows 网页、Mac 网页和微信小程序。平台限制导致无法同步时，必须明确说明原因。微信小程序即使尚未上架，也必须同步开发、构建和验收，产品版本跟随 package.json。每次变更运行 npm run test:parity 刷新本地候选目录并验证跨端行为，为新功能补充一致性用例。微信上架独立进行，不影响其他平台发布。未经授权不上传微信平台。
+
 ## Project Structure
 
 - `desktop/` contains the .NET Windows collector and tray app. `bluetooth/` provides Windows BLE support.

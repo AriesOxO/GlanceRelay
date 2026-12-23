@@ -2,18 +2,18 @@
 category: 开发
 status: 已定型
 references: [requirements/扩展与兼容需求.md, design/架构与协议.md, development/构建与运行.md, development/macOS-构建与运行.md, testing/验证报告.md, testing/macOS-验证报告.md, testing/兼容与交互验收.md]
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # 屏脉 GlanceRelay 文档索引
 
-统一产品版本 **1.5.2**，游戏页按需采集前台帧率，Android 默认常亮。发布范围为 Windows、Android 和 macOS，保留 USB 数据线直连。微信小程序正在开发中。
+统一产品版本 **1.5.3**，游戏页按需采集前台帧率，Android 默认常亮。发布范围为 Windows、Android 和 macOS，保留 USB 数据线直连。微信小程序候选版与 Android、Windows 网页、Mac 网页统一进行功能开发、构建和验收。微信正式上架独立处理。
 
 目标是将电脑的真实性能数据展示在 Android 仪表盘上。Windows x64 支持局域网或蓝牙；macOS Intel x64 与 Apple Silicon arm64 服务端支持局域网与经典蓝牙。自 v1.2.1 起，所有现有端统一产品版本并由 GitHub Actions 构建发布，通信协议保持 `1`。
 
 技术栈：.NET 8 / Windows Forms / ASP.NET Core、LibreHardwareMonitor / PawnIO、Android Java / WebView、原生 HTML / CSS / JavaScript。安装环境准备程序使用 Windows 自带 .NET Framework / WinForms。Playwright 仅用于开发验收。
 
-新增微信小程序候选版使用原生 WXML / WXSS / JavaScript 与 noble 加密组件，Windows 增加加密 TCP 和独立 BLE GATT 组件。候选版尚未纳入正式支持范围，真机与平台发布状态见专项验证报告。
+新增微信小程序候选版使用原生 WXML / WXSS / JavaScript 与 noble 加密组件，Windows 和 macOS 共用加密 TCP，会话通过各自的 BLE GATT 组件连接。Mac 原生编译与微信无线链路待实机验证。候选版尚未纳入正式支持范围，真机与平台发布状态见专项验证报告。
 
 小程序数据页已固定横屏，并通过 OPPO 微信真机观察到真实 Wi-Fi 数据和完整六卡布局。Windows BLE 启动状态误判已修复；BLE 连接稳定性标记为**待解决**。按用户最新要求暂停蓝牙修复，先排查微信 `backgroundfetch privacy fail`。
 
@@ -37,7 +37,7 @@ last_updated: 2026-12-23
 | 需求 | [扩展与兼容需求](requirements/扩展与兼容需求.md) | 已定型 |
 | 设计 | [架构与协议](design/架构与协议.md) | 已定型 |
 | 开发 | [构建与运行](development/构建与运行.md) | 全平台统一版本与发布 |
-| 开发 | [使用说明](development/使用说明.md) | 1.5.2：安装、更新说明、配对、游戏模式、设置布局、USB 直连与连接排查 |
+| 开发 | [使用说明](development/使用说明.md) | 1.5.3：安装、更新说明、配对、游戏模式、设置布局、USB 直连与连接排查 |
 | 开发 | [macOS 构建与运行](development/macOS-构建与运行.md) | 双架构安装包、应用图标、蓝牙与原生检查更新 |
 | 测试 | [验证报告](testing/验证报告.md) | 已定型 |
 | 测试 | [macOS 验证报告](testing/macOS-验证报告.md) | 1.2.2 本机安装与更新入口验证，待界面确认 |

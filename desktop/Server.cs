@@ -37,7 +37,7 @@ public sealed class Server
             value["mode"] = "usb"; value["usbProtocol"] = 1; return value;
         }
     }
-    private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = Configuration.Version, os = Configuration.Os, cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = lanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status, pairingRequestProtocol = 1, miniProgramPort = Configuration.Os == "windows" ? Configuration.MiniProgramPort : 0 };
+    private object Health => new { protocol = 1, name = config.Name, serverId = config.ServerId, version = Configuration.Version, os = Configuration.Os, cpuVendor = Configuration.CpuVendor(collector.Latest?.Cpu.Name ?? ""), addresses = Configuration.Addresses(), port = lanPort, bluetoothAvailable = bluetooth.Available, bluetoothAddress = bluetooth.Address, bluetoothStatus = bluetooth.Status, pairingRequestProtocol = 1, miniProgramPort = Configuration.MiniProgramPort };
 
     public async Task RunAsync(CancellationToken ct)
     {

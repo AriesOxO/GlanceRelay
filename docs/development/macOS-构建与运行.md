@@ -2,14 +2,14 @@
 category: 开发
 status: 双架构构建与自动发布
 references: [../../macos/GlanceRelay.Server.csproj, ../../macos/native/Telemetry.swift, ../../macos/native/Main.swift, ../../macos/MacUpdates.cs, ../../macos/MetalFrames.cs, ../../desktop/ReleaseCheck.cs, ../../scripts/Build-Mac.sh, ../../tests/macos.test.py, ../../.github/workflows/build.yml]
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # macOS 构建与运行
 
 ## 范围与结构
 
-支持 macOS 13 以上的 Intel x64 与 Apple Silicon arm64 服务端，使用现有 Android 8.0 以上客户端。当前不开发 iPhone 客户端。
+支持 macOS 13 以上的 Intel x64 与 Apple Silicon arm64 服务端，支持 Android 8.0 以上客户端和微信小程序候选版。当前不开发 iPhone 客户端。
 
 `macos/` 链接已有配置、HTTPS、二维码、浏览器会话与协议模型；`native/Bluetooth.swift` 注册 SDP 服务并桥接 RFCOMM 到随机本机回环端口，`BluetoothServer.cs` 验证身份并加密快照；采集器由 Swift / C 原生实现，菜单栏使用 AppKit，不引用 Windows Forms、LibreHardwareMonitor 或 PawnIO。
 
@@ -24,7 +24,18 @@ flowchart LR
     B --> A
     M --> Q[本机二维码配对]
     Q --> A
+    Q --> WXM[微信小程序]
+    S --> TCP[加密 TCP 47633]
+    TCP --> WXM
+    S --> BLE[回环会话与 CoreBluetooth GATT 桥]
+    BLE --> WXM
 ```
+
+## 微信通信验收
+
+菜单栏启动服务后，微信可发现 Mac、申请配对或扫描二维码。游戏页与 Mac 网页共用前台 Metal 订阅。微信 BLE 和 Android RFCOMM 分别启动独立的蓝牙辅助进程，蓝牙权限不可用时仍可使用 Wi-Fi。
+
+安装包构建后，运行 `./.tools/dotnet/dotnet build tests/MacMiniTests.csproj -c Release` 和 `node tests/macos-mini.test.cjs` 检查真实服务程序集与微信客户端的加密通信。测试使用模拟传感器和 BLE 回环连接。运行 `python3 tests/macos.test.py --mini-only` 验证安装包内服务端的发现、配对参数和握手。此模式关闭蓝牙辅助进程以免 CI 弹出权限窗口。两种架构的蓝牙广播、手机连接和前台帧率还需实机验收。
 
 ## 构建
 
@@ -60,7 +71,7 @@ gh workflow run build.yml --ref main -f release_tag=v1.2.1
 
 打开游戏页后自动跟随前台应用，最后一台设备离开游戏页后停止采集。需要系统提供 `/usr/bin/metalperftrace` 且目标进程产生可读的 Metal 呈现统计。切出时停止监听，切回重新计时。网络测量单独启用。详见[游戏模式与系统监控](../discuss/游戏模式.md)。
 
-本机面板只绑定 `127.0.0.1:47630`；手机使用 TCP `47631` 的 HTTPS 与 UDP `47632` 的发现。macOS 请求本地网络或防火墙访问时，允许此应用与自己的测试设备通信。
+本机面板只绑定 `127.0.0.1:47630`；Android 使用 HTTPS `47631`，微信使用加密 TCP `47633`，两者通过 UDP `47632` 发现服务。macOS 请求本地网络或防火墙访问时，允许此应用与自己的测试设备通信。
 
 电脑名称读取 macOS 系统设置中的 `ComputerName`，旧配置中的默认主机名在启动时自动迁移；手工设置的自定义名称保留。
 

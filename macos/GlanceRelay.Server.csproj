@@ -6,14 +6,18 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>GlanceRelay.Server</AssemblyName>
-    <Version>1.5.2</Version>
+    <Version>1.5.3</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="MacMiniTests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <Compile Include="../desktop/Configuration.cs" Link="Configuration.cs" />
     <Compile Include="../desktop/Server.cs" Link="Server.cs" />
+    <Compile Include="../desktop/MiniServer.cs" Link="MiniServer.cs" />
+    <Compile Include="../desktop/MiniSession.cs" Link="MiniSession.cs" />
+    <Compile Include="../bluetooth/BleSnapshot.cs" Link="BleSnapshot.cs" />
     <Compile Include="../desktop/FrameDemand.cs" Link="FrameDemand.cs" />
     <Compile Include="../desktop/UsbBridge.cs" Link="UsbBridge.cs" />
     <Compile Include="../desktop/PairingRequests.cs" Link="PairingRequests.cs" />

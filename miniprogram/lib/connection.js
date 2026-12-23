@@ -6,6 +6,19 @@ class Connection {
     this.api = api; this.onState = onState; this.onSample = onSample; this.foreground = false; this.paused = false;
     this.generation = 0; this.failures = 0; this.tcpCreated = []; this.mode = 'auto'; this.lastWifiAttempt = 0;
   }
+  setGame(enabled) {
+    this.gameRequested = enabled;
+    this.syncGame();
+  }
+  syncGame() {
+    const attempt = this.active;
+    const enabled = !!this.gameRequested;
+    if (!attempt || attempt.failed || !!attempt.game === enabled) return;
+    const bytes = attempt.client.game(enabled);
+    if (!bytes) return;
+    attempt.game = enabled;
+    Promise.resolve().then(() => attempt.transport.write(bytes)).catch(attempt.fail);
+  }
   configure(pairing, mode = 'auto') { this.stop(); this.pairing = pairing; this.mode = mode; this.paused = false; this.failures = 0; this.resume(); }
   show() { this.foreground = true; this.resume(); }
   hide() { this.foreground = false; this.stop(); this.onState('paused', '已暂停，回到前台后恢复连接'); }
@@ -45,13 +58,14 @@ class Connection {
         bytes => attempt.transport.write(bytes), sample => {
           if (generation !== this.generation || attempt.failed) return;
           if (probing && this.probe === attempt) {
-            const previous = this.active; this.active = attempt; this.probe = null; probing = false;
+            const previous = this.active; this.active = attempt; this.probe = null; probing = false; this.syncGame();
             if (previous) { clearTimeout(previous.timeout); clearTimeout(previous.keepAliveTimer); previous.client.close(); previous.transport.close(); }
           }
           clearTimeout(attempt.timeout); attempt.timeout = setTimeout(() => failed(new Error('数据流已中断，正在重新连接')), kind === 'bluetooth' ? 30000 : 12000); this.failures = 0;
           this.onState('connected', kind === 'wifi' ? 'Wi-Fi · 已加密连接' : '蓝牙 · 已加密连接'); this.onSample(sample, kind);
           if (kind === 'bluetooth') this.scheduleProbe();
         }, () => {
+          if (!probing) this.syncGame();
           if (kind !== 'bluetooth' || client.keepAliveProtocol !== 1) return;
           const keepAlive = async () => {
             if (generation !== this.generation || !attempt || attempt.failed || !this.foreground) return;
@@ -65,7 +79,7 @@ class Connection {
           };
           attempt.keepAliveTimer = setTimeout(keepAlive, 8000);
         });
-      attempt = { client, kind, failed: false, transport: null };
+      attempt = { client, kind, fail: failed, failed: false, transport: null };
       if (probing) this.probe = attempt; else this.active = attempt;
       attempt.transport = T[kind === 'wifi' ? 'tcp' : 'ble'](this.api, this.pairing, bytes => {
         try { client.feed(bytes).catch(error => failed(error.fatal ? error : new ProtocolError('电脑消息无效，请重新连接'))); } catch (error) { failed(error); }

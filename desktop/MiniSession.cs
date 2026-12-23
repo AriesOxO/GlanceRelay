@@ -14,6 +14,25 @@ public sealed class MiniSession
     private ulong counter;
     private readonly bool supportsPairingRequests;
     private readonly bool supportsKeepAlive;
+    private long lastGame = -1;
+    private volatile bool gameRequested;
+    public bool GameRequested => gameRequested;
+
+    public void AcceptGame(JsonElement message)
+    {
+        if (sessionKey == null || message.GetProperty("type").GetString() != "game")
+            throw new InvalidDataException("帧率订阅尚未认证");
+        var value = message.GetProperty("counter").GetInt64();
+        var enabled = message.GetProperty("enabled").GetBoolean();
+        if (value <= lastGame || value > 9007199254740991L) throw new InvalidDataException("帧率订阅计数无效");
+        var bytes = Encoding.UTF8.GetBytes(value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var proof = Convert.FromBase64String(message.GetProperty("proof").GetString()!);
+        if (!CryptographicOperations.FixedTimeEquals(proof, Protocol.Proof(sessionKey, "PD2-game", bytes, [enabled ? (byte)1 : (byte)0])))
+            throw new InvalidDataException("帧率订阅认证失败");
+        lastGame = value;
+        gameRequested = enabled;
+    }
+
     private long lastPing = -1;
     public bool Authenticated => sessionKey != null;
     public MiniSession(Configuration configuration, bool supportsPairingRequests = false, bool supportsKeepAlive = false) {
@@ -21,7 +40,7 @@ public sealed class MiniSession
     }
     public object Challenge => new { type = "challenge", protocol = 1, transportProtocol = 2,
         serverId = config.ServerId, nonce = Convert.ToBase64String(serverNonce), pairingRequestProtocol = supportsPairingRequests ? 1 : 0,
-        keepAliveProtocol = supportsKeepAlive ? 1 : 0 };
+        gameProtocol = 1, keepAliveProtocol = supportsKeepAlive ? 1 : 0 };
 
     public object AcceptPing(JsonElement message)
     {

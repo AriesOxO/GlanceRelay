@@ -19,7 +19,7 @@ from pathlib import Path
 Path('.tools/macos/bluetooth-info.plist').write_bytes(plistlib.dumps({
     'CFBundleIdentifier': 'cn.pulsedesk.glancerelay.bluetooth',
     'CFBundleName': '屏脉蓝牙服务',
-    'NSBluetoothAlwaysUsageDescription': '连接已配对的 Android 手机，提供加密性能监控数据。',
+    'NSBluetoothAlwaysUsageDescription': '连接 Android 手机和微信小程序，提供加密性能监控数据。',
 }))
 PY
 for task_cpu in $task_architectures; do
@@ -30,9 +30,9 @@ for task_cpu in $task_architectures; do
     cp macos/GlanceRelay.icns "$task_app/Contents/Resources/GlanceRelay.icns"
     xcrun swiftc -O -target "$task_target-apple-macos13.0" -framework AppKit \
         macos/native/Main.swift -o "$task_app/Contents/MacOS/GlanceRelay"
-    xcrun swiftc -O -target "$task_target-apple-macos13.0" -framework IOBluetooth -framework Network \
+    xcrun swiftc -O -target "$task_target-apple-macos13.0" -parse-as-library -framework IOBluetooth -framework Network -framework CoreBluetooth \
         -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker .tools/macos/bluetooth-info.plist \
-        macos/native/Bluetooth.swift -o "$task_app/Contents/MacOS/GlanceRelay.Bluetooth"
+        macos/native/Bluetooth.swift macos/native/MiniBluetooth.swift -o "$task_app/Contents/MacOS/GlanceRelay.Bluetooth"
     for task_source in SensorsBridge HardwareSensors; do
         xcrun clang -O2 -Wall -Wextra -target "$task_target-apple-macos13.0" \
             -c "macos/native/$task_source.c" -o ".tools/macos/$task_source-$task_cpu.o"
@@ -56,8 +56,8 @@ info = {
     'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version, 'CFBundleVersion': version,
     'CFBundleIconFile': 'GlanceRelay.icns',
     'LSMinimumSystemVersion': '13.0', 'LSUIElement': True, 'NSHighResolutionCapable': True,
-    'NSLocalNetworkUsageDescription': '向已配对的 Android 手机提供电脑性能数据和局域网发现。',
-    'NSBluetoothAlwaysUsageDescription': '扫描并连接已配对的 Android 手机，提供加密性能监控数据。',
+    'NSLocalNetworkUsageDescription': '向 Android 手机和微信小程序提供电脑性能数据和局域网发现。',
+    'NSBluetoothAlwaysUsageDescription': '扫描并连接 Android 手机和微信小程序，提供加密性能监控数据。',
 }
 (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
 for source in ['LICENSE.md', 'THIRD_PARTY_NOTICES.md']:

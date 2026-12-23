@@ -80,7 +80,7 @@
     if (!context.native) {
       visible('connection-details', false);
       const mac = context.getConfiguration() && context.getConfiguration().os === 'macos';
-      text('pairing-instructions', mac ? '在 Android 版屏脉发现这台 Mac 并申请连接，或扫码快速配对。微信小程序暂不支持 Mac。' : 'Android 客户端或微信小程序发现电脑后可申请连接，也可扫码快速配对。');
+      text('pairing-instructions', mac ? '在 Android 客户端或微信小程序中发现这台 Mac 并申请连接，也可扫码快速配对。' : 'Android 客户端或微信小程序发现电脑后可申请连接，也可扫码快速配对。');
       clearInterval(timer); timer = setInterval(pending, 1500); pending();
     }
     updateState({ state: options.getState() }, context.getConfiguration());

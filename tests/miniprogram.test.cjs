@@ -84,13 +84,20 @@ async function fixture(live, action) {
     if (child.exitCode && diagnostics) throw new Error('测试服务退出异常');
   }
 }
-async function receiveReal(info, wrong = false) {
+async function receiveReal(info, wrong = false, subscribe = false) {
   return new Promise((resolve, reject) => {
     const socket = net.connect(info.port, '127.0.0.1'); const config = Object.assign({}, pairing, { miniProgram: Object.assign({}, pairing.miniProgram, { port: info.port }) });
     if (wrong) config.token = B.base64(new Uint8Array(32).fill(99));
     const timeout = setTimeout(() => { socket.destroy(); reject(new Error('TCP 端到端等待超时')); }, info.live ? 45000 : 15000);
     const client = new P.SecureClient(config, async () => new Uint8Array(crypto.randomBytes(32)), bytes => socket.write(bytes), value => {
       if (info.live && (!Number.isFinite(value.cpu.usage) || !Number.isFinite(value.memory.used))) return;
+      if (subscribe && value.details.game.state === 'disabled' && !client.gameCounter) {
+        socket.write(client.game(true)); return;
+      }
+      if (subscribe && client.gameCounter === 1) {
+        assert.equal(value.details.game.state, 'live');
+        socket.write(client.game(false)); return;
+      }
       clearTimeout(timeout); socket.destroy(); resolve(value);
     });
     socket.on('data', bytes => { try { client.feed(bytes).catch(reject); } catch (error) { reject(error); } });
@@ -256,24 +263,69 @@ async function main() {
   await check('自动模式回退蓝牙并在 Wi-Fi 恢复后关闭旧连接', async () => {
     const transports = require('../miniprogram/lib/transports'); const original = transports.ble; let bluetooth; const values = [];
     const serverNonce = new Uint8Array(32).fill(1);
-    const challenge = { type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce) };
+    const commands = [];
+    const challenge = { gameProtocol: 1, type: 'challenge', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, nonce: B.base64(serverNonce) };
     function response(bytes, receive) { const auth = JSON.parse(B.text(new Uint8Array(bytes))); const clientNonce = B.unbase64(auth.nonce);
       const welcome = { type: 'welcome', protocol: 1, transportProtocol: 2, serverId: pairing.serverId, proof: B.base64(P.proof(key, 'PD2-server', clientNonce, serverNonce)) };
       receive(B.utf8(JSON.stringify(welcome) + '\n' + JSON.stringify(encrypted(P.proof(key, 'PD2-session', serverNonce, clientNonce), sample(3))) + '\n')); }
     transports.ble = (api, config, receive) => {
-      bluetooth = { closed: false, write(bytes) { response(bytes, receive); }, close() { this.closed = true; } };
+      bluetooth = { closed: false, write(bytes) {
+          const message = JSON.parse(B.text(bytes));
+          if (message.type === 'game') commands.push(message.enabled);
+          else response(bytes, receive);
+        }, close() { this.closed = true; } };
       queueMicrotask(() => receive(B.utf8(JSON.stringify(challenge) + '\n'))); return bluetooth;
     };
     const api = apiMock(); const connection = new Connection(api, () => {}, (value, kind) => values.push(kind));
     try {
-      connection.configure(pairing); connection.show(); api.sockets[0].error(); clearTimeout(connection.retry); connection.resume();
+      connection.setGame(true); connection.configure(pairing); connection.show(); api.sockets[0].error(); clearTimeout(connection.retry); connection.resume();
       api.sockets[1].error(); clearTimeout(connection.retry); connection.resume();
       await new Promise(resolve => setImmediate(resolve)); assert.equal(values[0], 'bluetooth');
+      connection.setGame(false); connection.setGame(true);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(commands, [true, false, true]);
       connection.start('wifi', true); const socket = api.sockets[2];
       socket.message({ message: B.buffer(B.utf8(JSON.stringify(challenge) + '\n')) }); await new Promise(resolve => setImmediate(resolve));
       response(socket.written, bytes => socket.message({ message: B.buffer(bytes) })); await new Promise(resolve => setImmediate(resolve));
+      const resumed = JSON.parse(B.text(new Uint8Array(socket.written)));
+      assert.equal(resumed.type, 'game'); assert.equal(resumed.enabled, true);
       assert.equal(values[1], 'wifi'); assert.equal(bluetooth.closed, true); assert.equal(connection.active.kind, 'wifi');
     } finally { connection.stop(); transports.ble = original; }
+  });
+  await check('默认整日常亮、独立计时、休息和唤醒随游戏页同步', () => {
+    const api = apiMock(), page = createPage(api);
+    api.storage.set('glancerelay-settings', { protection: true });
+    page.onLoad(); page.onShow();
+    try {
+      page.savePairing(JSON.stringify(pairing));
+      page.toggleGame();
+      page.lastTouch -= 86400000; page.tick();
+      assert.ok(!page.data.rest && !page.data.dim && page.data.settings.keepScreenOn && page.connection.gameRequested);
+      for (const [key, value] of [['protection', false], ['dimMinutes', '1'], ['restMinutes', '10']])
+        page.preference({ currentTarget: { dataset: { key } }, detail: { value } });
+      assert.equal(api.storage.get('glancerelay-settings').restMinutes, 10);
+      page.lastTouch -= 60000; page.tick();
+      assert.ok(page.data.dim && !page.data.rest && page.data.shift === '0px,0px');
+      page.lastTouch -= 540000; page.tick();
+      assert.ok(page.data.rest && !page.connection.gameRequested);
+      page.wake();
+      assert.ok(!page.data.rest && !page.data.dim && page.connection.gameRequested);
+      page.onHide(); assert.equal(page.connection.gameRequested, false);
+    } finally { page.onUnload(); }
+  });
+  await check('小程序独立记住游戏视图并在下次进入时自动订阅', () => {
+    const api = apiMock(), first = createPage(api);
+    first.onLoad(); first.onShow();
+    try { first.savePairing(JSON.stringify(pairing)); first.toggleGame(); }
+    finally { first.onHide(); first.onUnload(); }
+    const next = createPage(api);
+    next.onLoad(); next.onShow();
+    try {
+      assert.ok(next.data.gameMode && next.connection.gameRequested);
+      next.toggleGame();
+      assert.equal(api.storage.get('glancerelay-view'), 'system');
+      assert.equal(next.connection.gameRequested, false);
+    } finally { next.onHide(); next.onUnload(); }
   });
   await check('页面操作保留设置、清除配对输入并处理隐私授权', () => {
     const api = apiMock(); const page = createPage(api);
@@ -285,6 +337,13 @@ async function main() {
   if (!process.argv.includes('--unit-only')) {
     await fixture(false, async info => {
       await check('真实 C# TCP 服务与小程序加密客户端端到端互通', async () => { const value = await receiveReal(info); assert.equal(value.cpu.name, '验收 CPU'); assert.equal(value.cpu.usage, 0); assert.equal(value.cpu.temperature, null); });
+      await check('真实 TCP 连接按需订阅并停止帧率采集', async () => {
+        assert.equal((await receiveReal(info, false, true)).details.game.state, 'disabled');
+      });
+      await check('候选包只靠小程序切换即可启停采集，不启动电脑网页', async () => {
+        const { verifyPage } = require('./mini-game-installed.test.cjs');
+        await verifyPage({ ...pairing, miniProgram: { ...pairing.miniProgram, port: info.port } }, '隔离服务', { concurrent: true });
+      });
       await check('真实服务拒绝错误配对密钥且不发送快照', async () => { assert.equal(await receiveReal(info, true), null); });
     });
     if (!process.argv.includes('--skip-live')) await fixture(true, async info => { await check('经加密 TCP 读取本机真实采集指标', async () => { const value = await receiveReal(info); assert.equal(value.serverId, pairing.serverId); assert.ok(value.cpu.name.length > 0); assert.ok(Number.isFinite(value.cpu.usage)); assert.ok(Number.isFinite(value.memory.used)); fs.mkdirSync('artifacts', { recursive: true }); fs.writeFileSync('artifacts/miniprogram-live-verification.json', JSON.stringify({ capturedAt: new Date().toISOString(), transport: 'TCP 回环连接', cpuName: value.cpu.name, cpuUsage: value.cpu.usage, cpuTemperature: value.cpu.temperature, memoryUsed: value.memory.used, simulatedPhoneAPI: true }, null, 2)); }); });

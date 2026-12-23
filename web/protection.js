@@ -16,13 +16,17 @@
   function load() {
     let value = {}; try { value = JSON.parse(localStorage.getItem('pulse-protection') || '{}') || {}; } catch (_) {}
     let legacy = true; try { legacy = localStorage.getItem('pulse-burn-in') !== 'false'; } catch (_) {}
+    return normalize(value, legacy);
+  }
+  const dimOptions = [0, 1, 5, 10, 15], restOptions = [0, 5, 10, 15, 30];
+  function normalize(value, legacy = true) {
     // 旧版自动保存的 5/15 分钟组合升级为常亮，保留其他手动选择的时长。
     const enabled = typeof value.enabled === 'boolean' ? value.enabled : legacy;
     const reset = value.version !== 2 && (!enabled || (value.dimMinutes === 5 && value.restMinutes === 15));
     return {
       enabled,
-      dimMinutes: !reset && [1, 5, 10, 15].includes(value.dimMinutes) ? value.dimMinutes : 0,
-      restMinutes: !reset && [5, 10, 15, 30].includes(value.restMinutes) ? value.restMinutes : 0
+      dimMinutes: !reset && dimOptions.includes(value.dimMinutes) ? value.dimMinutes : 0,
+      restMinutes: !reset && restOptions.includes(value.restMinutes) ? value.restMinutes : 0
     };
   }
   function init(refreshDashboard) {
@@ -54,5 +58,5 @@
   }
   function dismiss() { if (!preview && !document.getElementById('screen-rest').classList.contains('hidden')) { lastInput = Date.now(); tick(); return true; } if (preview) { preview = false; lastInput = Date.now(); tick(); return true; } return false; }
   function resume() { if (!initialized) return; lastInput = Date.now(); preview = false; tick(); }
-  return { state, load, init, tick, dismiss, resume, getSettings: () => settings };
+  return { state, normalize, dimOptions, restOptions, load, init, tick, dismiss, resume, getSettings: () => settings };
 });

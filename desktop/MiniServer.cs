@@ -9,19 +9,29 @@ public sealed class MiniServer
 {
     private readonly Configuration config;
     private readonly Func<Snapshot?> latest;
+    private readonly Func<Snapshot, bool, string>? bleSnapshot;
     private readonly TcpListener listener;
     private readonly HashSet<Task> handlers = new();
     private int clients;
+    private readonly Func<IDisposable>? subscribeFrames;
     private readonly PairingRequests? pairingRequests;
     public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
 
-    public MiniServer(Configuration configuration, Func<Snapshot?> getLatest, int port = Configuration.MiniProgramPort, PairingRequests? pairingRequests = null)
-    { config = configuration; latest = getLatest; listener = new TcpListener(IPAddress.Any, port); this.pairingRequests = pairingRequests; }
+    public MiniServer(Configuration configuration, Func<Snapshot?> getLatest, int port = Configuration.MiniProgramPort, PairingRequests? pairingRequests = null, Func<IDisposable>? subscribeFrames = null,
+        Func<Snapshot, bool, string>? bleSnapshot = null)
+    {
+        this.subscribeFrames = subscribeFrames;
+        config = configuration;
+        latest = getLatest;
+        this.bleSnapshot = bleSnapshot;
+        listener = new TcpListener(bleSnapshot == null ? IPAddress.Any : IPAddress.Loopback, port);
+        this.pairingRequests = pairingRequests;
+    }
 
     public async Task RunAsync(CancellationToken ct)
     {
         listener.Start();
-        Log.Write("小程序加密 TCP 服务已启动");
+        Log.Write(bleSnapshot == null ? "小程序加密 TCP 服务已启动" : "小程序 BLE 本机桥已启动");
         try
         {
             while (!ct.IsCancellationRequested)
@@ -52,7 +62,7 @@ public sealed class MiniServer
                 client.NoDelay = true;
                 using var stream = client.GetStream();
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false), 4096, true) { AutoFlush = true };
-                var session = new MiniSession(config, pairingRequests != null);
+                var session = new MiniSession(config, pairingRequests != null, bleSnapshot != null);
                 async Task Send(object message) => await writer.WriteLineAsync(
                     JsonSerializer.Serialize(message, Configuration.JsonOptions).AsMemory(), ct)
                     .WaitAsync(TimeSpan.FromSeconds(8), ct);
@@ -67,17 +77,35 @@ public sealed class MiniServer
                     }
                 }
                 await Send(session.Authenticate(line));
-                long sequence = -1;
-                while (!ct.IsCancellationRequested)
+                IDisposable? viewer = null;
+                try
                 {
-                    var snapshot = latest();
-                    if (snapshot != null && snapshot.Sequence != sequence)
+                    var command = ReadLineAsync(stream, 4096, ct);
+                    long sequence = -1;
+                    while (!ct.IsCancellationRequested)
                     {
-                        await Send(session.Encrypt(JsonSerializer.Serialize(snapshot, Configuration.JsonOptions)));
-                        sequence = snapshot.Sequence;
+                        if (command.IsCompleted)
+                        {
+                            using var request = JsonDocument.Parse(await command);
+                            if (request.RootElement.GetProperty("type").GetString() == "ping")
+                                await Send(session.AcceptPing(request.RootElement));
+                            else session.AcceptGame(request.RootElement);
+                            if (session.GameRequested) viewer ??= subscribeFrames?.Invoke();
+                            else { viewer?.Dispose(); viewer = null; }
+                            command = ReadLineAsync(stream, 4096, ct);
+                        }
+                        var snapshot = latest();
+                        if (snapshot != null && snapshot.Sequence != sequence)
+                        {
+                            var payload = bleSnapshot?.Invoke(snapshot, session.GameRequested)
+                                ?? JsonSerializer.Serialize(snapshot, Configuration.JsonOptions);
+                            await Send(session.Encrypt(payload));
+                            sequence = snapshot.Sequence;
+                        }
+                        await Task.Delay(100, ct);
                     }
-                    await Task.Delay(100, ct);
                 }
+                finally { viewer?.Dispose(); }
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             { if (!ct.IsCancellationRequested) Log.Write("小程序 TCP 连接结束：" + exception.GetType().Name); }

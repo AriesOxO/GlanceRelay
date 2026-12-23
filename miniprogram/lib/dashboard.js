@@ -1,12 +1,15 @@
 'use strict';
 const C = require('./core');
-const defaults = { theme: 'dark', mode: 'auto', keepScreenOn: true, protection: true,
+const protection = require('./protection');
+const defaults = { theme: 'dark', mode: 'auto', keepScreenOn: true, protection: true, dimMinutes: 0, restMinutes: 0,
   visible: { cpu: true, gpu: true, memory: true, network: true, disks: true, processes: true } };
 function settings(value) {
   const input = value && typeof value === 'object' ? value : {};
+  const screen = protection.normalize({ version: 2, enabled: input.protection,
+    dimMinutes: input.dimMinutes, restMinutes: input.restMinutes });
   const result = { theme: ['dark', 'oled', 'light'].includes(input.theme) ? input.theme : 'dark',
     mode: ['auto', 'wifi', 'bluetooth'].includes(input.mode) ? input.mode : 'auto',
-    keepScreenOn: input.keepScreenOn !== false, protection: input.protection !== false, visible: {} };
+    keepScreenOn: input.keepScreenOn !== false, protection: screen.enabled, dimMinutes: screen.dimMinutes, restMinutes: screen.restMinutes, visible: {} };
   for (const type of Object.keys(defaults.visible)) result.visible[type] = !input.visible || input.visible[type] !== false;
   if (!Object.values(result.visible).some(Boolean)) result.visible.cpu = true;
   result.visibleCount = Object.values(result.visible).filter(Boolean).length;

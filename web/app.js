@@ -687,7 +687,7 @@
     return notes ? notes + (body.length > 8192 ? '\n…（内容已截取）' : '') : fallback;
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.5.2';
+    const bundledVersion = '1.5.3';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}

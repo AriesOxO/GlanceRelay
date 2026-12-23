@@ -34,22 +34,34 @@ var snapshot = new Snapshot("snapshot", 1, configuration.ServerId, "仪表盘验
     new Metric("零值 CPU", Usage: 0), null, new Metric("内存", Usage: 0, Used: 0, Total: 100),
     new NetworkMetric(0, 1024), [new DiskMetric("磁盘", 0, 100)], [new FanMetric("未展示风扇", 1200)],
     [new ProcessMetric("进程", 0, 50)], ["传感器缺失"], new PlatformMetric("windows", "x64", "intel", ["cpu"]),
-    new Dictionary<string, object?> { ["diagnostics"] = new string('测', 5000) });
+    new Dictionary<string, object?> { ["cpuNeedsAdmin"] = true, ["game"] = new { fps = 60 }, ["diagnostics"] = new string('测', 5000) });
 var compact = BleSnapshot.Serialize(snapshot); var original = JsonSerializer.Serialize(snapshot, Configuration.JsonOptions);
 using (var value = JsonDocument.Parse(compact)) using (var full = JsonDocument.Parse(original))
 {
     foreach (var field in new[] { "type", "protocol", "serverId", "name", "sequence", "timestamp", "uptime", "cpu", "gpu", "memory", "network", "disks", "processes", "notices" })
         if (value.RootElement.GetProperty(field).GetRawText() != full.RootElement.GetProperty(field).GetRawText())
             throw new InvalidOperationException("BLE 精简快照改变了指标：" + field);
-    if (value.RootElement.TryGetProperty("details", out _) || value.RootElement.TryGetProperty("fans", out _)
-        || value.RootElement.TryGetProperty("platform", out _)) throw new InvalidOperationException("未展示的明细仍占用 BLE 快照");
+    if (value.RootElement.GetProperty("details").TryGetProperty("diagnostics", out _) || value.RootElement.TryGetProperty("fans", out _)
+        || value.RootElement.GetProperty("platform").GetProperty("os").GetString() != "windows") throw new InvalidOperationException("未展示的明细仍占用 BLE 快照");
 }
+var normal = JsonDocument.Parse(compact).RootElement.GetProperty("details");
+var gaming = JsonDocument.Parse(BleSnapshot.Serialize(snapshot, true)).RootElement.GetProperty("details");
+if (!normal.GetProperty("cpuNeedsAdmin").GetBoolean() || normal.TryGetProperty("game", out _)
+    || gaming.GetProperty("game").GetProperty("fps").GetInt32() != 60 || gaming.TryGetProperty("diagnostics", out _))
+    throw new InvalidOperationException("BLE 帧率明细未按需传输");
 var originalFrames = (Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(peer.Session!.Encrypt(original), Configuration.JsonOptions)) + 14) / 14;
 var compactFrames = (Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(peer.Session.Encrypt(compact), Configuration.JsonOptions)) + 14) / 14;
 if (compactFrames >= originalFrames / 2) throw new InvalidOperationException("低 MTU 分片数量未得到有效降低");
 Console.WriteLine("通过：BLE 快照保留六卡、零值和缺失字段，诊断明细不会挤占低 MTU 带宽"); passed++;
 var keepAliveChallenge = Challenge(peer.BeginHandshake(configuration)); peer.Session!.Authenticate(Authenticate(keepAliveChallenge));
 var sessionKey = Protocol.Proof(key, "PD2-session", Convert.FromBase64String(keepAliveChallenge.GetProperty("nonce").GetString()!), clientNonce);
+JsonElement Game(long counter, bool enabled) => Challenge(new { type = "game", counter, enabled,
+    proof = Convert.ToBase64String(Protocol.Proof(sessionKey, "PD2-game", Encoding.UTF8.GetBytes(counter.ToString()), [enabled ? (byte)1 : (byte)0])) });
+peer.Session.AcceptGame(Game(0, true));
+if (!peer.Session.GameRequested) throw new InvalidOperationException("未开启帧率订阅");
+peer.Session.AcceptGame(Game(1, false));
+if (peer.Session.GameRequested) throw new InvalidOperationException("未关闭帧率订阅");
+Console.WriteLine("通过：BLE 会话按需订阅帧率并保留 CPU 权限提示"); passed++;
 JsonElement Ping(long counter, byte[] proof) => JsonSerializer.SerializeToElement(new { type = "ping", counter, proof = Convert.ToBase64String(proof) }, Configuration.JsonOptions);
 var ping = Ping(0, Protocol.Proof(sessionKey, "PD2-ping", Encoding.UTF8.GetBytes("0"), []));
 var pong = Challenge(peer.Session.AcceptPing(ping));

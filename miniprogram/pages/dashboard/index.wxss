@@ -24,30 +24,9 @@
 .settings-section .section-title.spaced{margin-top:22px}
 .settings-section .help{margin:6px 0;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .settings-section .label{margin:18px 0 8px;font-size:11px}
-.connection-summary{display:flex;align-items:flex-start;gap:14px;justify-content:space-between}
-.connection-identity{flex:1;min-width:0}
-.connection-identity .section-title{margin-bottom:4px}
-.connection-state{max-width:48%;font-size:11px;line-height:18px;color:var(--muted);overflow-wrap:anywhere}
-.connection-state.connected{color:var(--accent)}
-.connection-state.error{color:#e58888}
-.connection-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
-.connection-actions button,.pairing-editor button{padding:9px 14px;min-height:40px;font-size:12px}
-.connection-actions .text-button{padding:9px 4px;color:var(--muted)}
-.pairing-editor{margin-top:14px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:10px}
-.pairing-editor .pairing-input{margin:8px 0;height:68px;padding:9px;font-size:11px}
 .segmented{display:flex;gap:8px;flex-wrap:nowrap}
 .segmented label{box-sizing:border-box;flex:1;min-width:0;justify-content:center;min-height:42px;padding:6px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--muted);font-size:12px}
 .segmented label.selected{border-color:var(--accent);color:var(--accent)}
-.settings-section .mode-help{margin-top:8px;font-size:11px}
-.permission-row{display:flex;gap:14px;align-items:center;margin-top:16px;padding:12px 14px;border:1px solid var(--border);background:var(--card);border-radius:10px}
-.permission-copy{flex:1;min-width:0}
-.permission-title{display:block;font-size:12px;font-weight:600;line-height:18px}
-.permission-row.granted .permission-title{color:var(--accent)}
-.permission-row .help{margin:3px 0 0;font-size:11px}
-.permission-action{flex-shrink:0;min-width:72px;min-height:40px;padding:9px 12px;font-size:12px}
-.forget-button{margin-top:12px;padding:10px 0;color:#e58888;font-size:11px}
-.light .forget-button{color:#ac3d48}
-.light .connection-state.error{color:#ac3d48}
 .display-options,.card-toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
 .display-options{margin-top:12px}
 .settings-section .setting-row{min-height:44px;padding:7px 0;font-size:12px;gap:6px}
@@ -55,7 +34,7 @@
 .about-icon{width:44px;height:44px;display:block;margin-bottom:12px}
 .privacy-content .privacy-link{margin-top:16px;padding:10px 14px;font-size:12px;min-height:40px}
 .privacy-content .copyright{margin-top:22px;font-size:10px}
-@media(max-width:650px){.settings-nav{width:114px;padding:12px 8px}.settings-nav-item{font-size:12px;padding:12px 8px}.settings-section{padding:14px 16px}.settings-heading{height:54px;padding:8px 16px}.settings-brand{font-size:7px}.segmented label{padding:6px}.connection-actions{gap:8px}.connection-actions button{padding:8px 10px}.connection-state{max-width:42%}}
+@media(max-width:650px){.settings-nav{width:114px;padding:12px 8px}.settings-nav-item{font-size:12px;padding:12px 8px}.settings-section{padding:14px 16px}.settings-heading{height:54px;padding:8px 16px}.settings-brand{font-size:7px}.segmented label{padding:6px}}
 @media(max-height:310px){.settings-nav{padding-top:8px;gap:2px}.settings-heading{height:50px}.settings-section{padding-top:12px}.settings-brand{padding-top:6px}.settings-nav-item{min-height:40px;padding-top:10px;padding-bottom:10px}}
 .welcome-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}.welcome-actions button{min-height:44px;font-size:13px}
 .discovered-device{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;width:100%;margin-top:8px;font-size:12px;text-align:left;white-space:normal}
@@ -82,10 +61,98 @@
 .nav-label{display:inline-flex;align-items:center;min-height:32px;padding:0 8px;border-radius:6px;max-width:100%;line-height:1.4}
 .settings-nav-item.selected .nav-label{background:var(--bg);box-shadow:inset 2px 0 var(--accent)}
 .settings-brand{max-width:82px;white-space:normal;overflow-wrap:anywhere}
-.connection-actions{gap:0}.connection-actions button{margin-right:6px}.connection-actions button:last-child{margin-right:0}
 .segmented{justify-content:flex-start;flex-wrap:wrap;gap:0}.segmented label{flex:0 0 auto;min-height:44px;padding:6px 8px;margin-right:6px}.segmented label:last-child{margin-right:0}
 .welcome-actions{gap:0}.welcome-actions button{margin-right:12px}.welcome-actions button:last-child{margin-right:0}
 .screen button.discovered-device{width:100%}
 .network-reading{display:flex;align-items:baseline;gap:0}.network-reading .network-value{margin-right:4px}
 @media(max-height:360px){.card,.metric{padding:6px 8px}.card-header{line-height:12px}.metric-value{font-size:22px;margin-top:2px}.hardware{font-size:9px;line-height:10px;margin-top:2px}.trend{min-height:8px;margin:3px 0}.card-footer{font-size:8px;padding-top:3px;line-height:10px}.network .muted{font-size:8px;line-height:10px}.network-value{font-size:18px;margin:2px 0}}
 @media(max-height:310px){.metric-value{font-size:18px;margin-top:2px}.trend{min-height:8px;margin:2px 0}.card-footer{padding-top:2px;line-height:10px}.network{margin-top:2px}.network-value{font-size:18px;line-height:1;margin:2px 0}}
+
+
+/* 当前设备、连接选项和权限分区，首屏保留独立的断开与重连入口。 */
+.connection-pane{padding:14px 22px 2px}
+.connection-summary,.computer-info,.connection-footer,.permission-row{display:flex;align-items:center}
+.connection-summary{padding:0 0 14px;border-bottom:1px solid var(--border);gap:14px}
+.computer-icon{flex:none;width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--accent)}
+.computer-display{position:relative;width:23px;height:16px;margin-bottom:4px;border:2px solid currentColor;border-radius:3px}
+.computer-display::before,.computer-display::after{content:'';position:absolute;background:currentColor;left:50%;transform:translateX(-50%)}
+.computer-display::before{width:2px;height:4px;bottom:-5px}
+.computer-display::after{width:12px;height:2px;bottom:-6px;border-radius:1px}
+.connection-identity,.permission-copy{flex:1;min-width:0}
+.connection-pane .section-title{display:block;margin:0 0 3px;font-size:16px;line-height:1.4;word-break:break-all}
+.connection-pane .help,.computer-info{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+.computer-info{flex-wrap:wrap;gap:2px 12px}
+.connection-state{overflow-wrap:anywhere}
+.connection-state.connected{color:var(--accent)}
+.connection-state.error,.connection-footer .forget-button{color:#e58888}
+.light .connection-state.error,.light .connection-footer .forget-button{color:#ac3d48}
+.computer-address{font-variant-numeric:tabular-nums}
+.screen button.connection-toggle{flex:none;min-width:70px;font-size:12px}
+.connection-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:16px 0}
+.connection-methods{padding-right:20px}
+.connection-mode{padding-left:20px;border-left:1px solid var(--border)}
+.connection-caption{display:block;font-weight:600;font-size:13px;line-height:20px;margin-bottom:6px}
+.connection-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+.screen .connection-actions button{font-size:12px;width:100%;padding:7px 4px;white-space:normal;overflow-wrap:anywhere}
+.connection-mode .segmented{display:flex;flex-wrap:wrap;gap:4px;background:var(--card);border-radius:8px;padding:3px}
+.connection-mode .segmented label{position:relative;flex:1 1 auto;margin:0;min-height:38px;border:0;border-radius:6px;font-size:12px;padding:5px}
+.connection-mode .segmented label.selected{background:var(--bg);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.connection-mode .mode-radio{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0}
+.connection-mode .mode-help{margin-top:8px}
+.connection-footer{border-top:1px solid var(--border);justify-content:space-between;gap:12px;min-height:48px;padding-top:4px}
+.permission-row{flex:1;min-width:0;gap:10px}
+.permission-title{display:block;font-size:12px;line-height:18px;font-weight:600}
+.permission-row.granted .permission-title{color:var(--muted);font-weight:400}
+.permission-title::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:2px}
+.permission-row.granted .permission-title::before{color:var(--accent)}
+.permission-copy .help{font-size:11px;margin-top:2px}
+.screen .permission-action,.screen .forget-button,.screen .pairing-editor button{flex:none;font-size:12px}
+.screen .forget-button{padding-right:0}
+.discovery-feedback,.pairing-editor{padding:10px 0;border-bottom:1px solid var(--border)}
+.screen .discovered-device{justify-content:space-between;margin:0;padding:8px 12px}
+.discovered-device .muted{color:var(--accent)}
+.pairing-buttons{display:flex;gap:6px;align-items:center;justify-content:flex-start}
+.pairing-editor .pairing-input{margin:6px 0 0;height:62px;padding:9px;font-size:12px}
+@media(max-width:740px),(max-height:350px){
+  .connection-pane{padding:8px 14px 2px}
+  .connection-summary{padding-bottom:7px;gap:10px}
+  .connection-options{padding:8px 0}
+  .connection-methods{padding-right:10px}
+  .connection-mode{padding-left:10px}
+  .connection-caption{margin-bottom:1px}
+  .connection-actions{column-gap:5px}
+  .connection-pane .help,.computer-info,.screen .connection-actions button{font-size:11px}
+  .connection-footer{padding-top:0;min-height:36px}
+}
+
+@media(max-height:310px){
+  .connection-pane{padding:2px 12px 0}
+  .connection-summary{padding-bottom:3px}
+  .computer-icon{height:36px;width:36px}
+  .connection-pane .section-title{font-size:14px;margin-bottom:1px}
+  .connection-options{padding:2px 0}
+  .connection-caption{line-height:16px;font-size:12px}
+  .connection-mode .mode-help{margin-top:3px}
+  .pairing-editor{padding:4px 0 0;border:0}
+}
+.game-panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:0 var(--safe-right) 0 var(--safe-left);font-variant-numeric:tabular-nums}
+.game-summary,.game-hardware{display:grid;gap:6px;min-height:0;grid-template-columns:minmax(125px,26%) 1fr;flex:2}
+.game-hardware{grid-template-columns:repeat(3,minmax(0,1fr));flex:1;min-height:60px}
+.game-stats,.game-trend,.game-device{min-width:0;min-height:0;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;background:var(--card);padding:7px 10px;font-size:11px}
+.game-stats,.game-trend,.game-empty{display:flex;flex-direction:column;justify-content:space-between}
+.game-stats{overflow:auto}
+.game-name,.game-device text{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.game-name,.game-stat{font-size:12px;font-weight:600;color:var(--text)}
+.game-time,.game-device,.game-network,.game-empty text+text{color:var(--muted);font-size:10px}
+.game-fps{font-size:clamp(20px,7vh,42px);font-weight:650;color:var(--accent);line-height:1.1}
+.game-fps text{font-size:11px}
+.game-stat{display:flex;justify-content:space-between;line-height:1.4}
+.game-link{font-size:11px;color:var(--accent)}
+.game-device{height:100%;line-height:1.6}
+.game-network{text-align:center}
+.game-chart,.game-empty{flex:1;width:100%;height:0;min-height:0}
+.game-empty{align-items:center;justify-content:center;text-align:center;gap:5px}
+.screen .idle-options{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px}
+.screen .idle-options label{padding:5px 2px;font-size:11px}
+.screen .rest{z-index:100}
+@media(max-width:680px){.header-actions .clock{display:none}.game-device{padding:4px 6px}.game-stats{padding:4px 8px}.game-stat{font-size:10px}}

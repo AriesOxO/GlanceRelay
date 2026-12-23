@@ -138,7 +138,18 @@ final class BluetoothBridge: NSObject {
     }
 }
 
-guard CommandLine.arguments.count == 2, let port = UInt16(CommandLine.arguments[1]), port > 0 else { exit(2) }
-let bridge = BluetoothBridge(port: port)
-if !bridge.start() { exit(1) }
-RunLoop.main.run()
+@main
+struct RadioMain {
+    static func main() {
+        let args = CommandLine.arguments
+        guard [2, 5].contains(args.count), let port = UInt16(args[1]), port > 0 else { exit(2) }
+        if args.count == 5 {
+            let mini = MiniBluetooth(port: port, service: args[2], write: args[3], notify: args[4])
+            withExtendedLifetime(mini) { RunLoop.main.run() }
+        } else {
+            let bridge = BluetoothBridge(port: port)
+            if !bridge.start() { exit(1) }
+            withExtendedLifetime(bridge) { RunLoop.main.run() }
+        }
+    }
+}

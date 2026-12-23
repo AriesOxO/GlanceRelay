@@ -15,7 +15,7 @@ function parsePairing(input) {
     if (value.mode === 'usb') throw new ProtocolError('微信小程序不支持 USB 直连，请使用 Android 版屏脉扫描此二维码');
     if (value.protocol !== 1 || typeof value.serverId !== 'string' || !value.serverId || value.serverId.length > 128 || B.unbase64(value.token).length !== 32) throw new Error();
     if (!value.miniProgram || value.miniProgram.transportProtocol !== 2) throw new ProtocolError(value.os === 'macos'
-      ? '当前小程序仅支持 Windows 电脑，请使用对应客户端连接 Mac'
+      ? '请更新 Mac 版屏脉后重新扫描配对二维码'
       : '请更新电脑端后重新扫描配对二维码');
     const mini = value.miniProgram;
     const parts = String(value.host).split('.');
@@ -53,6 +53,7 @@ class SecureClient {
       if (this.stage === 'challenge') {
         if (message.type !== 'challenge' || message.protocol !== 1 || message.transportProtocol !== 2 || message.serverId !== this.pairing.serverId) throw new Error();
         this.serverNonce = B.unbase64(message.nonce); if (this.serverNonce.length !== 32) throw new Error();
+        this.gameProtocol = message.gameProtocol === 1; this.gameCounter = 0;
         this.keepAliveProtocol = message.keepAliveProtocol === 1 ? 1 : 0;
         this.key = B.unbase64(this.pairing.token); this.clientNonce = await this.randomBytes(32);
         if (this.closed) return;
@@ -84,6 +85,12 @@ class SecureClient {
         this.lastSequence = value.sequence; this.lastTimestamp = value.timestamp; this.onSample(value);
       }
     } catch (_) { throw new ProtocolError('电脑身份校验或数据认证失败，请重新配对'); }
+  }
+  game(enabled) {
+    if (this.closed || this.stage !== 'stream' || !this.gameProtocol) return null;
+    const counter = this.gameCounter++;
+    return B.utf8(JSON.stringify({ type: 'game', enabled, counter,
+      proof: B.base64(proof(this.sessionKey, 'PD2-game', B.utf8(String(counter)), Uint8Array.of(enabled ? 1 : 0))) }) + '\n');
   }
   ping() {
     if (this.closed || this.stage !== 'stream' || this.keepAliveProtocol !== 1) return null;

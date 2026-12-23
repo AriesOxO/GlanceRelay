@@ -38,7 +38,9 @@ public sealed class BluetoothServer : IDisposable
         finally { Dispose(); try { await nativeTask; } catch (OperationCanceledException) { } }
     }
 
-    private async Task NativeAsync(int port, CancellationToken ct)
+    public Task RunMiniAsync(int port, CancellationToken ct) => NativeAsync(port, ct, mini: true);
+
+    private async Task NativeAsync(int port, CancellationToken ct, bool mini = false)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -48,7 +50,14 @@ public sealed class BluetoothServer : IDisposable
                     ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../MacOS/GlanceRelay.Bluetooth"));
                 using var process = new Process { StartInfo = new ProcessStartInfo(path) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true } };
                 process.StartInfo.ArgumentList.Add(port.ToString());
-                process.Start(); helper = process;
+                if (mini)
+                {
+                    process.StartInfo.ArgumentList.Add(config.MiniBleService.ToString());
+                    process.StartInfo.ArgumentList.Add(Configuration.BleWrite.ToString());
+                    process.StartInfo.ArgumentList.Add(Configuration.BleNotify.ToString());
+                }
+                process.Start();
+                if (!mini) helper = process;
                 using var cancellation = ct.Register(() => { try { if (!process.HasExited) process.Kill(); } catch { } });
                 try
                 {
@@ -57,6 +66,11 @@ public sealed class BluetoothServer : IDisposable
                     {
                         if (line.Length > 8192) throw new InvalidDataException("蓝牙状态消息过长");
                         using var value = JsonDocument.Parse(line);
+                        if (mini)
+                        {
+                            Log.Write(value.RootElement.GetProperty("status").GetString() ?? "微信蓝牙状态未知");
+                            continue;
+                        }
                         var available = value.RootElement.GetProperty("available").GetBoolean();
                         var address = value.RootElement.GetProperty("address").GetString();
                         Address = string.IsNullOrEmpty(address) ? null : address;
@@ -69,10 +83,10 @@ public sealed class BluetoothServer : IDisposable
             }
             catch (Exception error) when (!ct.IsCancellationRequested)
             {
-                Status = "蓝牙暂不可用，请检查 Mac 蓝牙权限或使用 Wi-Fi";
+                if (!mini) Status = "蓝牙暂不可用，请检查 Mac 蓝牙权限或使用 Wi-Fi";
                 Log.Write("Mac 蓝牙服务暂不可用：" + error.GetType().Name);
             }
-            finally { Available = false; helper = null; }
+            finally { if (!mini) { Available = false; helper = null; } }
             if (!ct.IsCancellationRequested) await Task.Delay(15000, ct);
         }
     }

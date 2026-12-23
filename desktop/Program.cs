@@ -46,7 +46,7 @@ internal static class Program
             var config = Configuration.Load(); certificate = Configuration.LoadCertificate();
             collector = new Collector(config); bluetooth = new BluetoothServer(config, collector);
             var server = new Server(config, collector, bluetooth, certificate);
-            var miniServer = new MiniServer(config, () => collector.Latest, pairingRequests: server.PairingRequests);
+            var miniServer = new MiniServer(config, () => collector.Latest, subscribeFrames: collector.FrameViewers.Subscribe, pairingRequests: server.PairingRequests);
             services = [Task.Run(() => collector.RunAsync(stop.Token)), Task.Run(() => bluetooth.RunAsync(stop.Token)), Task.Run(() => server.RunAsync(stop.Token)), Task.Run(() => server.DiscoverAsync(stop.Token)), Task.Run(() => miniServer.RunAsync(stop.Token)), Task.Run(() => MiniBluetoothHost.RunAsync(stop.Token))];
             foreach (var task in services) _ = task.ContinueWith(t => { Log.Write("后台服务异常：" + t.Exception?.GetBaseException().Message); }, TaskContinuationOptions.OnlyOnFaulted);
             var menu = new ContextMenuStrip { AccessibleName = "屏脉服务端", ShowImageMargin = false, ShowCheckMargin = true };

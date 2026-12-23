@@ -2,17 +2,51 @@
   <view class="monitor" style="transform:translate({{shift}})">
     <view class="header" style="{{headerStyle}}">
       <view class="brand"><image class="brand-icon" src="/assets/icon.png" mode="aspectFit" /><view class="identity"><text class="eyebrow">GLANCERELAY / 屏脉</text><text class="computer">{{name}}</text></view></view>
-      <view class="header-actions"><text class="clock">{{clock}}</text><button class="outline small" bindtap="openSettings">设置</button></view>
+      <view class="header-actions"><text class="clock">{{clock}}</text><button wx:if="{{hasPairing}}" class="outline small" bindtap="toggleGame">{{gameMode ? '系统' : '游戏'}}</button><button class="outline small" bindtap="openSettings">设置</button></view>
     </view>
     <view class="status-line"><text class="status {{state}}">{{message}}</text><text class="updated">{{updated}}</text></view>
     <view wx:if="{{!hasPairing}}" class="welcome">
       <text class="welcome-title">让手机成为电脑仪表盘</text><text class="welcome-copy">电脑启动屏脉后，发现附近电脑并申请连接，在电脑端同意即可。也可以扫码快速配对。</text>
       <view class="welcome-actions"><button class="primary" bindtap="discoverWifi">发现附近电脑</button><button class="outline" bindtap="scan">扫描电脑配对二维码</button></view><button class="text-button" bindtap="openPairingInput">粘贴配对信息</button>
     </view>
-    <view wx:else class="dashboard {{settings.visibleCount > 3 ? 'two-rows' : 'one-row'}} {{stale ? 'stale' : ''}}">
+    <view wx:if="{{hasPairing && gameMode}}" class="game-panel">
+      <view class="game-summary">
+        <view class="game-stats">
+          <text class="game-name">{{game.name}}</text><text class="game-time">{{game.elapsed}}</text>
+          <view class="game-fps">{{game.fps}} <text>FPS</text></view>
+          <view class="game-stat"><text>平均</text><text>{{game.average}}</text></view>
+          <view class="game-stat"><text>{{game['low-label']}}</text><text>{{game.low}}</text></view>
+          <view class="game-stat"><text>{{game['frame-label']}}</text><text>{{game.frame}} ms</text></view>
+        </view>
+        <view class="game-trend">
+          <view class="game-stat"><text>帧时间 · {{game.window}}</text><text wx:if="{{game.peak}}" class="game-link" bindtap="showPeak">峰值 {{game.peak}} ›</text></view>
+          <canvas wx:if="{{game.live}}" type="2d" class="game-chart" id="game-chart"></canvas>
+          <view wx:else class="game-empty"><text>{{game.state}}</text><text>{{game.hint}}</text></view>
+        </view>
+      </view>
+      <view class="game-hardware">
+        <scroll-view scroll-y class="game-device">
+          <view class="game-stat"><text>{{game['gpu-label']}}</text><text>{{game['gpu-usage']}}%</text></view>
+          <text>{{game['gpu-temperature']}} · {{game['gpu-power']}} · {{game['gpu-clock']}}</text>
+          <text>{{game['hotspot-label']}} {{game.hotspot}}</text>
+        </scroll-view>
+        <scroll-view scroll-y class="game-device">
+          <view class="game-stat"><text wx:if="{{game.missingCpu}}" class="game-link" bindtap="cpuHelp">{{game['cpu-help']}} ›</text><text wx:else>CPU</text><text>{{game['cpu-usage']}}%</text></view>
+          <text>{{game['cpu-temperature']}} · {{game['cpu-power']}} · {{game['cpu-clock']}}</text>
+          <text>{{game['busiest-label']}} {{game.busiest}}</text>
+        </scroll-view>
+        <scroll-view scroll-y class="game-device">
+          <view class="game-stat"><text>内存</text><text>{{game['memory-usage']}}%</text></view>
+          <text>{{game['memory-used']}} · 可用 {{game['memory-free']}}</text>
+          <text>{{game['vram-label']}} {{game.vram}}</text>
+        </scroll-view>
+      </view>
+      <text class="game-network">{{game.network}}</text>
+    </view>
+    <view wx:if="{{hasPairing && !gameMode}}" class="dashboard {{settings.visibleCount > 3 ? 'two-rows' : 'one-row'}} {{stale ? 'stale' : ''}}">
       <block wx:for="{{cards}}" wx:key="type">
         <view wx:if="{{settings.visible[item.type]}}" class="card metric {{item.type}}" data-type="{{item.type}}" bindtap="flipCard">
-          <view class="card-header"><text class="card-title">{{item.title}}</text><text class="muted">{{item.type === 'memory' ? 'GiB' : item.temperature + ' °C'}}</text></view>
+          <view class="card-header"><text wx:if="{{item.type === 'cpu' && game.missingCpu}}" class="game-link" catchtap="cpuHelp">CPU · {{game['cpu-help']}} ›</text><text wx:else class="card-title">{{item.title}}</text><text class="muted">{{item.type === 'memory' ? 'GiB' : item.temperature + ' °C'}}</text></view>
           <view wx:if="{{!flipped[item.type]}}" class="metric-body">
             <view class="metric-value">{{item.usage}}<text class="unit">%</text></view><text class="hardware">{{item.name}}</text>
             <canvas type="2d" class="trend" id="trend-{{item.type}}"></canvas>
@@ -37,8 +71,8 @@
         <text wx:if="{{!processes.length}}" class="empty">{{stale ? '等待恢复连接' : '暂无进程数据'}}</text></scroll-view>
       </view>
     </view>
-    <view wx:if="{{notices}}" class="notice" bindtap="showNotices"><text class="notice-copy">{{notices}}</text><text>详情</text></view>
-    <view class="footer"><text>电脑本地采集 · 每秒更新</text><button wx:if="{{hasPairing && !showSettings}}" class="text-button small" bindtap="reconnect">重新连接</button></view>
+    <view wx:if="{{notices && !gameMode}}" class="notice" bindtap="showNotices"><text class="notice-copy">{{notices}}</text><text>详情</text></view>
+    <view wx:if="{{!gameMode}}" class="footer"><text>电脑本地采集 · 每秒更新</text><button wx:if="{{hasPairing && !showSettings}}" class="text-button small" bindtap="reconnect">重新连接</button></view>
   </view>
   <view wx:if="{{showSettings}}" class="overlay settings-overlay"><view class="settings-panel">
     <view class="settings-heading" style="{{settingsHeaderStyle}}"><view><text class="settings-title">设置</text><text class="settings-subtitle">调整连接与仪表盘</text></view><button class="outline small" bindtap="closeSettings">完成</button></view>
@@ -50,34 +84,92 @@
         <text class="settings-brand">屏脉 / GLANCERELAY</text>
       </view>
       <scroll-view scroll-y class="settings-content">
-        <view wx:if="{{settingsTab === 'connection'}}" class="settings-section">
-          <view class="connection-summary"><view class="connection-identity"><text class="section-title">{{hasPairing ? name : '连接你的电脑'}}</text><text class="help">{{hasPairing ? host : '发现附近电脑并申请，在电脑端同意后连接；也可以扫码快速配对。'}}</text></view><text wx:if="{{hasPairing}}" class="connection-state {{state}}">{{message}}</text></view>
-          <view class="connection-actions"><button wx:if="{{!hasPairing}}" class="primary" disabled="{{scanning}}" bindtap="discoverWifi">发现附近电脑</button><button class="outline" bindtap="scan">{{hasPairing ? '扫码更换电脑' : '扫码快速连接'}}</button><button wx:if="{{hasPairing}}" class="primary" bindtap="toggleConnection">{{state === 'connected' || state === 'connecting' || state === 'reconnecting' ? '断开' : '重新连接'}}</button><button class="text-button" bindtap="togglePairingInput">{{showPairingInput ? '收起配对信息' : '粘贴配对信息'}}</button></view>
-          <view class="connection-actions discovery-actions"><button wx:if="{{hasPairing}}" class="outline" disabled="{{scanning}}" bindtap="discoverWifi">发现其他电脑</button><button class="text-button" disabled="{{scanning}}" bindtap="discoverBluetooth">发现蓝牙电脑</button></view><text class="help">{{discoveryMessage}}</text>
-          <button wx:for="{{discoveredDevices}}" wx:key="id" class="discovered-device outline" data-id="{{item.id}}" bindtap="requestDiscovered"><text>{{item.name}}</text><text class="muted">{{item.transport === 'bluetooth' ? '蓝牙' : item.host}} · 连接</text></button>
-          <view wx:if="{{showPairingInput}}" class="pairing-editor"><text class="help">粘贴电脑端复制的完整配对信息</text><textarea class="pairing-input" maxlength="8192" value="{{pairingInput}}" bindinput="inputPairing" placeholder="配对信息仅保存在本机" /><button class="outline" disabled="{{!pairingInput}}" bindtap="saveInput">保存并连接</button></view>
-          <text class="label">连接方式</text><radio-group bindchange="preference" data-key="mode" class="choices segmented">
-            <label class="{{settings.mode === 'auto' ? 'selected' : ''}}"><radio value="auto" checked="{{settings.mode === 'auto'}}" color="#188c72" />自动</label><label class="{{settings.mode === 'wifi' ? 'selected' : ''}}"><radio value="wifi" checked="{{settings.mode === 'wifi'}}" color="#188c72" />Wi-Fi</label><label class="{{settings.mode === 'bluetooth' ? 'selected' : ''}}"><radio value="bluetooth" checked="{{settings.mode === 'bluetooth'}}" color="#188c72" />蓝牙</label>
-          </radio-group><text class="help mode-help">自动模式优先使用 Wi-Fi，无法连接时尝试蓝牙。</text>
-          <view class="permission-row {{bluetoothPermissionState === 'granted' ? 'granted' : ''}}"><view class="permission-copy"><text class="permission-title">{{bluetoothPermissionTitle}}</text><text class="help">{{bluetoothPermissionMessage}}</text></view><button wx:if="{{bluetoothPermissionAction}}" class="outline permission-action" bindtap="resolveBluetoothPermission">{{bluetoothPermissionAction}}</button></view>
-          <button wx:if="{{hasPairing}}" class="text-button forget-button" bindtap="forget">忘记电脑</button>
+        <view wx:if="{{settingsTab === 'connection'}}" class="settings-section connection-pane">
+          <view class="connection-summary">
+            <view class="computer-icon"><view class="computer-display"></view></view>
+            <view class="connection-identity">
+              <text class="section-title">{{hasPairing ? name : '连接你的电脑'}}</text>
+              <view wx:if="{{hasPairing}}" class="computer-info">
+                <text class="connection-state {{state}}">{{message}}</text>
+                <text class="computer-address">{{host}}</text>
+              </view>
+              <text wx:else class="help">先在电脑上打开屏脉，再用手机发现电脑或扫码配对。</text>
+            </view>
+            <button wx:if="{{hasPairing}}" class="{{state === 'connected' || state === 'connecting' || state === 'reconnecting' ? 'outline' : 'primary'}} connection-toggle" bindtap="toggleConnection">{{state === 'connected' || state === 'connecting' || state === 'reconnecting' ? '断开' : '重新连接'}}</button>
+          </view>
+
+          <view wx:if="{{showPairingInput}}" class="pairing-editor">
+            <text class="help">粘贴电脑端复制的完整配对信息</text>
+            <textarea class="pairing-input" maxlength="8192" value="{{pairingInput}}" bindinput="inputPairing" placeholder="配对信息仅保存在本机" />
+            <view class="pairing-buttons">
+              <button class="primary" disabled="{{!pairingInput}}" bindtap="saveInput">保存并连接</button>
+              <button class="text-button" bindtap="togglePairingInput">收起配对信息</button>
+            </view>
+          </view>
+          <view wx:if="{{discoveryMessage && !showPairingInput}}" class="discovery-feedback">
+            <text class="help">{{discoveryMessage}}</text>
+            <button wx:for="{{discoveredDevices}}" wx:key="id" class="discovered-device outline" data-id="{{item.id}}" bindtap="requestDiscovered">
+              <text>{{item.name}}</text><text class="muted">{{item.transport === 'bluetooth' ? '蓝牙' : item.host}} · 连接</text>
+            </button>
+          </view>
+
+          <view wx:if="{{!showPairingInput}}" class="connection-options">
+            <view class="connection-methods">
+              <text class="connection-caption">{{hasPairing ? '更换电脑' : '配对方式'}}</text>
+              <view class="connection-actions discovery-actions">
+                <button class="{{hasPairing ? 'outline' : 'primary'}}" disabled="{{scanning}}" bindtap="discoverWifi">{{hasPairing ? '发现其他电脑' : '发现附近电脑'}}</button>
+                <button class="outline" disabled="{{scanning}}" bindtap="discoverBluetooth">发现蓝牙电脑</button>
+                <button class="outline" bindtap="scan">{{hasPairing ? '扫码更换电脑' : '扫码快速连接'}}</button>
+                <button class="outline" bindtap="togglePairingInput">粘贴配对信息</button>
+              </view>
+            </view>
+            <view class="connection-mode">
+              <text class="connection-caption">连接方式</text>
+              <radio-group bindchange="preference" data-key="mode" class="choices segmented">
+                <label class="{{settings.mode === 'auto' ? 'selected' : ''}}"><radio class="mode-radio" value="auto" checked="{{settings.mode === 'auto'}}" color="#188c72" />自动</label>
+                <label class="{{settings.mode === 'wifi' ? 'selected' : ''}}"><radio class="mode-radio" value="wifi" checked="{{settings.mode === 'wifi'}}" color="#188c72" />Wi-Fi</label>
+                <label class="{{settings.mode === 'bluetooth' ? 'selected' : ''}}"><radio class="mode-radio" value="bluetooth" checked="{{settings.mode === 'bluetooth'}}" color="#188c72" />蓝牙</label>
+              </radio-group>
+              <text class="help mode-help">{{settings.mode === 'auto' ? '优先 Wi-Fi，连接失败时尝试蓝牙。' : settings.mode === 'wifi' ? '请将手机和电脑连接到同一局域网。' : '仅使用蓝牙，请保持手机靠近电脑。'}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{!showPairingInput}}" class="connection-footer">
+            <view class="permission-row {{bluetoothPermissionState === 'granted' ? 'granted' : ''}}">
+              <view class="permission-copy">
+                <text class="permission-title">{{bluetoothPermissionTitle}}</text>
+                <text wx:if="{{bluetoothPermissionState !== 'granted'}}" class="help">{{bluetoothPermissionMessage}}</text>
+              </view>
+              <button wx:if="{{bluetoothPermissionAction}}" class="outline permission-action" bindtap="resolveBluetoothPermission">{{bluetoothPermissionAction}}</button>
+            </view>
+            <button wx:if="{{hasPairing}}" class="text-button forget-button" bindtap="forget">忘记电脑</button>
+          </view>
         </view>
         <view wx:if="{{settingsTab === 'display'}}" class="settings-section">
           <text class="section-title">外观</text><radio-group bindchange="preference" data-key="theme" class="choices segmented">
             <label class="{{settings.theme === 'dark' ? 'selected' : ''}}"><radio value="dark" checked="{{settings.theme === 'dark'}}" color="#188c72" />深色</label><label class="{{settings.theme === 'oled' ? 'selected' : ''}}"><radio value="oled" checked="{{settings.theme === 'oled'}}" color="#188c72" />纯黑</label><label class="{{settings.theme === 'light' ? 'selected' : ''}}"><radio value="light" checked="{{settings.theme === 'light'}}" color="#188c72" />浅色</label>
           </radio-group>
-          <view class="display-options"><view class="setting-row"><text>屏幕常亮</text><switch checked="{{settings.keepScreenOn}}" data-key="keepScreenOn" bindchange="preference" color="#188c72" /></view><view class="setting-row"><text>OLED 屏幕保护</text><switch checked="{{settings.protection}}" data-key="protection" bindchange="preference" color="#188c72" /></view></view>
-          <text class="help">屏幕保护开启后，空闲 5 分钟变暗、15 分钟休息，轻触恢复。</text>
+          <view class="display-options"><view class="setting-row"><text>屏幕常亮</text><switch checked="{{settings.keepScreenOn}}" data-key="keepScreenOn" bindchange="preference" color="#188c72" /></view><view class="setting-row"><text>OLED 像素移动</text><switch checked="{{settings.protection}}" data-key="protection" bindchange="preference" color="#188c72" /></view></view>
+          <text class="section-title">空闲后降低亮度</text>
+          <radio-group bindchange="preference" data-key="dimMinutes" class="choices segmented idle-options">
+            <label wx:for="{{dimOptions}}" wx:key="*this" class="{{settings.dimMinutes === item ? 'selected' : ''}}"><radio value="{{item}}" checked="{{settings.dimMinutes === item}}" color="#188c72" />{{item ? item + ' 分钟' : '从不'}}</label>
+          </radio-group>
+          <text class="section-title">空闲后屏幕休息</text>
+          <radio-group bindchange="preference" data-key="restMinutes" class="choices segmented idle-options">
+            <label wx:for="{{restOptions}}" wx:key="*this" class="{{settings.restMinutes === item ? 'selected' : ''}}"><radio value="{{item}}" checked="{{settings.restMinutes === item}}" color="#188c72" />{{item ? item + ' 分钟' : '从不'}}</label>
+          </radio-group>
+          <text class="help">两项均选「从不」时持续显示。像素移动独立生效，轻触屏幕恢复。</text>
+          <button class="outline small" bindtap="previewRest">预览屏幕休息</button>
           <text class="section-title spaced">指标卡片</text><view class="card-toggles"><view wx:for="{{cardOptions}}" wx:key="type" class="setting-row"><text>{{item.title}}</text><switch checked="{{settings.visible[item.type]}}" data-key="visible" data-type="{{item.type}}" bindchange="preference" color="#188c72" /></view></view><text class="help">至少保留一张卡片，修改即时生效。</text>
         </view>
         <view wx:if="{{settingsTab === 'privacy'}}" class="settings-section privacy-content">
           <image class="about-icon" src="/assets/icon.png" mode="aspectFit" /><text class="section-title">屏脉 GlanceRelay</text><text class="help">让手机成为电脑的实时仪表盘。</text>
-          <text class="section-title spaced">你的数据</text><text class="help">性能数据在电脑与手机之间传输。配对信息保存在本机，仅用于连接你的电脑。</text><button class="outline privacy-link" bindtap="openPrivacy">查看隐私保护指引</button><text class="help copyright">© 2026 AriesOxO · 小程序候选版</text>
+          <text class="section-title spaced">你的数据</text><text class="help">性能数据在电脑与手机之间传输。配对信息保存在本机，仅用于连接你的电脑。</text><button class="outline privacy-link" bindtap="openPrivacy">查看隐私保护指引</button><text class="help copyright">© 2026 AriesOxO · 小程序候选版 {{version}}</text>
         </view>
       </scroll-view>
     </view>
   </view></view>
-  <view wx:if="{{rest}}" class="rest" bindtap="wake"><text>屏幕休息中 · 轻触恢复</text></view>
+  <view wx:if="{{rest}}" class="rest" bindtap="wake"><text style="transform:translate({{shift}})">{{clock}}　轻触恢复</text></view>
   <view wx:if="{{showPairingRequest}}" class="overlay pairing-request-overlay"><view class="privacy-panel"><text class="settings-title">{{pairingRequestState === 'error' ? '连接申请未完成' : '等待电脑确认'}}</text><text class="help">{{pairingRequestMessage}}</text><text wx:if="{{pairingRequestCode}}" class="request-code">{{pairingRequestCode}}</text><text wx:if="{{pairingRequestState === 'pending' && pairingRequestCode}}" class="help">请在电脑端核对相同申请码，再选择同意连接。</text><view class="connection-actions"><button class="outline" bindtap="cancelPairingRequest">{{pairingRequestState === 'error' ? '关闭' : '取消申请'}}</button><button wx:if="{{pairingRequestState === 'error'}}" class="primary" bindtap="startPairingRequest">重新申请</button></view></view></view>
   <view wx:if="{{showPrivacy}}" class="overlay privacy"><view class="privacy-panel"><text class="settings-title">隐私保护指引</text><text class="help">扫描配对二维码和连接附近设备前，请阅读隐私保护指引。我们使用相关权限连接你的电脑，展示本地性能数据。</text><button class="text-button" bindtap="openPrivacy">阅读隐私保护指引</button><button id="privacy-agree" class="primary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="agreePrivacy">同意并继续</button><button class="text-button" bindtap="rejectPrivacy">暂不同意</button></view></view>
 </view>
