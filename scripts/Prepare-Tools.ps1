@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([switch]$DotNetOnly)
+$ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskTools = Join-Path $taskRoot '.tools'
 New-Item -ItemType Directory -Force -Path $taskTools | Out-Null
@@ -14,6 +15,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $taskTools 'dotnet\dotnet.exe'))) {
     Get-VerifiedArchive 'https://dotnetcli.blob.core.windows.net/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-win-x64.zip' $taskZip 'cce1dc5cfb2c5b73ddd9d3658f6009deb85be3a58dbec44a6dfe3910bb32b044ad2fc6bb28c77aded70c73270a204d207fe790dcb82ffca6c7b42c1335b51c21' 'SHA512'
     Expand-Archive -LiteralPath $taskZip -DestinationPath (Join-Path $taskTools 'dotnet') -Force
 }
+if ($DotNetOnly) { return }
 if (-not (Test-Path -LiteralPath (Join-Path $taskTools 'android-platform\android-35-ext15\android.jar'))) {
     $taskZip = Join-Path $taskTools 'platform.zip'
     Get-VerifiedArchive 'https://dl.google.com/android/repository/platform-35-ext15_r01.zip' $taskZip 'a93712aedd4f851d9cf1f7281f7c4fe5581ce03a9df37ffc8c53a487eadf311f'

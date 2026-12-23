@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      mac_runner:
+        description: Mac 构建环境（排队过久时可选另一机型）
+        type: choice
+        options: [macos-26, macos-26-intel, macos-15]
+        default: macos-26
       release_tag:
         description: '重新构建并发布已有统一版本标签（如 v1.2.1）；留空仅构建'
         required: false
@@ -23,21 +28,32 @@ jobs:
   scope:
     runs-on: ubuntu-latest
     outputs:
+      duplicate: ${{ steps.dedup.outputs.duplicate }}
       source_sha: ${{ steps.platforms.outputs.source_sha }}
       release_tag: ${{ steps.platforms.outputs.release_tag }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
           persist-credentials: false
       - id: platforms
         env:
           RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
         name: 验证全部平台的统一版本
         run: python3 scripts/verify-versions.py
+      - id: dedup
+        name: 检查同一提交是否已推送正式标签
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          tag="refs/tags/v$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          if refs=$(git ls-remote origin "$tag" "$tag^{}") && grep -q "^$GITHUB_SHA[[:space:]]" <<< "$refs"; then
+            echo "duplicate=true" >> "$GITHUB_OUTPUT"
+            echo "同一提交由版本标签工作流构建和验收，跳过重复任务。"
+          fi
 
   frontend:
     needs: scope
+    if: needs.scope.outputs.duplicate != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -67,8 +83,9 @@ jobs:
       - name: 验证各端控件与手机布局
         run: node tests/controls-layout.test.cjs
 
-  build:
+  windows-tests:
     needs: scope
+    if: needs.scope.outputs.duplicate != 'true'
     runs-on: windows-2022
     timeout-minutes: 30
     defaults:
@@ -83,8 +100,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: 准备并校验工具链
-        run: ./scripts/Prepare-Tools.ps1
+      - name: 准备测试用 .NET SDK
+        run: ./scripts/Prepare-Tools.ps1 -DotNetOnly
       - name: 验证数据处理
         run: node tests/core.test.cjs
       - name: 验证平台识别与护屏
@@ -111,8 +128,28 @@ jobs:
         run: npx playwright install chromium
       - name: 验证 USB 直连配对与访问边界
         run: node tests/usb.test.cjs
+
+  build:
+    needs: scope
+    if: needs.scope.outputs.duplicate != 'true'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.scope.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: 准备并校验工具链
+        run: ./scripts/Prepare-Tools.ps1
       - name: 为正式标签准备 Android 签名
-        if: github.event_name != 'pull_request' && (needs.scope.outputs.release_tag != '' || github.ref == 'refs/heads/main')
+        if: needs.scope.outputs.release_tag != ''
         env:
           RELEASE_TAG: ${{ needs.scope.outputs.release_tag }}
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -126,7 +163,7 @@ jobs:
       - name: 构建双端并校验安装包
         run: ./scripts/Build-All.ps1
       - name: 校验正式签名证书
-        if: github.event_name != 'pull_request' && (needs.scope.outputs.release_tag != '' || github.ref == 'refs/heads/main')
+        if: needs.scope.outputs.release_tag != ''
         run: |
           $signer = (Get-ChildItem .tools/android-build-tools -Recurse -Filter apksigner.bat | Select-Object -First 1).FullName
           $apk = (Get-Item artifacts/*-android-universal.apk).FullName
@@ -151,17 +188,14 @@ jobs:
 
   macos:
     needs: scope
-    runs-on: macos-15
+    if: needs.scope.outputs.duplicate != 'true'
+    runs-on: ${{ inputs.mac_runner || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ needs.scope.outputs.source_sha }}
           persist-credentials: false
-      - name: 验证共享前端
-        run: |
-          node tests/core.test.cjs
-          node tests/platform.test.cjs
       - name: 构建两个架构的 Mac 安装包
         run: ./scripts/Build-Mac.sh all
       - name: 验证安装包
@@ -178,7 +212,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [scope, build, macos, frontend]
+    needs: [scope, build, macos, frontend, windows-tests]
     if: needs.scope.outputs.release_tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
