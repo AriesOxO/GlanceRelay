@@ -1,6 +1,6 @@
 'use strict';
-const version = 'pulsedesk-ui-1.5.3';
-const cacheVersion = version + '-onboarding';
+const version = 'pulsedesk-ui-1.5.4';
+const cacheVersion = version + '-onboarding-mini';
 const assets = ['/', '/style.css', '/core.js', '/features.js', '/protection.js', '/pairing.js', '/game.js', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheVersion).then(cache => cache.addAll(assets)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== cacheVersion).map(key => caches.delete(key)))).then(() => self.clients.claim())));

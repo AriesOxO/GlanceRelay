@@ -145,7 +145,7 @@ function render(){
       else show('首次使用','连接你的电脑','屏脉需要电脑端采集性能数据。先在 Windows 或 Mac 上安装并打开屏脉，再用'+(mini?'小程序':'手机')+'连接。',primary('install','如何安装电脑端？')+btn('search','已打开，查找电脑')+scan)
       break
     case 'get':
-      show('准备手机','在手机上打开屏脉','Android 8.0 及以上可安装通用 APK。微信小程序尚未上架，已有候选版的用户可直接配对。',primary('qr','手机已准备好')+links,panel('Android 安装步骤',steps('用手机打开下载地址。','在 Assets 中选择 android-universal.apk。','安装并打开屏脉，选择扫码连接。')))
+      show('准备手机','在手机上打开屏脉','Android 8.0 及以上可安装通用 APK。小程序版尚未上架，已有访问权限的用户可直接配对。',primary('qr','手机已准备好')+links,panel('Android 安装步骤',steps('用手机打开下载地址。','在 Assets 中选择 android-universal.apk。','安装并打开屏脉，选择扫码连接。')))
       break
     case 'install':
       show('准备电脑','在电脑上下载屏脉','复制链接，在电脑上打开。请选择电脑使用的系统。',links+btn('start','已安装，查看启动方式','plain'),panel('选择电脑系统',btn('windows','Windows',mac?'':'primary')+btn('apple','macOS',mac?'primary':'')+steps('在下载页展开 Assets。',mac?'在「关于本机」查看芯片。Apple 芯片选 arm64.pkg，Intel 选 x64.pkg。':'选择 windows-x64.exe 完整安装包。','双击安装包，按提示完成安装。')))

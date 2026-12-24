@@ -82,9 +82,9 @@
     <view wx:if="{{!gameMode}}" class="footer"><text>电脑本地采集 · 每秒更新</text><button wx:if="{{hasPairing && !showSettings}}" class="text-button small" bindtap="reconnect">重新连接</button></view>
   </view>
   <view wx:if="{{showSettings}}" class="overlay settings-overlay"><view class="settings-panel">
-    <view class="settings-heading" style="{{settingsHeaderStyle}}"><view><text class="settings-title">设置</text><text class="settings-subtitle">调整连接与仪表盘</text></view><button class="outline small" bindtap="closeSettings">完成</button></view>
+    <view class="settings-heading" style="{{settingsHeaderStyle}}"><view><text class="settings-title">{{firstGuide ? '欢迎使用屏脉' : '设置'}}</text><text class="settings-subtitle">{{settingsTab === 'guide' ? '电脑采集性能数据，手机实时显示' : '调整连接与仪表盘'}}</text></view><button class="outline small" bindtap="closeSettings">{{firstGuide ? '稍后再说' : '完成'}}</button></view>
     <view class="settings-body">
-      <view class="settings-nav">
+      <view wx:if="{{!firstGuide}}" class="settings-nav">
         <button class="settings-nav-item {{settingsTab === 'connection' ? 'selected' : ''}}" data-tab="connection" bindtap="selectSettingsTab"><text class="nav-label">连接电脑</text></button>
         <button class="settings-nav-item {{settingsTab === 'display' ? 'selected' : ''}}" data-tab="display" bindtap="selectSettingsTab"><text class="nav-label">显示偏好</text></button>
         <button class="settings-nav-item {{settingsTab === 'privacy' ? 'selected' : ''}}" data-tab="privacy" bindtap="selectSettingsTab"><text class="nav-label">关于与隐私</text></button>
@@ -93,18 +93,25 @@
       </view>
       <scroll-view scroll-y class="settings-content">
         <view wx:if="{{settingsTab === 'guide'}}" class="settings-section install-guide">
-          <text class="section-title">在电脑上下载屏脉</text>
-          <text class="help">复制链接，在电脑上打开。请选择电脑使用的系统。</text>
-          <button class="primary" bindtap="copyDownload">复制下载链接</button>
-          <text class="help" user-select="true">{{downloadUrl}}</text>
-          <view class="guide-systems">
-            <button class="{{guideMac ? 'outline' : 'primary'}}" data-os="win" bindtap="selectGuideSystem">Windows</button>
-            <button class="{{guideMac ? 'primary' : 'outline'}}" data-os="mac" bindtap="selectGuideSystem">macOS</button>
+          <view class="guide-step">
+            <view class="guide-title"><text class="guide-number">01</text>安装电脑端</view>
+            <text class="guide-copy">复制链接，在电脑上打开。请选择电脑使用的系统。</text>
+            <view class="guide-systems">
+              <button class="guide-option {{guideMac ? '' : 'chosen'}}" data-os="win" bindtap="selectGuideSystem">Windows</button>
+              <button class="guide-option {{guideMac ? 'chosen' : ''}}" data-os="mac" bindtap="selectGuideSystem">macOS</button>
+            </view>
+            <text class="guide-copy" wx:if="{{guideMac}}">在「关于本机」查看芯片。<text class="guide-file">Apple 芯片 · arm64.pkg</text><text class="guide-file">Intel · x64.pkg</text></text>
+            <text class="guide-copy" wx:else>展开 Assets，下载后双击安装。<text class="guide-file">windows-x64.exe</text></text>
+            <button class="outline guide-download" bindtap="copyDownload">{{guideCopied ? '已复制 · 再次复制' : '复制下载链接'}}</button>
+            <text wx:if="{{guideFallback}}" class="guide-copy guide-url" user-select="true">长按复制：{{downloadUrl}}</text>
           </view>
-          <text class="help" wx:if="{{guideMac}}">在「关于本机」查看芯片。下载页 Assets 中，Apple 芯片选 arm64.pkg，Intel 选 x64.pkg。安装后从「应用程序」打开屏脉，确认菜单栏出现图标。</text>
-          <text class="help" wx:else>在下载页 Assets 中选择 windows-x64.exe，安装后从开始菜单打开屏脉，确认系统托盘出现图标。</text>
-          <text class="help">手机与电脑接入同一局域网，允许本地网络访问。选择电脑发送申请，在电脑上确认。也可以扫描电脑上的配对码。</text>
-          <view class="guide-systems"><button class="primary" bindtap="discoverWifi">查找电脑</button><button class="outline" bindtap="scan">扫码连接</button></view>
+          <view class="guide-step">
+            <view class="guide-title"><text class="guide-number">02</text>连接这台电脑</view>
+            <text class="guide-copy">{{guideMac ? '打开「应用程序」中的屏脉，查看菜单栏图标。' : '从开始菜单打开屏脉，确认系统托盘出现图标。'}}</text>
+            <text class="guide-copy">手机和电脑接入同一局域网。选择电脑发送申请，再到电脑上确认。</text>
+            <text class="guide-copy">也可直接扫描电脑配对码。</text>
+            <view class="guide-actions"><button class="primary" bindtap="discoverWifi">查找电脑</button><button class="outline" bindtap="scan">扫码连接</button></view>
+          </view>
         </view>
         <view wx:if="{{settingsTab === 'connection'}}" class="settings-section connection-pane">
           <view class="connection-summary">
@@ -130,7 +137,7 @@
           </view>
           <view wx:if="{{discoveryMessage && !showPairingInput}}" class="discovery-feedback">
             <text class="help">{{discoveryMessage}}</text>
-            <button wx:for="{{discoveredDevices}}" wx:key="id" class="discovered-device outline" data-id="{{item.id}}" bindtap="requestDiscovered">
+            <button wx:for="{{discoveredDevices}}" wx:key="id" class="discovered-device outline" hover-class="discovery-press" data-id="{{item.id}}" bindtap="requestDiscovered">
               <text>{{item.name}}</text><text class="muted">{{item.transport === 'bluetooth' ? '蓝牙' : item.host}} · 连接</text>
             </button>
           </view>
@@ -139,8 +146,10 @@
             <view class="connection-methods">
               <text class="connection-caption">{{hasPairing ? '更换电脑' : '配对方式'}}</text>
               <view class="connection-actions discovery-actions">
-                <button class="{{hasPairing ? 'outline' : 'primary'}}" disabled="{{scanning}}" bindtap="discoverWifi">{{hasPairing ? '发现其他电脑' : '发现附近电脑'}}</button>
-                <button class="outline" disabled="{{scanning}}" bindtap="discoverBluetooth">发现蓝牙电脑</button>
+                <button class="discover-button {{hasPairing ? 'outline' : 'primary'}} {{scanning && discoveryMode === 'wifi' ? 'searching' : ''}}"
+                  hover-class="discovery-press" disabled="{{scanning}}" bindtap="discoverWifi">{{scanning && discoveryMode === 'wifi' ? '查找中…' : (hasPairing ? '发现其他电脑' : '发现附近电脑')}}</button>
+                <button class="discover-button outline {{scanning && discoveryMode === 'bluetooth' ? 'searching' : ''}}"
+                  hover-class="discovery-press" disabled="{{scanning}}" bindtap="discoverBluetooth">{{scanning && discoveryMode === 'bluetooth' ? '蓝牙查找中…' : '发现蓝牙电脑'}}</button>
                 <button class="outline" bindtap="scan">{{hasPairing ? '扫码更换电脑' : '扫码快速连接'}}</button>
                 <button class="outline" bindtap="togglePairingInput">粘贴配对信息</button>
               </view>
@@ -186,12 +195,24 @@
         </view>
         <view wx:if="{{settingsTab === 'privacy'}}" class="settings-section privacy-content">
           <image class="about-icon" src="/assets/icon.png" mode="aspectFit" /><text class="section-title">屏脉 GlanceRelay</text><text class="help">让手机成为电脑的实时仪表盘。</text>
-          <text class="section-title spaced">你的数据</text><text class="help">性能数据在电脑与手机之间传输。配对信息保存在本机，仅用于连接你的电脑。</text><button class="outline privacy-link" bindtap="openPrivacy">查看隐私保护指引</button><text class="help copyright">© 2026 AriesOxO · 小程序候选版 {{version}}</text>
+          <text class="section-title spaced">你的数据</text><text class="help">性能数据在电脑与手机之间传输。配对信息保存在本机，仅用于连接你的电脑。</text><button class="outline privacy-link" bindtap="openPrivacy">查看隐私保护指引</button><text class="help copyright">© 2026 AriesOxO · 小程序版 {{version}}</text>
         </view>
       </scroll-view>
     </view>
   </view></view>
   <view wx:if="{{rest}}" class="rest" bindtap="wake"><text style="transform:translate({{shift}})">{{clock}}　轻触恢复</text></view>
   <view wx:if="{{showPairingRequest}}" class="overlay pairing-request-overlay"><view class="privacy-panel"><text class="settings-title">{{pairingRequestState === 'error' ? '连接申请未完成' : '等待电脑确认'}}</text><text class="help">{{pairingRequestMessage}}</text><text wx:if="{{pairingRequestCode}}" class="request-code">{{pairingRequestCode}}</text><text wx:if="{{pairingRequestState === 'pending' && pairingRequestCode}}" class="help">请在电脑端核对相同申请码，再选择同意连接。</text><view class="connection-actions"><button class="outline" bindtap="cancelPairingRequest">{{pairingRequestState === 'error' ? '关闭' : '取消申请'}}</button><button wx:if="{{pairingRequestState === 'error'}}" class="primary" bindtap="startPairingRequest">重新申请</button></view></view></view>
-  <view wx:if="{{showPrivacy}}" class="overlay privacy"><view class="privacy-panel"><text class="settings-title">隐私保护指引</text><text class="help">扫描配对二维码和连接附近设备前，请阅读隐私保护指引。我们使用相关权限连接你的电脑，展示本地性能数据。</text><button class="text-button" bindtap="openPrivacy">阅读隐私保护指引</button><button id="privacy-agree" class="primary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="agreePrivacy">同意并继续</button><button class="text-button" bindtap="rejectPrivacy">暂不同意</button></view></view>
+  <view wx:if="{{showPrivacy}}" class="overlay privacy">
+    <view class="privacy-panel">
+      <text class="settings-title">隐私保护指引</text>
+      <scroll-view scroll-y class="privacy-body">
+        <text class="help">屏脉使用蓝牙查找附近的电脑，扫码配对时需要使用相机。配对信息保存在本机。</text>
+        <button class="text-button privacy-read" hover-class="privacy-press" bindtap="openPrivacy">阅读《隐私保护指引》 ›</button>
+      </scroll-view>
+      <view class="privacy-actions">
+        <button class="outline" hover-class="privacy-press" bindtap="declineAndExit">暂不同意</button>
+        <button id="privacy-agree" class="primary" hover-class="privacy-press" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="agreePrivacy">同意并继续</button>
+      </view>
+    </view>
+  </view>
 </view>

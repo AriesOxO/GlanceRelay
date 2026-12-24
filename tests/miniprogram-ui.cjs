@@ -151,6 +151,7 @@ async function main() {
     await page.goto('file:///' + output.replace(/\\/g, '/'));
     await page.waitForFunction(() => window.previewPage.data.bluetoothPermissionState === 'granted');
     check(await page.evaluate(() => window.previewAPI.authorizationRequests === 1), '首次进入自动申请蓝牙权限');
+    await page.getByRole('button', { name: '稍后再说' }).click();
     check(await page.getByText('让手机成为电脑仪表盘', { exact: true }).isVisible(), '未配对显示操作入口');
     check(await page.locator('.brand-icon').evaluate(node => node.complete && node.naturalWidth === 144), '项目图标正常加载');
     await page.getByRole('button', { name: '设置', exact: true }).click();

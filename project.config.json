@@ -1,5 +1,5 @@
 {
-  "description": "屏脉 GlanceRelay 微信小程序候选版",
+  "description": "屏脉 GlanceRelay 小程序版",
   "miniprogramRoot": "miniprogram/",
   "compileType": "miniprogram",
   "appid": "touristappid",

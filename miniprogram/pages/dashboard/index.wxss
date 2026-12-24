@@ -32,6 +32,21 @@
 .settings-section .setting-row{min-height:44px;padding:7px 0;font-size:12px;gap:6px}
 .setting-row switch{flex-shrink:0}
 .about-icon{width:44px;height:44px;display:block;margin-bottom:12px}
+/* 只约束隐私弹窗，配对申请也使用 privacy-panel。 */
+.privacy .privacy-panel{display:flex;flex-direction:column;max-height:100%;padding:22px 24px 16px}
+.privacy .settings-title{flex:none;font-weight:600}
+.privacy-body{min-height:0;flex:0 1 auto}
+.privacy .help{margin:10px 0 0;font-size:14px;line-height:1.6;color:var(--text)}
+.screen .privacy-read{padding:0;color:var(--accent);font-size:14px}
+.privacy-actions{display:flex;justify-content:flex-end;flex:none;border-top:1px solid var(--border);margin-top:8px;padding-top:10px}
+.screen .privacy-actions button{width:124px;max-width:47%;min-height:50px;font-size:14px}
+.privacy-actions button+button{margin-left:12px}
+.screen .privacy-press{opacity:.8}
+@media(max-height:340px){
+  .privacy .privacy-panel{padding:14px 18px 10px}
+  .privacy .help{margin-top:6px;font-size:13px}
+  .privacy-actions{margin-top:2px;padding-top:4px}
+}
 .privacy-content .privacy-link{margin-top:16px;padding:10px 14px;font-size:12px;min-height:40px}
 .privacy-content .copyright{margin-top:22px;font-size:10px}
 @media(max-width:650px){.settings-nav{width:114px;padding:12px 8px}.settings-nav-item{font-size:12px;padding:12px 8px}.settings-section{padding:14px 16px}.settings-heading{height:54px;padding:8px 16px}.settings-brand{font-size:7px}.segmented label{padding:6px}}
@@ -108,6 +123,15 @@
 .permission-copy .help{font-size:11px;margin-top:2px}
 .screen .permission-action,.screen .forget-button,.screen .pairing-editor button{flex:none;font-size:12px}
 .screen .forget-button{padding-right:0}
+/* 查找时保留当前操作的主题色，避免禁用态同时压暗底色和文字。 */
+.screen .discovery-actions button.discover-button[disabled]{background:transparent;opacity:1;color:var(--muted)}
+.screen .discovery-actions button.primary[disabled]::before{background:transparent;border-color:var(--border)}
+.screen .discovery-actions button.primary.searching[disabled]{color:#071813}
+.screen.light .discovery-actions button.primary.searching[disabled]{color:white}
+.screen .discovery-actions button.primary.searching[disabled]::before{background:var(--accent);border-color:transparent}
+.screen .discovery-actions button.outline.searching[disabled]{color:var(--accent)}
+.screen .discovery-actions button.outline.searching[disabled]::before{border-color:var(--accent)}
+.screen button.discovery-press{background:transparent;opacity:.86}
 .discovery-feedback,.pairing-editor{padding:10px 0;border-bottom:1px solid var(--border)}
 .screen .discovered-device{justify-content:space-between;margin:0;padding:8px 12px}
 .discovered-device .muted{color:var(--accent)}
@@ -162,6 +186,37 @@
 .welcome>view+view{border-left:1px solid var(--border)}
 .screen .welcome-copy{margin:6px 0 10px;line-height:1.5}
 .screen .welcome button,.install-guide button{min-height:44px;padding:6px 10px;font-size:13px}
-.install-guide .help{display:block;margin:8px 0;overflow-wrap:anywhere;word-break:break-all}
-.guide-systems{display:flex;gap:10px;flex-wrap:wrap}
 .screen .settings-nav{overflow-y:auto}
+.settings-section.install-guide{display:flex;align-items:stretch;padding:18px;min-height:100%}
+.guide-step{flex:1;min-width:0;padding:16px 20px;display:flex;flex-direction:column;align-items:flex-start}
+.guide-step{background:var(--card);border:1px solid var(--border);border-radius:14px}
+.guide-step+.guide-step{margin-left:12px}
+.guide-file{display:block;color:var(--text);font-weight:500}
+.guide-title{display:flex;align-items:center;font-size:18px;font-weight:600;line-height:1.35}
+.guide-number{font-size:12px;color:var(--accent);margin-right:9px;letter-spacing:1px}
+.guide-copy{display:block;font-size:13px;line-height:1.6;margin:10px 0;color:var(--muted)}
+.guide-url{word-break:break-all}
+.guide-actions,.guide-systems{display:flex;flex-wrap:wrap;align-items:center}
+.guide-actions,.screen .guide-download{margin-top:auto}
+.guide-actions button+button{margin-left:8px}
+.screen .guide-option{font-size:13px;color:var(--muted);padding:0 12px}
+.guide-option.chosen{color:var(--accent);font-weight:600}
+.guide-option.chosen::before{content:"";position:absolute;inset:6px 0;border-radius:7px;border:1px solid var(--accent)}
+@media(max-height:380px),(max-width:720px){
+ .settings-section.install-guide{padding:8px}
+ .guide-step{padding:10px 14px}
+ .guide-step+.guide-step{margin-left:6px}
+ .guide-title{font-size:16px}
+ .guide-copy{font-size:12px;line-height:1.45;margin:5px 0}
+ .screen .install-guide button{padding:4px 8px;font-size:12px}
+}
+
+@media(max-width:640px),(max-height:320px){
+ .guide-step{padding:6px 9px}
+ .guide-copy{margin:3px 0;line-height:1.4}
+}
+@media(min-width:721px) and (min-height:330px){
+ .guide-step{padding:10px 14px}
+ .guide-copy{margin:4px 0;font-size:13px}
+ .guide-title{font-size:17px}
+}

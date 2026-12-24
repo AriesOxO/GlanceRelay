@@ -29,8 +29,14 @@ function layout(info = {}, menu, size = {}) {
       top = inset(safe.top - screenTop, height / 2);
       bottom = inset(screenTop + height - safe.bottom, height / 2);
     }
-    styles.push('--safe-top:' + top + 'px', '--safe-right:' + right + 'px',
-      '--safe-bottom:' + bottom + 'px', '--safe-left:' + left + 'px');
+    // 横屏切换时可能同时收到竖屏宽度和横屏高度。若安全区只剩半屏，
+    // 放弃这一帧的混合坐标，沿用 WXSS 的系统安全区，胶囊仍独立避让。
+    if (width > height && (left + right >= width / 2 || top + bottom >= height / 2)) {
+      right = 0;
+    } else {
+      styles.push('--safe-top:' + top + 'px', '--safe-right:' + right + 'px',
+        '--safe-bottom:' + bottom + 'px', '--safe-left:' + left + 'px');
+    }
   }
   let headerStyle = right > 0 ? 'padding-right:' + Math.max(0, right - 4) + 'px' : '';
   let settingsHeaderStyle = '';

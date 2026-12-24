@@ -532,7 +532,7 @@
     if (desktop) {
       text('guide-title', download ? '在手机上打开屏脉' : '把手机变成电脑仪表盘');
       text('guide-copy', download ? '将下载链接发到 Android 手机上，在 Assets 中选择 android-universal.apk，安装后打开。' :
-        '这台电脑已准备好。让手机和电脑接入同一局域网，打开 Android 客户端或微信小程序候选版。');
+        '这台电脑已准备好。让手机和电脑接入同一局域网，打开屏脉 Android 客户端或小程序版。');
       text('guide-sub', '用手机连接这台电脑');
       text('guide-detail', '用屏脉扫描电脑配对码，或在手机上查找电脑并发送申请，在电脑上核对后允许。以后可从' + place + '再次打开配对窗口。');
       action('guide-next', '连接手机', connect);
@@ -761,7 +761,7 @@
     return notes ? notes + (body.length > 8192 ? '\n…（内容已截取）' : '') : fallback;
   }
   function setupReleaseChecks() {
-    const bundledVersion = '1.5.3';
+    const bundledVersion = '1.5.4';
     let version = !native && configuration && configuration.version || bundledVersion;
     if (native && window.Android.clientInfo) {
       try { version = JSON.parse(window.Android.clientInfo()).appVersion || bundledVersion; } catch (_) {}

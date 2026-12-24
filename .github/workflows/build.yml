@@ -1,9 +1,7 @@
 name: 全平台构建与发布
 on:
   push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       mac_runner:
@@ -12,23 +10,22 @@ on:
         options: [macos-26, macos-26-intel, macos-15]
         default: macos-26
       release_tag:
-        description: '重新构建并发布已有统一版本标签（如 v1.2.1）；留空仅构建'
-        required: false
+        description: '重新构建并发布已有统一版本标签（如 v1.2.1）'
+        required: true
         type: string
-        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.workflow }}-${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.release_tag == '' }}
+  group: build-${{ github.workflow }}-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   scope:
+    if: (github.event_name == 'push' && !github.event.deleted) || inputs.release_tag != ''
     runs-on: ubuntu-latest
     outputs:
-      duplicate: ${{ steps.dedup.outputs.duplicate }}
       source_sha: ${{ steps.platforms.outputs.source_sha }}
       release_tag: ${{ steps.platforms.outputs.release_tag }}
     steps:
@@ -38,22 +35,12 @@ jobs:
           persist-credentials: false
       - id: platforms
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         name: 验证全部平台的统一版本
         run: python3 scripts/verify-versions.py
-      - id: dedup
-        name: 检查同一提交是否已推送正式标签
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          tag="refs/tags/v$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
-          if refs=$(git ls-remote origin "$tag" "$tag^{}") && grep -q "^$GITHUB_SHA[[:space:]]" <<< "$refs"; then
-            echo "duplicate=true" >> "$GITHUB_OUTPUT"
-            echo "同一提交由版本标签工作流构建和验收，跳过重复任务。"
-          fi
 
   frontend:
     needs: scope
-    if: needs.scope.outputs.duplicate != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -89,7 +76,6 @@ jobs:
 
   windows-tests:
     needs: scope
-    if: needs.scope.outputs.duplicate != 'true'
     runs-on: windows-2022
     timeout-minutes: 30
     defaults:
@@ -135,7 +121,6 @@ jobs:
 
   build:
     needs: scope
-    if: needs.scope.outputs.duplicate != 'true'
     runs-on: windows-2022
     timeout-minutes: 30
     defaults:
@@ -192,7 +177,6 @@ jobs:
 
   macos:
     needs: scope
-    if: needs.scope.outputs.duplicate != 'true'
     runs-on: ${{ inputs.mac_runner || 'macos-26' }}
     timeout-minutes: 30
     steps:
