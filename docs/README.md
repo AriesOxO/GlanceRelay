@@ -33,6 +33,7 @@ last_updated: 2026-12-24
 
 | 分类 | 文档 | 状态 |
 | --- | --- | --- |
+| 讨论 | [首次使用引导预览](discuss/onboarding-preview.html) | 横屏引导交互参考，设备连接使用模拟数据 |
 | 讨论 | [游戏模式与系统监控](discuss/游戏模式.md) · [离线交互预览](discuss/game-preview.html) | 进行中，打开游戏页自动跟随前台应用，预览使用模拟数据 |
 | 需求 | [扩展与兼容需求](requirements/扩展与兼容需求.md) | 已定型 |
 | 设计 | [架构与协议](design/架构与协议.md) | 已定型 |

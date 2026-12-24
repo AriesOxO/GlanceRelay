@@ -46,6 +46,7 @@ function check(name, condition) { if (!condition) throw new Error(name); passed+
     : !(await page.locator('#cpu-temperature').textContent()).includes('—'));
   check('Mac 配对二维码加载成功', await page.locator('#qr-image').evaluate(image => image.naturalWidth > 0));
   check('页面无横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.locator('#guide-close').click();
   await page.locator('[data-card=cpu]').click({ position: { x: 30, y: 35 } });
   await page.waitForTimeout(350);
   check('Mac CPU 卡片可翻转', await page.locator('[data-card=cpu]').evaluate(card => card.classList.contains('flipped')));

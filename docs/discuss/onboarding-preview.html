@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>屏脉 · 横屏使用引导预览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080e17;color:#edf5ff;font:16px/1.6 system-ui,"PingFang SC",sans-serif;--mint:#54e3be;--line:#29394c;--dim:#a4b5ca;color-scheme:dark}
+button,select,a{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:0 16px;min-height:44px;background:#152234;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button:hover,a:hover,select:hover{border-color:var(--mint)}
+:focus-visible{outline:3px solid #82a9ff;outline-offset:2px}
+nav,header,footer,.row,.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav,footer{max-width:1280px;width:94%;margin:18px auto;font-size:14px;color:var(--dim)}
+nav button{background:none;border-color:transparent}
+nav strong{margin-right:14px;color:white}
+[aria-pressed=true]{background:#153631;color:var(--mint);border-color:#256452}
+select{margin-left:auto}
+main{margin:auto;width:min(94%,1280px);aspect-ratio:16/9;background:radial-gradient(ellipse at 76% 45%,#153447,transparent 49%),#0e1826;border:1px solid #32465b;border-radius:18px;display:flex;flex-direction:column;box-shadow:0 28px 70px #0004}
+header{border-bottom:1px solid var(--line);padding:12px 4%;font-size:14px;color:var(--dim)}
+.brand{font-size:17px;color:white;margin-right:auto}
+img{width:32px}
+.plain{border-color:transparent;background:none;color:#aed0ff;padding:0 8px}
+section{display:grid;grid-template-columns:1fr 1fr;align-items:center;flex:1;padding:4% 6%;gap:6%}
+article,aside{min-width:0}
+h1{font-size:clamp(28px,3vw,44px);line-height:1.28;margin:12px 0 16px;letter-spacing:-.035em;text-wrap:balance;outline:none!important}
+p{color:#b4c5d9;margin:0 0 24px;max-width:29em}
+small{color:var(--mint);font-size:14px;letter-spacing:.06em}
+.primary{background:var(--mint);color:#05241e;font-weight:650;min-height:48px;border:0;padding:0 22px}
+.primary:hover{background:#8cf5d8}
+aside{text-align:center;color:var(--dim);font-size:14px}
+svg{width:100%;display:block}
+.panel{border:1px solid #38516a;border-radius:18px;background:#101d2deb;padding:7%;text-align:left}
+.panel b{display:block;color:white;font-size:1.2em;margin-bottom:12px}
+.panel button,.panel a{margin:6px 4px 0 0}
+ol{margin:0;padding-left:1.6em}
+li{padding:6px 0}li::marker{color:var(--mint)}
+footer{justify-content:space-between;font-size:13px}
+.phone{max-width:1000px;aspect-ratio:2.12;border:7px solid #283749;border-radius:32px;font-size:15px}
+.phone section{padding:2% 5%;gap:4%}
+.phone h1{font-size:30px}
+.phone header{padding:4px 5%}
+.phone aside svg{max-height:300px}
+.phone .panel{padding:5%}
+.mini header:after{content:"•••  │  ◉";background:#080e17;border:1px solid #475568;padding:3px 12px;border-radius:24px}
+.qr{width:min(180px,23vw);margin:auto;border:10px solid white;border-radius:8px;background:white}
+#msg{color:var(--mint);overflow-wrap:anywhere}
+@media(min-width:901px) and (min-height:561px){
+ main:not(.phone){aspect-ratio:auto;min-height:clamp(425px,calc(100dvh - 164px),720px)}
+ main:not(.phone) section{padding-block:2%}
+ main:not(.phone) aside svg{max-height:40vh}
+}
+@media(max-width:900px),(max-height:560px){
+ nav,footer{margin:6px auto;font-size:12px;gap:3px;width:98%}
+ nav strong{display:none}
+ nav button,select{padding:0 7px}
+ main,main.phone{width:100%;border:0;border-radius:0;min-height:min(332px,100vh);font-size:14px}
+ section,.phone section{padding:12px max(4%,env(safe-area-inset-left)) 12px max(4%,env(safe-area-inset-right));gap:4%}
+ header,.phone header{padding:2px 4%;font-size:12px}
+ .brand{font-size:14px}img{width:24px}
+ h1,.phone h1{font-size:24px;margin:5px 0 10px}
+ p{margin-bottom:12px}
+ aside,small{font-size:13px}
+ .panel,.phone .panel{padding:12px}
+ li{padding:3px 0}
+ button,.primary,a{font-size:13px;padding:0 10px;min-height:44px}
+ .row{gap:5px}
+ .phone aside svg,aside svg{max-height:200px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ main,main.phone{aspect-ratio:auto;min-height:100dvh}
+ main section{padding-inline:max(4%,env(safe-area-inset-left),env(safe-area-inset-right))}
+ main header>span{display:none}
+ .phone .panel{padding:10px}
+ .row{gap:4px}
+ .primary{padding-inline:10px}
+}
+@media(max-width:580px) and (orientation:portrait){
+ section,.phone section{grid-template-columns:1fr;gap:16px;padding:24px}
+ main,main.phone{aspect-ratio:auto}
+ header>span{display:none}
+ .qr{width:145px}
+}
+</style>
+<nav aria-label="预览工具"><strong>引导预览</strong>
+<button data-p="win">Windows</button><button data-p="mac">macOS</button>
+<button data-p="android">Android</button><button data-p="mini">微信小程序</button>
+<select aria-label="模拟场景"></select></nav>
+<main></main>
+<footer><span>交互模拟 · 不调用相机或设备，示例配对码无效。下载页链接会打开 GitHub。</span><button data-go="home">重新体验 ↺</button></footer>
+<script>
+const main=document.querySelector('main'), select=document.querySelector('select')
+const url='https://github.com/AriesOxO/GlanceRelay/releases/latest'
+let platform='win',page='home',os='win',client='android',timer,previous=[]
+const btn=(id,title,style='')=>'<button class="'+style+'" data-go="'+id+'">'+title+'</button>'
+const primary=(id,title)=>btn(id,title,'primary')
+const panel=(title,body)=>'<div class="panel"><b>'+title+'</b>'+body+'</div>'
+const steps=(...items)=>'<ol>'+items.map(t=>'<li>'+t+'</li>').join('')+'</ol>'
+const chart=`<svg viewBox="0 0 470 310" role="img" aria-label="电脑将性能数据同步到横屏手机">
+<defs><linearGradient id="case" x2="1" y2="1"><stop stop-color="#45647e"/><stop offset="1" stop-color="#162334"/></linearGradient>
+<g id="data">${['#54e3be','#82a9ff','#d2b2ff'].map((c,i)=>`<g transform="translate(${i*105} 0)" fill="${c}">
+<rect width="96" height="112" rx="8" fill="#182b3e"/><text x="10" y="22" font-size="12">${['CPU','GPU','RAM'][i]}</text>
+<text x="10" y="54" font-size="26">${[26,48,62][i]}%</text>
+<path d="M7 93l9 -5 8 3 8 -${10+i*5} 8 5 9 -12 7 14 7 -${18-i*6} 9 7 9 -6 7 1" fill="none" stroke="${c}" stroke-width="2.5"/></g>`).join('')}</g></defs>
+<ellipse cx="239" cy="273" rx="215" ry="18" fill="#07101a" opacity=".55"/>
+<path d="M155 203h62l8 46h28v9H119v-9h28Z" fill="url(#case)"/>
+<rect x="6" y="25" width="360" height="203" rx="15" fill="url(#case)" stroke="#7692aa"/>
+<rect x="13" y="32" width="346" height="188" rx="10" fill="#09121e"/>
+<circle cx="37" cy="56" r="4" fill="#54e3be"/><text x="50" y="61" fill="#dceafe" font-size="14">GlanceRelay</text>
+<use href="#data" x="33" y="79"/>
+<rect x="206" y="157" width="258" height="125" rx="20" fill="#060c14" stroke="#7791a7" stroke-width="3"/>
+<use href="#data" transform="translate(226 178) scale(.71)"/>
+<path d="M388 110q28 0 28 29m-28 -16q15 0 15 16" stroke="#54e3be" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="389" cy="138" r="3" fill="#54e3be"/>
+</svg>`
+function render(){
+  clearTimeout(timer)
+  const desk=['win','mac'].includes(platform), mini=platform==='mini'
+  const mac=desk?platform==='mac':os==='mac'
+  const where=mac?'Mac 菜单栏':'Windows 系统托盘'
+  const phone=client==='android'?'Android 客户端':'微信小程序'
+  const scenes=desk?{home:'首次启动',qr:'扫码配对',request:'收到申请',error:'服务异常'}:
+    {home:'首次启动',install:'未安装电脑端',error:'未发现电脑',permission:'权限受限',wait:'等待确认'}
+  Object.assign(scenes,{offline:'已配对 · 断线',done:'连接成功',dash:'监控面板'})
+  select.innerHTML='<option disabled value="">模拟场景</option>'+Object.entries(scenes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
+  select.value=scenes[page]?page:''
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===platform))
+  main.className=desk?'':mini?'phone mini':'phone'
+  const scan=btn('scan','扫码连接'), retry=primary('search','重新查找')
+  const copy=btn('copy','复制下载地址')+'<div id="msg" role="status"></div>'
+  const links=copy+(mini?'':'<a href="'+url+'" target="_blank" rel="noopener">打开下载页 ↗</a>')
+  const check=steps('确认电脑已打开屏脉。','手机和电脑接入同一局域网，电脑可用网线。','检查本地网络权限和电脑防火墙。')
+  const code='<svg class="qr" viewBox="0 0 29 29" shape-rendering="crispEdges">'+Array.from({length:841},(_,i)=>{
+    const x=i%29,y=Math.floor(i/29),u=x>20?28-x:x,v=y>20?28-y:y
+    return (u<8&&v<8&&(x<8||y<8)?[0,2,3].includes(Math.min(u,v,6-u,6-v)):Math.sin(i*i+13)>0)?'<rect x="'+x+'" y="'+y+'" width="1" height="1"/>':''
+  }).join('')+'</svg><div>配对码示意 · 仅供预览</div>'
+  function show(label,title,body,actions,visual=chart){
+    main.innerHTML='<header><b class="brand"><img src="../../web/icon.svg" alt="">屏脉 GlanceRelay</b><span>'+label+'</span>'+
+      (previous.length?btn('back','‹ 返回','plain'):'')+btn(page==='help'?'home':'help',page==='help'?'首页':'使用帮助','plain')+'</header>'+
+      '<section><article><small>'+({win:'Windows',mac:'macOS',mini:'微信小程序',android:'Android'})[platform]+'　/　'+label+'</small><h1 tabindex="-1">'+title+'</h1><p>'+body+'</p><div class="row">'+actions+'</div></article><aside>'+visual+'</aside></section>'
+  main.querySelector('h1').focus({preventScroll:true})
+  if(matchMedia('(orientation:landscape) and (max-height:540px)').matches)main.scrollIntoView()
+  }
+  switch(page){
+    case 'home':
+      if(desk) show('服务运行中','把手机变成电脑仪表盘','这台电脑已准备好。让手机和电脑接入同一局域网，打开手机上的屏脉，就能查看实时性能。',primary('qr','连接手机 →')+btn('get','手机还没装？')+btn('dash','先看本机监控','plain'))
+      else show('首次使用','连接你的电脑','屏脉需要电脑端采集性能数据。先在 Windows 或 Mac 上安装并打开屏脉，再用'+(mini?'小程序':'手机')+'连接。',primary('install','如何安装电脑端？')+btn('search','已打开，查找电脑')+scan)
+      break
+    case 'get':
+      show('准备手机','在手机上打开屏脉','Android 8.0 及以上可安装通用 APK。微信小程序尚未上架，已有候选版的用户可直接配对。',primary('qr','手机已准备好')+links,panel('Android 安装步骤',steps('用手机打开下载地址。','在 Assets 中选择 android-universal.apk。','安装并打开屏脉，选择扫码连接。')))
+      break
+    case 'install':
+      show('准备电脑','在电脑上下载屏脉','复制链接，在电脑上打开。请选择电脑使用的系统。',links+btn('start','已安装，查看启动方式','plain'),panel('选择电脑系统',btn('windows','Windows',mac?'':'primary')+btn('apple','macOS',mac?'primary':'')+steps('在下载页展开 Assets。',mac?'在「关于本机」查看芯片。Apple 芯片选 arm64.pkg，Intel 选 x64.pkg。':'选择 windows-x64.exe 完整安装包。','双击安装包，按提示完成安装。')))
+      break
+    case 'start':
+      show('启动电脑端','打开屏脉并保持运行',mac?'在「应用程序」打开屏脉，允许本地网络访问。':'从开始菜单打开屏脉，允许它在受信任的专用网络中通信。',primary('search','已打开，查找电脑')+scan,panel(where,steps('找到屏脉图标。','手机和电脑接入同一局域网。','如需扫码，选择「'+(mac?'配对 Android 手机':'配对手机')+'」。')))
+      break
+    case 'qr':
+      show('连接手机','用'+phone+'扫码','打开屏脉，点「扫码连接」，对准右侧配对码。也可以查找「书房电脑」并发送申请。',btn('androidClient','Android',client==='android'?'primary':'')+btn('wechat','微信小程序',client==='mini'?'primary':'')+btn('done','模拟扫码成功','plain')+btn('request','模拟收到申请','plain'),code)
+      break
+    case 'request':
+      show('配对申请',phone+' 请求连接','如果你刚刚在手机上选择了「书房电脑」，请允许这次连接。',primary('done','允许连接')+btn('reject','拒绝'))
+      break
+    case 'reject':show('已拒绝','未建立连接','手机可以重新发起申请。',primary('qr','返回配对'));break
+    case 'search':
+      show('正在查找','查找附近的电脑…','请保持电脑端运行。',btn('error','没有找到？')+scan)
+      timer=setTimeout(()=>go('found',true),1700);break
+    case 'found':show('发现 1 台电脑','书房电脑','局域网 · 确认这是你的电脑后发送申请，再到电脑上同意。',primary('wait','申请连接')+btn('error','没有我的电脑'));break
+    case 'wait':show('已发送申请','请在电脑上允许连接','在「书房电脑」确认配对申请。若没有看到弹窗，请从托盘或菜单栏打开屏脉。',primary('done','模拟电脑已允许')+btn('error','没有收到请求')+btn('home','取消','plain'));break
+    case 'scan':show('扫码配对','对准电脑上的配对码','Windows 右键托盘图标选择「配对手机」，Mac 从菜单栏选择「配对 Android 手机」。',primary('done','模拟扫码成功')+btn('permission','无法扫码')+btn('install','安装电脑端','plain'),panel('取景框示意','<div style="margin:auto;width:65%;aspect-ratio:1.6;border:2px dashed #54e3be;border-radius:12px"></div>'));break
+    case 'permission':show('权限帮助','无法使用相机',mini?'在微信小程序设置和系统设置中检查相机权限。也可以直接查找电脑。':'在系统设置的「应用 → 屏脉 → 权限」允许使用相机，或直接查找电脑。',primary('search','改用局域网查找')+btn('scan','重新扫码'));break
+    case 'error':
+      if(desk)show('服务异常','电脑端未就绪','从'+where+'退出屏脉，再重新打开。若仍无法启动，请查看启动日志。',primary('home','模拟重启成功')+btn('help','查看帮助'))
+      else show('连接排查','暂未发现电脑','电脑可能还没安装屏脉、程序已退出，或两台设备不在同一网络。',primary('install','安装电脑端')+retry+scan,panel('已安装？依次检查',check))
+      break
+    case 'offline':show('连接已断开','等待重新连接','已保留配对记录。检查网络和电脑端状态，恢复后无需重新配对。',primary('dash','模拟重连')+btn('help','连接帮助'),panel('检查连接',check));break
+    case 'done':show('配对完成',desk?'手机已连接':'已连接书房电脑',desk?'屏脉会留在'+where+'，手机可以实时查看这台电脑的数据。':'下次打开会自动尝试连接。你可以随时从设置重新查看使用引导。',primary('dash','查看监控 →'));break
+    case 'dash':show('系统监控','书房电脑','CPU 26%　GPU 48%　内存 62% · 示例数据',btn('help','设置 · 使用引导')+btn('offline','模拟断线'));break
+    case 'help':show('使用帮助',desk?'如何连接手机？':'如何连接电脑？',desk?'在'+where+'找到屏脉，打开配对窗口。手机可扫码，或发起申请后在电脑上确认。':mini?'优先使用局域网或扫码。也可在连接设置中粘贴配对信息或使用 BLE，小程序不支持 USB。':'首次连接可查找电脑或扫码。配对后可在连接设置中指定地址，或选择蓝牙、USB 数据线直连。',desk?primary('qr','显示配对码')+btn('get','获取手机端'):primary('search','查找电脑')+btn('install','安装电脑端')+scan,panel('连接前检查',check))
+  }
+}
+function go(id,replace=false){
+  if(id==='back') page=previous.pop()||'home'
+  else if(['windows','apple','wechat','androidClient'].includes(id)){
+    if(page==='install') os=id==='apple'?'mac':'win'
+    else client=id==='wechat'?'mini':'android'
+  }else{
+    if(['home','dash','done','reject'].includes(id))previous=[]
+    else if(!replace)previous.push(page)
+    page=id
+  }
+  render()
+}
+document.onclick=async e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.dataset.p){platform=b.dataset.p;go('home');return}
+  if(b.dataset.go==='copy'){
+    const msg=document.querySelector('#msg')
+    try{await navigator.clipboard.writeText(url);msg.textContent='已复制下载地址'}
+    catch{msg.textContent='请手动复制 '+url}
+    return
+  }
+  go(b.dataset.go)
+}
+select.onchange=()=>{previous=[];go(select.value,true)}
+render()
+</script>
+</html>

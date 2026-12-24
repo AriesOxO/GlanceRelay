@@ -338,7 +338,7 @@
     document.querySelector('.settings-tabs .active').focus();
     renderAbout();
   }
-  function back() { if (window.PulsePairingUI && window.PulsePairingUI.back()) return true; if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; syncFrameRequest(); byId('settings').classList.add('hidden');
+  function back() { if (byId('guide').open) { byId('guide').close(); return true; } if (window.PulsePairingUI && window.PulsePairingUI.back()) return true; if (byId('update-dialog').open) { byId('update-dialog').close(); return true; } if (window.PulseProtection && window.PulseProtection.dismiss()) return true; if (activeSelect) { closePicker(); return true; } if (showSettings) { showSettings = false; syncFrameRequest(); byId('settings').classList.add('hidden');
     if (opener) opener.focus();
     return true; }
     if (gameMode) return game.back();
@@ -363,7 +363,7 @@
     byId('discover-button').disabled = false;
     const parent = byId('discovered-list'); parent.textContent = '';
     if (showSettings && !byId('tab-connection').classList.contains('hidden')) document.querySelector('.settings-body').scrollTop = 0;
-    if (!devices.length) { empty(parent, '未发现电脑。请确认采集端已启动、防火墙允许局域网访问；也可以直接扫码。'); return; }
+    if (!devices.length) { empty(parent, '未发现电脑。检查电脑端是否运行、两端是否在同一局域网。还没安装？点上方「使用引导」。'); return; }
     devices.forEach(device => { const button = document.createElement('button'); button.textContent = device.name + ' · ' + device.host + (device.bluetoothAvailable ? ' · 蓝牙可用' : '') + ' · 连接'; button.addEventListener('click', () => {
       if(native && configuration && configuration.serverId===device.serverId && currentState!=='error') { byId('host-input').value=device.host;byId('mode-input').value='wifi';saveConnection();back();return; }
       if (native && window.PulsePairingUI && window.PulsePairingUI.request(Object.assign({}, device, { transport: 'wifi' }))) return;
@@ -511,7 +511,78 @@
       if (e.target.classList && e.target.classList.contains('card-front')) requestAnimationFrame(placeCutout);
     },true);
   }
+  function showGuide(mac = false, download = false) {
+    const dialog = byId('guide');
+    const desktop = !!localPairingText;
+    text('guide-link', '复制下载链接');
+    const place = configuration && configuration.os === 'macos' ? 'Mac 菜单栏' : 'Windows 系统托盘';
+    const action = (id, label, run) => {
+      text(id, label);
+      byId(id).onclick = run;
+    };
+    const connect = () => {
+      dialog.close();
+      selectTab('connection');
+      openSettings();
+      if (native && !configuration) byId('discover-button').click();
+    };
+    byId('guide-os').classList.toggle('hidden', desktop);
+    byId('guide-link').classList.toggle('hidden', desktop && !download);
+    byId('guide-url').classList.add('hidden');
+    if (desktop) {
+      text('guide-title', download ? '在手机上打开屏脉' : '把手机变成电脑仪表盘');
+      text('guide-copy', download ? '将下载链接发到 Android 手机上，在 Assets 中选择 android-universal.apk，安装后打开。' :
+        '这台电脑已准备好。让手机和电脑接入同一局域网，打开 Android 客户端或微信小程序候选版。');
+      text('guide-sub', '用手机连接这台电脑');
+      text('guide-detail', '用屏脉扫描电脑配对码，或在手机上查找电脑并发送申请，在电脑上核对后允许。以后可从' + place + '再次打开配对窗口。');
+      action('guide-next', '连接手机', connect);
+      text('guide-close', showSettings ? '返回设置' : '先看本机监控');
+      action('guide-more', download ? '返回' : '手机还没装？', () => showGuide(false, !download));
+    } else {
+      text('guide-title', '在电脑上下载屏脉');
+      text('guide-copy', '复制链接，在电脑上打开。请选择电脑使用的系统。');
+      byId('guide-win').setAttribute('aria-pressed', String(!mac));
+      byId('guide-mac').setAttribute('aria-pressed', String(mac));
+      byId('guide-win').onclick = () => showGuide(false);
+      byId('guide-mac').onclick = () => showGuide(true);
+      text('guide-sub', '打开下载页中的 Assets');
+      text('guide-detail', mac ? '在「关于本机」查看芯片。Apple 芯片选 arm64.pkg，Intel 选 x64.pkg。安装后从「应用程序」打开屏脉，确认菜单栏出现图标。' :
+        '选择 windows-x64.exe，安装后从开始菜单打开屏脉。确认系统托盘出现图标，允许屏脉访问可信局域网。');
+      action('guide-next', native ? configuration ? '连接设置' : '已打开，查找电脑' : '重新加载', native ? connect : () => location.reload());
+      action('guide-more', native ? '扫码连接' : '返回', () => { dialog.close(); if (native) Android.scanQr(); });
+    }
+    if (!dialog.open) dialog.showModal();
+  }
+
   async function boot() {
+    const guide = byId('guide');
+    byId('guide-close').onclick = () => guide.close();
+    byId('settings-guide').onclick = byId('welcome-guide').onclick = () => showGuide();
+    byId('guide-link').onclick = async () => {
+      const field = byId('guide-url');
+      field.value = 'https://github.com/AriesOxO/GlanceRelay/releases/latest';
+      try {
+        await navigator.clipboard.writeText(field.value);
+        resumeDiscovery = native && !configuration && guide.open;
+        text('guide-link', '已复制下载链接');
+      } catch (_) {
+        field.classList.remove('hidden');
+        field.select();
+        text('guide-link', '请手动复制下方链接');
+      }
+    };
+    let resumeDiscovery = false;
+    guide.onclose = () => {
+      resumeDiscovery = false;
+      text('guide-link', '复制下载链接');
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && resumeDiscovery && guide.open && !configuration) {
+        resumeDiscovery = false;
+        byId('guide-next').click();
+      }
+    });
+
     prepareControls();
     if (native) {
       document.body.classList.add('mobile');
@@ -539,6 +610,7 @@
       const labels = ['连接电脑','卡片布局','外观主题','屏幕保护','关于屏脉'];
       document.querySelectorAll('.settings-tabs button').forEach((el,i) => { el.querySelector('.nav-label').textContent = labels[i]; });
     }
+    const firstDesktopVisit = !native && !pref('browser-config', '');
     const showAbout = location.hash === '#about';
     const showPairing = location.hash === '#connect';
     window.Pulse = { refreshChoices, onState, onConfiguration, onSample, onDiscovery, onBluetoothDiscovery, onPairingRequest: value => window.PulsePairingUI && window.PulsePairingUI.onRequest(value), onPermissionMessage: value => notify(value.message, true), openSettings, back, notify, redraw: () => cutout ? placeCutout() : charts(), getSnapshot: () => latest };
@@ -566,6 +638,7 @@
     byId('scan-button').addEventListener('click', () => { if (native) window.Android.scanQr(); else { byId('pairing-input').focus(); notify('请使用安卓应用扫码'); } });
     byId('reconnect-button').addEventListener('click', () => { if (!configuration) return notify('请先配对电脑'); native ? window.Android.reconnect() : connectBrowser(); notify('正在重新连接'); });
     byId('disconnect-button').addEventListener('click', () => { if (native) window.Android.disconnect(); else { browserGeneration++; if (abort) abort.abort(); onState({ state: 'offline', message: '已断开连接' }); } });
+    if (native) byId('welcome-pair').addEventListener('click', () => byId('discover-button').click());
     byId('discover-button').addEventListener('click', () => { if (native) { byId('discover-button').disabled = true; text('discovered-list', '正在查找同一局域网中的电脑…'); window.Android.discover(); } else setMessage('请在手机应用中发现局域网电脑。'); });
     byId('bluetooth-discover-button').addEventListener('click', () => { if (native && window.Android.discoverBluetooth) { byId('bluetooth-discover-button').disabled = true; text('bluetooth-devices', '正在扫描附近蓝牙设备…'); window.Android.discoverBluetooth(); } });
     byId('copy-pairing').addEventListener('click', async () => { const pairing = localPairingText; try { await navigator.clipboard.writeText(pairing); notify('配对信息已复制，请只发送到自己的手机。'); } catch (_) { byId('connection-details').classList.remove('hidden'); byId('connection-details').open = true; byId('pairing-input').parentElement.classList.remove('hidden'); byId('pairing-input').value = pairing; byId('pairing-input').select(); setMessage('请复制已选中的完整配对信息。'); } });
@@ -659,6 +732,7 @@
       }
     });
     if (window.PulsePairingUI) window.PulsePairingUI.init({ native, getConfiguration: () => configuration, getLocalToken: () => localConfigToken, getState: () => currentState, selectTab, openSettings });
+    if (firstDesktopVisit && localPairingText && configuration && !showAbout && !showPairing && !showSettings) showGuide();
     if (showAbout) { selectTab('about'); openSettings(); }
     if (showPairing && !native) { selectTab('connection'); openSettings(); }
     setupReleaseChecks();
@@ -668,7 +742,7 @@
     updateClock();
     setInterval(updateClock, 1000);
     window.addEventListener('resize', () => { if (!cutout) charts(); });
-    document.addEventListener('keydown', event => { if (byId('update-dialog').open) return; if (event.key === 'Escape') back();
+    document.addEventListener('keydown', event => { if (guide.open || byId('update-dialog').open) return; if (event.key === 'Escape') back();
       if (!showSettings || event.key !== 'Tab') return;
       const controls = Array.from(byId(activeSelect ? 'picker' : 'settings').querySelectorAll('button, input, select, textarea'))
         .filter(el => !el.disabled && el.offsetWidth);

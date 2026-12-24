@@ -14,6 +14,7 @@ const viewKey = 'glancerelay-view';
 const pairingKey = 'glancerelay-pairing-v2'; const settingsKey = 'glancerelay-settings';
 Page({
   data: Object.assign({ state: 'offline', message: '请先配对电脑', name: '我的电脑', host: '', hasPairing: false, showSettings: false,
+    guideMac: false, downloadUrl: 'https://github.com/AriesOxO/GlanceRelay/releases/latest',
     version: require('../../lib/version'), gameMode: false, game: {}, dimOptions: protection.dimOptions, restOptions: protection.restOptions,
     settings: D.settings(), settingsTab: 'connection', showPairingInput: false, pairingInput: '', flipped: {}, showPrivacy: false, rest: false, dim: false, shift: '0px,0px',
     scanning: false, discoveredDevices: [], discoveryMessage: '', showPairingRequest: false, pairingRequestState: '', pairingRequestMessage: '', pairingRequestCode: '',
@@ -51,6 +52,8 @@ Page({
     this.foreground = true; this.updateLayout(); this.wake();
     if (!this.bluetoothAttempted) this.requestBluetoothAuthorization(); else this.refreshBluetoothPermission();
     this.connection.show(); this.applyScreen();
+    if (this.resumeDiscovery && this.data.showSettings && this.data.settingsTab === 'guide' && !this.pairing) this.discoverWifi();
+    this.resumeDiscovery = false;
     clearInterval(this.ticker); this.tick(); this.ticker = setInterval(() => this.tick(), 1000);
   },
   onReady() { this.pageReady = true; this.updateLayout(); this.setData({}, () => { this.applyScreen(); this.drawCharts(); }); },
@@ -113,9 +116,22 @@ Page({
   },
   previewRest() { this.previewing = true; this.tick(); },
   wake() { this.previewing = false; this.lastTouch = Date.now(); this.setData({ rest: false, dim: false }); this.syncGame(); },
+  openGuide() {
+    this.wake();
+    this.setData({ showSettings: true, settingsTab: 'guide' });
+    this.syncGame();
+  },
+  selectGuideSystem(event) { this.setData({ guideMac: event.currentTarget.dataset.os === 'mac' }); },
+  copyDownload() {
+    wx.setClipboardData({
+      data: this.data.downloadUrl,
+      success: () => { this.resumeDiscovery = true; },
+      fail: () => this.toast('复制失败，请长按下载地址复制')
+    });
+  },
   openSettings() { this.wake(); this.setData({ showSettings: true }); this.syncGame(); },
-  closeSettings() { this.wake(); this.setData({ showSettings: false, pairingInput: '', showPairingInput: false }, () => this.drawCharts()); this.syncGame(); },
-  selectSettingsTab(event) { this.wake(); this.setData({ settingsTab: event.currentTarget.dataset.tab }); },
+  closeSettings() { this.resumeDiscovery = false; this.wake(); this.setData({ showSettings: false, pairingInput: '', showPairingInput: false }, () => this.drawCharts()); this.syncGame(); },
+  selectSettingsTab(event) { this.resumeDiscovery = false; this.wake(); this.setData({ settingsTab: event.currentTarget.dataset.tab }); },
   openPairingInput() { this.wake(); this.setData({ showSettings: true, settingsTab: 'connection', showPairingInput: true }); },
   togglePairingInput() { this.wake(); this.setData({ showPairingInput: !this.data.showPairingInput, pairingInput: '' }); },
   toggleConnection() { if (['connected', 'connecting', 'reconnecting'].includes(this.data.state)) this.disconnect(); else this.reconnect(); },

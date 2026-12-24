@@ -114,11 +114,35 @@
     </div>
   </div>
   <div id="welcome" class="welcome-overlay">
-    <div class="welcome-card"><div class="welcome-icon">∿</div><span class="eyebrow">把手机变成电脑的仪表盘</span><h2>连接你的电脑</h2><p>发现附近电脑并申请连接，在电脑端同意后查看实时性能。也可以扫码快速配对。</p><div class="welcome-actions"><button id="quick-scan" class="solid-button hidden">扫码连接</button><button id="welcome-pair" class="solid-button">连接我的电脑</button></div><small>请先在电脑上启动屏脉</small></div>
+    <div class="intro-grid">
+      <div><img src="icon.svg" width="44" alt=""><h2>连接你的电脑</h2>
+        <p>先在 Windows 或 Mac 上安装并打开屏脉，手机才能显示电脑的实时性能。</p>
+        <button id="welcome-guide" class="solid-button">如何安装电脑端？</button>
+      </div>
+      <div class="intro-box"><h3>电脑端已打开？</h3><p>让手机和电脑接入同一局域网，电脑也可以用网线。</p>
+        <button id="welcome-pair" class="outline-button">连接我的电脑</button>
+        <button id="quick-scan" class="outline-button hidden">扫码连接</button>
+      </div>
+    </div>
   </div>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="settings-header"><strong>屏脉 · 使用引导</strong><button class="outline-button" id="guide-close">关闭</button></div>
+    <div class="intro-grid">
+      <div><h2 id="guide-title"></h2><p id="guide-copy"></p>
+        <button id="guide-next" class="solid-button"></button>
+        <button id="guide-more" class="outline-button"></button>
+      </div>
+      <div class="intro-box">
+        <div id="guide-os"><button class="outline-button" id="guide-win">Windows</button><button class="outline-button" id="guide-mac">macOS</button></div>
+        <h3 id="guide-sub"></h3><p id="guide-detail"></p>
+        <button id="guide-link" class="outline-button">复制下载链接</button>
+        <input id="guide-url" class="hidden" readonly aria-label="下载链接">
+      </div>
+    </div>
+  </dialog>
   <div id="settings" class="modal-overlay hidden">
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="settings-header"><div><h2 id="settings-title">设置</h2><span class="settings-subtitle">调整连接与仪表盘</span></div><button id="close-settings" class="outline-button" aria-label="关闭设置">完成</button></div>
+      <div class="settings-header"><div><h2 id="settings-title">设置</h2><span class="settings-subtitle">调整连接与仪表盘</span></div><div><button id="settings-guide" class="text-button">使用引导</button><button id="close-settings" class="outline-button" aria-label="关闭设置">完成</button></div></div>
       <nav class="settings-tabs" aria-label="设置分类"><button data-tab="connection" class="active"><span class="nav-label">连接</span></button><button data-tab="cards"><span class="nav-label">卡片</span></button><button data-tab="appearance"><span class="nav-label">主题</span></button><button data-tab="protection"><span class="nav-label">护屏</span></button><button data-tab="about"><span class="nav-label">关于</span></button></nav>
       <div class="settings-body">
         <div id="tab-connection" class="tab-content">

@@ -6,8 +6,15 @@
     </view>
     <view class="status-line"><text class="status {{state}}">{{message}}</text><text class="updated">{{updated}}</text></view>
     <view wx:if="{{!hasPairing}}" class="welcome">
-      <text class="welcome-title">让手机成为电脑仪表盘</text><text class="welcome-copy">电脑启动屏脉后，发现附近电脑并申请连接，在电脑端同意即可。也可以扫码快速配对。</text>
-      <view class="welcome-actions"><button class="primary" bindtap="discoverWifi">发现附近电脑</button><button class="outline" bindtap="scan">扫描电脑配对二维码</button></view><button class="text-button" bindtap="openPairingInput">粘贴配对信息</button>
+      <view><text class="welcome-title">让手机成为电脑仪表盘</text>
+        <text class="welcome-copy">先在 Windows 或 Mac 上安装并打开屏脉，小程序才能显示电脑的实时性能。</text>
+        <button class="primary" bindtap="openGuide">如何安装电脑端？</button>
+      </view>
+      <view><text class="section-title">电脑端已打开？</text>
+        <text class="welcome-copy">让手机和电脑接入同一局域网。</text>
+        <view class="welcome-actions"><button class="outline" bindtap="discoverWifi">发现附近电脑</button><button class="outline" bindtap="scan">扫码连接</button></view>
+        <button class="text-button" bindtap="openPairingInput">粘贴配对信息</button>
+      </view>
     </view>
     <view wx:if="{{hasPairing && gameMode}}" class="game-panel">
       <view class="game-summary">
@@ -81,9 +88,24 @@
         <button class="settings-nav-item {{settingsTab === 'connection' ? 'selected' : ''}}" data-tab="connection" bindtap="selectSettingsTab"><text class="nav-label">连接电脑</text></button>
         <button class="settings-nav-item {{settingsTab === 'display' ? 'selected' : ''}}" data-tab="display" bindtap="selectSettingsTab"><text class="nav-label">显示偏好</text></button>
         <button class="settings-nav-item {{settingsTab === 'privacy' ? 'selected' : ''}}" data-tab="privacy" bindtap="selectSettingsTab"><text class="nav-label">关于与隐私</text></button>
+        <button class="settings-nav-item {{settingsTab === 'guide' ? 'selected' : ''}}" data-tab="guide" bindtap="selectSettingsTab"><text class="nav-label">使用引导</text></button>
         <text class="settings-brand">屏脉 / GLANCERELAY</text>
       </view>
       <scroll-view scroll-y class="settings-content">
+        <view wx:if="{{settingsTab === 'guide'}}" class="settings-section install-guide">
+          <text class="section-title">在电脑上下载屏脉</text>
+          <text class="help">复制链接，在电脑上打开。请选择电脑使用的系统。</text>
+          <button class="primary" bindtap="copyDownload">复制下载链接</button>
+          <text class="help" user-select="true">{{downloadUrl}}</text>
+          <view class="guide-systems">
+            <button class="{{guideMac ? 'outline' : 'primary'}}" data-os="win" bindtap="selectGuideSystem">Windows</button>
+            <button class="{{guideMac ? 'primary' : 'outline'}}" data-os="mac" bindtap="selectGuideSystem">macOS</button>
+          </view>
+          <text class="help" wx:if="{{guideMac}}">在「关于本机」查看芯片。下载页 Assets 中，Apple 芯片选 arm64.pkg，Intel 选 x64.pkg。安装后从「应用程序」打开屏脉，确认菜单栏出现图标。</text>
+          <text class="help" wx:else>在下载页 Assets 中选择 windows-x64.exe，安装后从开始菜单打开屏脉，确认系统托盘出现图标。</text>
+          <text class="help">手机与电脑接入同一局域网，允许本地网络访问。选择电脑发送申请，在电脑上确认。也可以扫描电脑上的配对码。</text>
+          <view class="guide-systems"><button class="primary" bindtap="discoverWifi">查找电脑</button><button class="outline" bindtap="scan">扫码连接</button></view>
+        </view>
         <view wx:if="{{settingsTab === 'connection'}}" class="settings-section connection-pane">
           <view class="connection-summary">
             <view class="computer-icon"><view class="computer-display"></view></view>

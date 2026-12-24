@@ -156,3 +156,12 @@
 .screen .idle-options label{padding:5px 2px;font-size:11px}
 .screen .rest{z-index:100}
 @media(max-width:680px){.header-actions .clock{display:none}.game-device{padding:4px 6px}.game-stats{padding:4px 8px}.game-stat{font-size:10px}}
+
+.screen .welcome{width:100%;max-width:960px;flex-direction:row;align-items:center;padding:0 var(--safe-right) 0 var(--safe-left);overflow:auto}
+.welcome>view{width:50%;padding:0 10px;box-sizing:border-box;margin:auto 0}
+.welcome>view+view{border-left:1px solid var(--border)}
+.screen .welcome-copy{margin:6px 0 10px;line-height:1.5}
+.screen .welcome button,.install-guide button{min-height:44px;padding:6px 10px;font-size:13px}
+.install-guide .help{display:block;margin:8px 0;overflow-wrap:anywhere;word-break:break-all}
+.guide-systems{display:flex;gap:10px;flex-wrap:wrap}
+.screen .settings-nav{overflow-y:auto}
