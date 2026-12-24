@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.tools/browsers');
 const { chromium } = require('playwright');
-const { createPreviewHtml } = require('./miniprogram-ui.cjs');
+const { createPreviewHtml, dismissFirstGuide } = require('./miniprogram-ui.cjs');
 const root = path.resolve(__dirname, '..');
 const sizes = [[667,375],[800,360],[844,390],[852,393],[873,393],[874,402],[915,412],[932,430],[956,440],[960,432],[720,320],[568,280]];
 const topics = { desktop: ['protection','cards','appearance'], android: ['protection','cards','appearance'], mini: ['display','connection'] };
@@ -54,9 +54,15 @@ async function main() {
     async function scenario(platform, width, height, dpr = 1, font = 1, side = null) {
       const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr}); const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.setContent(sources[platform]);
-      if (platform === 'mini') await page.getByRole('button', {name:'设置',exact:true}).click();
-      await page.locator(platform === 'mini' ? '.settings-panel' : '.settings-tabs').waitFor();
+      async function loadSettings() {
+        await page.setContent(sources[platform]);
+        if (platform === 'mini') {
+          await dismissFirstGuide(page);
+          await page.getByRole('button', { name: '设置', exact: true }).click();
+        }
+        await page.locator(platform === 'mini' ? '.settings-panel' : '.settings-tabs').waitFor();
+      }
+      await loadSettings();
       if (side) {
         await page.evaluate(({platform,side,width,height,dpr}) => {
           const left = side === 'left' ? 62 : 0, right = side === 'right' ? 62 : 0;
@@ -65,7 +71,9 @@ async function main() {
         }, {platform,side,width,height,dpr});
         await page.waitForFunction(({platform,side}) => parseFloat(getComputedStyle(platform === 'mini' ? document.querySelector('.screen') : document.documentElement).getPropertyValue((platform === 'mini' ? '--safe-' : '--edge-') + side)) >= 62, {platform,side});
       }
-      for (const topic of topics[platform]) {
+      for (const [index, topic] of topics[platform].entries()) {
+        // 每个主题从原始字号开始，避免重复放大。
+        if (index > 0 && font !== 1) await loadSettings();
         await selectTopic(page, topic);
         if (font !== 1) await page.evaluate(factor => {
           const nodes = Array.from(document.querySelectorAll('.settings-panel *')).map(node => ({node,font:parseFloat(getComputedStyle(node).fontSize)}));
@@ -85,11 +93,6 @@ async function main() {
         if (side) check(state.panel.left >= (side === 'left' ? 62 : 0) && state.panel.right <= width - (side === 'right' ? 62 : 0) && state.panel.bottom <= height - 20, label + ' 弹层避让系统安全区');
         results.push({platform,width,height,dpr,font,side,topic,...state});
         if (width === 844 && font === 1 && dpr === 1 && !side) await page.screenshot({path:path.join(root, 'artifacts/controls-' + platform + '-' + topic + '.png')});
-        if (font !== 1) {
-          await page.setContent(sources[platform]);
-          if (platform === 'mini') await page.getByRole('button', {name:'设置',exact:true}).click();
-          await page.locator(platform === 'mini' ? '.settings-panel' : '.settings-tabs').waitFor();
-        }
       }
       check(!errors.length, platform + ' 页面脚本无异常：' + errors.join('；'));
       await page.close();
@@ -106,4 +109,4 @@ async function main() {
     console.log('各端控件布局检查通过：' + passed + ' 项，' + results.length + ' 个场景。');
   } finally { await browser.close(); }
 }
-main().catch(error => { console.error('各端控件布局检查失败：' + error.message); process.exitCode = 1; });
+main().catch(error => { console.error('各端控件布局检查失败：' + error.stack); process.exitCode = 1; });

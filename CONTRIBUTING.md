@@ -8,13 +8,17 @@
 
 仅开发 Mac 服务端时，阅读 [macOS 构建指南](docs/development/macOS-构建与运行.md)，运行 `./scripts/Build-Mac.sh` 生成双架构 `.pkg`，安装后可执行 `python3 tests/macos-package.test.py --installed` 核对安装收据。退出服务后执行 `npm run test:mac`。浏览器验收使用 `npm run test:mac:browser`。说明验证的 CPU 架构；跨架构构建不能替代 Intel 实机测试。
 
-网页基础检查只需 Node.js。浏览器验收请使用 Node.js 22.4 以上版本，先启动电脑端，再执行以下命令。
+网页基础检查运行 `npm test`。调整首次引导、权限弹窗、设置入口或布局后，以及打发布标签前，请使用 Node.js 22.4 以上版本运行完整前端验证。它会重建小程序候选目录，执行数据、一致性、小程序单元检查和 GitHub Actions 共用的界面回归，无需启动电脑端。
 
 ```powershell
 npm ci
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) '.tools/browsers'
-npx playwright install chromium webkit
-npm run test:browser
+npx playwright install chromium
+npm run test:frontend
 ```
+
+在 macOS 或 Linux 下用 `export PLAYWRIGHT_BROWSERS_PATH="$PWD/.tools/browsers"` 设置浏览器目录。检查 `git diff -- miniprogram`，确保生成文件与源码同步。新增独立前端回归脚本时，在 `scripts/Verify-Frontend.cjs` 登记。修改首次引导时，同步检查新页面首次进入、关闭引导后打开设置和缩放字号后重新加载的流程。
+
+需要验证 Windows 采集服务时，先启动电脑端，再运行 `npm run test:browser`。
 
 实机测试使用已配对的调试版和 ADB，会操作设置、相机及连接。请使用测试设备。多台设备连接时通过环境变量 `ANDROID_SERIAL` 指定目标。截图和验证结果保存在本地 artifacts 目录。

@@ -10,6 +10,8 @@
   "scripts": {
     "test": "node tests/core.test.cjs && npm run test:parity",
     "test:parity": "npm run build:mini && node tests/parity.test.cjs",
+    "test:frontend": "npm test && npm run test:mini -- --unit-only && npm run test:frontend:ui",
+    "test:frontend:ui": "node scripts/Verify-Frontend.cjs",
     "test:browser": "node tests/browser.test.cjs",
     "test:phone": "node tests/phone.test.cjs",
     "test:controls": "node tests/controls-layout.test.cjs",

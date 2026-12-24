@@ -137,6 +137,10 @@ function runtime(modules, template, pageSource) {
 function createPreviewHtml() {
   return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>屏脉小程序横屏模拟预览</title><style>body{margin:0}#app{background:#0b111b}button,input,textarea{font:inherit}button{border:0}.settings-content,.card-scroll{overflow:auto}input[type=radio]{width:16px;height:16px}input[type=checkbox]{width:24px;height:24px}</style><style>' + style + '</style><body><div id="app"></div><script>(' + runtime.toString() + ')(' + [modules, template, pageSource].map(value => JSON.stringify(value)).join(',') + ')</script></body></html>';
 }
+async function dismissFirstGuide(page) {
+  await page.getByRole('button', { name: '稍后再说', exact: true }).click();
+  await page.locator('.settings-overlay').waitFor({ state: 'hidden' });
+}
 async function main() {
   const output = path.join(root, 'artifacts/miniprogram-preview.html');
   const html = createPreviewHtml();
@@ -151,7 +155,7 @@ async function main() {
     await page.goto('file:///' + output.replace(/\\/g, '/'));
     await page.waitForFunction(() => window.previewPage.data.bluetoothPermissionState === 'granted');
     check(await page.evaluate(() => window.previewAPI.authorizationRequests === 1), '首次进入自动申请蓝牙权限');
-    await page.getByRole('button', { name: '稍后再说' }).click();
+    await dismissFirstGuide(page);
     check(await page.getByText('让手机成为电脑仪表盘', { exact: true }).isVisible(), '未配对显示操作入口');
     check(await page.locator('.brand-icon').evaluate(node => node.complete && node.naturalWidth === 144), '项目图标正常加载');
     await page.getByRole('button', { name: '设置', exact: true }).click();
@@ -317,5 +321,5 @@ async function main() {
     console.log('小程序界面模拟验证完成：' + passed + ' 项。');
   } finally { await browser.close(); }
 }
-module.exports = { createPreviewHtml };
+module.exports = { createPreviewHtml, dismissFirstGuide };
 if (require.main === module) main().catch(error => { console.error('小程序界面模拟验证失败：' + error.message); process.exitCode = 1; });
