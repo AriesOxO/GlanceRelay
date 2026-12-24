@@ -1,0 +1,63 @@
+name: Mac 构建机分配失败后重试
+on:
+  workflow_run:
+    workflows: [全平台构建与发布]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/build.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3 &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 仅查询 GitHub 元数据，不检出或执行触发方的代码。
+      - name: 核对失败原因并仅重跑 Mac 及其下游任务
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          run="$repo/actions/runs/$RUN_ID"
+          # 按任务名保留最近一次结果，兼容只重跑 Mac 时复用的其他平台任务。
+          jobs=$(gh api "$run/jobs?filter=all&per_page=100")
+          job=$(jq -r --argjson attempt "$ATTEMPT" '
+            .jobs | sort_by(.run_attempt) | map({key: .name, value: .}) | from_entries
+            | select(.scope.conclusion == "success" and .build.conclusion == "success"
+                and .frontend.conclusion == "success" and .["windows-tests"].conclusion == "success"
+                and .publish.conclusion == "skipped")
+            | .["macos-auto"]
+            | .id as $id
+            | select(.run_attempt == $attempt and .status == "completed"
+                and (.conclusion == "cancelled" or .conclusion == "failure")
+                and .runner_id == 0 and .steps == [] and (.check_run_url | endswith("/" + ($id | tostring))))
+            | .id' <<< "$jobs")
+          if [[ -z "$job" ]]; then
+            echo '不符合仅 Mac 构建机分配失败的条件，停止重试。'
+            exit 0
+          fi
+          annotations=$(gh api "$repo/check-runs/$job/annotations")
+          if ! jq -e 'any(.[]; .annotation_level == "failure" and
+            (.message | contains("The job was not acquired by Runner of type hosted")))' <<< "$annotations" >/dev/null; then
+            echo '未确认托管构建机分配失败，停止重试。'
+            exit 0
+          fi
+          current=$(gh api "$run")
+          if ! jq -e --argjson attempt "$ATTEMPT" '.run_attempt == $attempt and
+            .status == "completed" and .conclusion == "failure"' <<< "$current" >/dev/null; then
+            echo '原运行状态已变化，跳过重复请求。'
+            exit 0
+          fi
+          echo "第 $ATTEMPT 次分配失败，申请第 $((ATTEMPT + 1)) 次 Mac 构建。"
+          gh api --method POST "$repo/actions/jobs/$job/rerun"

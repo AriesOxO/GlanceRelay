@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       mac_runner:
-        description: Mac 构建环境（排队过久时可选另一机型）
+        description: Mac 构建环境（auto 在分配失败时切换机型，指定机型时固定）
         type: choice
-        options: [macos-26, macos-26-intel, macos-15]
-        default: macos-26
+        options: [auto, macos-26, macos-26-intel, macos-15]
+        default: auto
       release_tag:
         description: '重新构建并发布已有统一版本标签（如 v1.2.1）'
         required: true
@@ -163,7 +163,9 @@ jobs:
 
   macos:
     needs: scope
-    runs-on: ${{ inputs.mac_runner || 'macos-26' }}
+    name: ${{ inputs.mac_runner && inputs.mac_runner != 'auto' && 'macos-fixed' || 'macos-auto' }}
+    # 只重跑 Mac 任务及其下游发布任务，沿用同一次运行的其他平台产物。
+    runs-on: ${{ inputs.mac_runner && inputs.mac_runner != 'auto' && inputs.mac_runner || github.run_attempt == 2 && 'macos-26-intel' || github.run_attempt >= 3 && 'macos-15' || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
