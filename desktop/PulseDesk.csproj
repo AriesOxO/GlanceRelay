@@ -27,14 +27,5 @@
     <Content Include="../web/**" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../.tools/usb-adb/*" Link="usb/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- 托盘使用 WinForms，仅在自包含发布时排除 WPF 渲染组件。 -->
-  <Target Name="ExcludeWpfRuntime" AfterTargets="ResolveRuntimePackAssets"
-          Condition="'$(CompactDesktop)' == 'true' and '$(SelfContained)' == 'true' and '$(UseWPF)' != 'true'">
-    <ItemGroup>
-      <_WpfOnly Include="@(RuntimePackAsset)"
-                Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimePackAsset.Filename)', '^(Presentation(Core|Framework.*|UI|Native_cor3)|ReachFramework|WindowsFormsIntegration|System[.]Windows[.]Presentation|wpfgfx_cor3|D3DCompiler_47_cor3|DirectWriteForwarder|PenImc_cor3)([.]resources)?$'))" />
-      <RuntimePackAsset Remove="@(_WpfOnly)" />
-      <ReferenceCopyLocalPaths Remove="@(_WpfOnly)" />
-    </ItemGroup>
-  </Target>
+  <Import Project="CompactDesktop.targets" />
 </Project>

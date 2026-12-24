@@ -53,6 +53,7 @@ jobs:
         run: |
           npm run test:parity
           git diff --exit-code -- miniprogram
+          test -z "$(git ls-files --others --exclude-standard -- miniprogram)"
       - name: 准备浏览器验收环境
         env:
           PLAYWRIGHT_BROWSERS_PATH: .tools/browsers
@@ -90,10 +91,9 @@ jobs:
         run: ./.tools/dotnet/dotnet.exe run --project tests/BleHostTests.csproj -c Release
       - name: 验证 Windows 启动失败与健康检查
         run: ./tests/launch.test.ps1 -SkipDialog
-      - name: 准备小程序构建依赖
+      # 同一提交的生成文件由 frontend 重建核对，Windows 直接验证仓库中的客户端。
+      - name: 准备协议和浏览器测试依赖
         run: npm ci
-      - name: 构建小程序候选版
-        run: npm run build:mini
       - name: 验证小程序协议与真实 TCP 服务
         run: node tests/miniprogram.test.cjs --skip-live
       - name: 验证电脑确认配对与跨端加密
@@ -135,8 +135,12 @@ jobs:
           if (!$env:KEYSTORE -or !$env:PASSWORD) { throw '缺少正式签名' }
           [IO.File]::WriteAllBytes('.tools/pulsedesk.keystore',[Convert]::FromBase64String($env:KEYSTORE))
           [IO.File]::WriteAllText('.tools/signing-password',$env:PASSWORD)
-      - name: 构建双端并校验安装包
-        run: ./scripts/Build-All.ps1
+      # 发布仍依赖 frontend 通过，打包机无需再安装 Node 依赖或构建小程序。
+      - name: 构建 Windows 和 Android 并校验安装包
+        run: |
+          ./scripts/Build-Desktop.ps1 -ShareBleRuntime
+          ./scripts/Build-Android.ps1
+          ./scripts/Package.ps1
       - name: 校验正式签名证书
         if: needs.scope.outputs.release_tag != ''
         run: |

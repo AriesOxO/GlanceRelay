@@ -1,10 +1,12 @@
-"""从本次完整包生成可单独下载的组件，并检查架构与资源一致性。"""
+"""复用离线 ZIP 生成组合包，检查架构与资源一致性。"""
 import hashlib
-from copy import copy
+import shutil
 from pathlib import Path
 import struct
 import sys
 import zipfile
+
+from archive import write_windows
 
 
 def require(condition, message):
@@ -18,22 +20,25 @@ def build(version):
     prefix = "GlanceRelay-" + version
     bundle = output / (prefix + "-bundle.zip")
     apk = output / (prefix + ".apk")
-    artifacts = [bundle]
-    with zipfile.ZipFile(bundle) as source:
+    offline = output / (prefix + "-windows-x64.zip")
+    lite = output / (prefix + "-windows-x64-lite.zip")
+    runtime = output / "desktop-lite"
+    require((runtime / "PulseDesk.exe").is_file() and not (runtime / "coreclr.dll").exists(), "轻量版发布目录有误")
+    guide = (f"屏脉 GlanceRelay {version} · Windows x64。完整解压后运行安装并启动电脑端.cmd。\n"
+             "Android 请安装通用 APK，组合包内已附带。首次配对可用局域网发现、电脑确认或扫码。\n"
+             "游戏模式：点「游戏」跟随前台应用，全部设备离开游戏页后停止采集。查看 CPU 温度和功率请允许管理员授权。\n"
+             "USB 直连：手机开启 USB 调试并授权可信电脑，在电脑配对页点击 USB 数据线直连，手机扫描专用二维码。"
+             "无需网络共享，拔线后接回可恢复。完整步骤见 README.md 和 docs/development/使用说明.md。\n")
+    write_windows(offline, root, output / "desktop", version, guide)
+    with zipfile.ZipFile(offline) as source:
         names = source.namelist()
-        require(source.testzip() is None and len(names) == len(set(names)), "完整包损坏或存在重名条目")
-        for name in names:
-            path = Path(name)
-            require(not path.is_absolute() and ".." not in path.parts, "归档路径异常")
-            require(path.name.lower() not in {"config.json", "signing-password", "local.properties", ".env"} and
-                    path.suffix.lower() not in {".keystore", ".jks", ".pfx", ".pem", ".key", ".pyc"} and
-                    not set(path.parts).intersection({".tools", "__pycache__", ".git"}), "发现本地文件 " + name)
+        require(all(not Path(name).is_absolute() and ".." not in Path(name).parts for name in names), "归档路径异常")
+        require(source.testzip() is None and len(names) == len(set(names)), "离线包损坏或存在重名条目")
         for name in ["电脑端/PulseDesk.exe", "电脑端/coreclr.dll"]:
             data = source.read(name)
             offset = struct.unpack_from("<I", data, 60)[0]
             require(data[offset:offset+4] == b"PE\0\0" and struct.unpack_from("<H", data, offset+4)[0] == 0x8664,
                     "Windows 文件不属于 x64 架构")
-        require(source.read(apk.name) == apk.read_bytes(), "完整包与正式 APK 不一致")
         require(source.read("LICENSE.md").splitlines() == (root / "web/licenses/MIT.txt").read_bytes().splitlines(),
                 "发行包和客户端 MIT 原文不一致")
         with zipfile.ZipFile(apk) as app:
@@ -48,36 +53,9 @@ def build(version):
         for name in ["安装并启动电脑端.cmd", "drivers/PawnIO_setup.exe", "scripts/Install-Desktop.ps1"]:
             require(name in names, "缺少 " + name)
         require("电脑端/PresentationFramework.dll" not in names, "离线版意外包含 WPF")
-        common = ("dashboard.png", "ROADMAP.md", "licenses/", "docs/", "README.md", "CONTRIBUTING.md", "LICENSE.md", "THIRD_PARTY_NOTICES.md")
-        usb_guide = ("USB 数据线直连：手机开启 USB 调试并授权电脑，在电脑端配对手机页面点击 USB 数据线直连，"
-                     "再用 Android 版屏脉扫描专用二维码。数据直接经过 USB 隧道，不需要网络共享，拔线后接回可恢复。\n"
-                     "首次配对也可使用局域网发现、电脑确认或扫码。微信小程序正在开发中。\n"
-                     "完整步骤见 README.md 和 docs/development/使用说明.md。\n")
-        groups = {
-            "windows-x64": (("电脑端/", "drivers/", "scripts/", "安装并启动电脑端.cmd"),
-                            f"屏脉 GlanceRelay {version}。完整解压后运行安装并启动电脑端.cmd，适用于 Windows x64。\n" + usb_guide),
-        }
-        for target, (paths, guide) in groups.items():
-            dest = output / (prefix + "-" + target + ".zip")
-            with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                archive.writestr("使用说明.txt", guide + "\n")
-                for name in names:
-                    if name.startswith(paths + common):
-                        archive.writestr(copy(source.getinfo(name)), source.read(name))
-            with zipfile.ZipFile(dest) as check:
-                require(check.testzip() is None, "Windows 分包损坏")
-            artifacts.append(dest)
-        lite = output / (prefix + "-windows-x64-lite.zip")
-        runtime = output / "desktop-lite"
-        require((runtime / "PulseDesk.exe").is_file() and not (runtime / "coreclr.dll").exists(), "轻量版发布目录有误")
-        with zipfile.ZipFile(lite, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            archive.writestr("使用说明.txt", f"屏脉 GlanceRelay {version}。需要 x64 的 .NET 8 桌面运行时与 ASP.NET Core 8 运行时。脚本使用 WinGet 补装缺少的运行时，也可使用轻量 EXE 或离线版。完整解压后运行安装并启动电脑端.cmd。\n" + usb_guide)
-            for name in names:
-                if not name.startswith("电脑端/") and name not in (apk.name, "使用说明.txt"):
-                    archive.writestr(copy(source.getinfo(name)), source.read(name))
-            for path in sorted(runtime.rglob("*")):
-                if path.is_file():
-                    archive.write(path, "电脑端/" + path.relative_to(runtime).as_posix())
+        lite_guide = ("轻量版需要 x64 的 .NET 8 桌面运行时与 ASP.NET Core 8 运行时。"
+                      "脚本使用 WinGet 补装缺少的运行时，也可选择轻量 EXE 或离线版。\n")
+        write_windows(lite, root, runtime, version, lite_guide + guide)
         with zipfile.ZipFile(lite) as check:
             require(check.testzip() is None, "轻量版归档损坏")
             for name in ["电脑端/PulseDesk.exe", "电脑端/PulseDesk.runtimeconfig.json", "电脑端/LibreHardwareMonitorLib.dll",
@@ -97,7 +75,14 @@ def build(version):
             require(main_size < 10 * 1024 * 1024, "轻量版主程序与公共资源超过 10 MiB")
             require(ble_size < 8 * 1024 * 1024, "轻量版 BLE 依赖超过 8 MiB")
             require(usb_size < 4 * 1024 * 1024, "USB 工具与原始许可超过 4 MiB")
-        artifacts.append(lite)
+    # 复用已校验的压缩数据，组合包只追加已签名 APK。
+    shutil.copyfile(offline, bundle)
+    with zipfile.ZipFile(bundle, "a") as combined:
+        combined.write(apk, apk.name)
+    with zipfile.ZipFile(bundle) as combined:
+        require(combined.namelist() == names + [apk.name] and combined.testzip() is None, "组合包内容异常")
+        require(combined.read(apk.name) == apk.read_bytes(), "完整包与正式 APK 不一致")
+    artifacts = [bundle, offline, lite]
     android = output / (prefix + "-android-universal.apk")
     android.write_bytes(apk.read_bytes())
     artifacts.append(android)

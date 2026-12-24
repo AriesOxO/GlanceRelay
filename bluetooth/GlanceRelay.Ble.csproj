@@ -6,6 +6,16 @@
     <AssemblyName>GlanceRelay.Ble</AssemblyName><Version>1.5.4</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+  <!-- 仅离线发行构建对齐托盘的运行时和依赖版本，普通开发及轻量版保持独立。 -->
+  <PropertyGroup Condition="'$(CompactDesktop)' == 'true'">
+    <NuGetLockFilePath>packages.compact.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CompactDesktop)' == 'true'">
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <PackageReference Include="System.CodeDom" Version="10.0.2" />
+    <PackageReference Include="System.Threading.AccessControl" Version="10.0.3" />
+  </ItemGroup>
+  <Import Project="../desktop/CompactDesktop.targets" />
   <ItemGroup>
     <InternalsVisibleTo Include="BleStartupTests" />
     <Compile Include="../desktop/Configuration.cs" Link="Configuration.cs" />

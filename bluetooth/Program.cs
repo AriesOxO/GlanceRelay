@@ -6,6 +6,18 @@ using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Storage.Streams;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 
+// 打包机只检查依赖加载位置，不访问蓝牙适配器或用户配置。
+if (args.Contains("--verify-runtime"))
+{
+    var assemblies = new[] { typeof(object).Assembly, typeof(BluetoothAdapter).Assembly, typeof(WinRT.IObjectReference).Assembly };
+    if (assemblies.All(assembly => string.Equals(assembly.Location,
+        Path.Combine(AppContext.BaseDirectory, assembly.GetName().Name + ".dll"), StringComparison.OrdinalIgnoreCase)))
+        Console.WriteLine("OK");
+    else
+        Environment.ExitCode = 1;
+    return;
+}
+
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, value) => { value.Cancel = true; stop.Cancel(); };
 try

@@ -6,7 +6,9 @@ internal static class MiniBluetoothHost
 {
     public static async Task RunAsync(CancellationToken ct)
     {
-        var file = Path.Combine(AppContext.BaseDirectory, "ble", "GlanceRelay.Ble.exe");
+        // 离线发行包优先使用同目录组件，避免覆盖解压时误用旧版 ble 子目录。
+        var file = Path.Combine(AppContext.BaseDirectory, "GlanceRelay.Ble.exe");
+        if (!File.Exists(file)) file = Path.Combine(AppContext.BaseDirectory, "ble", "GlanceRelay.Ble.exe");
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) || !File.Exists(file))
         { Log.Write("小程序 BLE 组件不可用，可使用 Wi-Fi"); return; }
         while (!ct.IsCancellationRequested)

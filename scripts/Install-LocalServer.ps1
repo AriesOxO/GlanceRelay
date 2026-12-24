@@ -73,7 +73,8 @@ try {
     if ($taskCurrent.DisplayVersion -ne $taskManifest.version) { throw '系统登记版本与构建版本不一致' }
     if ($taskPrevious.PSChildName -ne $taskManifest.productCode -and (Test-Path -LiteralPath $taskPrevious.PSPath)) { throw '旧 MSI 安装登记仍存在' }
     $taskDesktopDll = Join-Path $taskInstallDirectory '电脑端\PulseDesk.dll'
-    $taskBleDll = Join-Path $taskInstallDirectory '电脑端\ble\GlanceRelay.Ble.dll'
+    $taskBleDll = Join-Path $taskInstallDirectory '电脑端\GlanceRelay.Ble.dll'
+    if (!(Test-Path -LiteralPath $taskBleDll)) { $taskBleDll = Join-Path $taskInstallDirectory '电脑端\ble\GlanceRelay.Ble.dll' }
     if ((Get-FileHash -LiteralPath $taskDesktopDll -Algorithm SHA256).Hash.ToLowerInvariant() -ne $taskManifest.desktopSha256) { throw '已安装主程序与本地构建不一致' }
     if ((Get-FileHash -LiteralPath $taskBleDll -Algorithm SHA256).Hash.ToLowerInvariant() -ne $taskManifest.bleSha256) { throw '已安装 BLE 组件与本地构建不一致' }
     foreach ($taskName in $taskHashesBefore.Keys) {
