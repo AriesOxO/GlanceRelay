@@ -4,15 +4,17 @@
 
 <div align="center">
 
+![Windows x64](https://img.shields.io/badge/Windows-x64-1769aa) ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-444444) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-087f72) ![Local connection](https://img.shields.io/badge/Local-No_cloud-087f72)
+
 [![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://img.shields.io/github/actions/workflow/status/AriesOxO/GlanceRelay/build.yml?branch=main&label=build)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
 
-[Download](#download) · [Quick start](#quick-start) · [Features](#features) · [Troubleshooting](#troubleshooting) · [简体中文](README.md)
+[Download](#download) · [Quick start](#quick-start) · [Features](#features) · [FAQ](#faq) · [Troubleshooting](#troubleshooting) · [Project site](https://ariesoxo.github.io/projects/glancerelay/en/) · [简体中文](README.md)
 
 </div>
 
 Keep an eye on frame rates while gaming, GPU temperature while rendering, or CPU-heavy processes during a build. Place your phone beside your display to see live readings without switching windows.
 
-The desktop app collects the data. Your phone displays it over a local network, Bluetooth or a direct USB cable. No account required.
+The desktop app collects the data. Your phone displays it over a local network or Bluetooth, without an account or cloud service. Direct USB is tested on Windows. Mac users need their own ADB installation, and USB on Mac remains unverified.
 
 ![Android dashboard showing CPU, GPU, memory, network, disks and processes](dashboard.png)
 
@@ -150,6 +152,28 @@ Performance data travels directly between devices. Update checks read public rel
 Check for updates from the Windows tray, the Mac menu bar or **设置 → 关于屏脉** on Android. Daily checks can be disabled. You choose whether to download. Desktop apps verify the download and open the installer. GlanceRelay quits on Mac for installation. Updating a portable Windows build opens the standard installer.
 
 Android requires your confirmation and the same signing key for an in-place update. You can reopen the prompt from **关于屏脉** (About).
+
+## FAQ
+
+![Desk illustration with a build running on a PC and an Android phone displaying the hardware dashboard](docs/assets/desk-setup.png)
+
+*Illustration based on a dashboard screenshot.*
+
+**Can I use a spare phone instead of a dedicated sensor panel?**
+
+Yes. Pair an Android 8.0+ phone with the desktop app. GlanceRelay uses its own cards and needs no AIDA64 installation. It does not extend your desktop or import SensorPanel layouts.
+
+**Why is CPU or GPU temperature missing?**
+
+If usage changes but temperature shows a dash, the app is receiving data. The sensor may be unavailable. On Windows, check permissions and any PawnIO prompts.
+
+**How can I check FPS during a stutter?**
+
+Enable [Game view](#game-view) and tap a frame-time spike from the last 30 seconds to compare it with CPU, GPU and memory readings.
+
+**Can I connect a MacBook without Wi-Fi?**
+
+On macOS 13 or later, try Bluetooth. Windows users can also use [direct USB](#direct-usb) without tethering.
 
 ## Troubleshooting
 

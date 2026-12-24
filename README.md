@@ -1,18 +1,20 @@
 <p align="center"><img src="web/icon.svg" width="76" alt="GlanceRelay"></p>
 <h1 align="center">屏脉 GlanceRelay</h1>
-<p align="center"><strong>把闲置的安卓手机变成 Windows 或 Mac 的实时性能监控屏。</strong></p>
+<p align="center"><strong>把闲置安卓手机变成 Windows 或 macOS 的实时硬件监控副屏。</strong><br>Turn your Android phone into a real-time hardware monitor for your PC or Mac.</p>
 
 <div align="center">
 
+![Windows x64](https://img.shields.io/badge/Windows-x64-1769aa) ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-444444) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-087f72) ![Local connection](https://img.shields.io/badge/Local-No_cloud-087f72)
+
 [![Release](https://img.shields.io/github/v/release/AriesOxO/GlanceRelay?color=087f72)](https://github.com/AriesOxO/GlanceRelay/releases/latest) [![Downloads](https://img.shields.io/github/downloads/AriesOxO/GlanceRelay/total?color=167a97)](https://github.com/AriesOxO/GlanceRelay/releases) [![Build](https://img.shields.io/github/actions/workflow/status/AriesOxO/GlanceRelay/build.yml?branch=main&label=build)](https://github.com/AriesOxO/GlanceRelay/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md) [![LINUX DO](https://img.shields.io/badge/community-LINUX%20DO-orange)](https://linux.do/)
 
-[下载安装](#按平台下载) · [首次配对](#首次配对) · [使用说明](docs/development/使用说明.md) · [常见问题](#连接问题) · [English](README.en.md)
+[下载安装](#按平台下载) · [首次配对](#首次配对) · [使用说明](docs/development/使用说明.md) · [常见问题](#常见问题) · [连接排查](#连接问题) · [项目主页](https://ariesoxo.github.io/projects/glancerelay/) · [English](README.en.md)
 
 </div>
 
 玩游戏时看帧率，渲染时看显卡温度，编译时看哪些进程占满了 CPU。把手机横放在显示器旁，随时看一眼，不用切出当前窗口。
 
-电脑负责采集，手机负责显示。支持局域网、蓝牙和 USB 数据线直连，无需注册账号。
+电脑负责采集，手机负责显示。通过局域网或蓝牙直连，无需账号和云服务。Windows 还可用 USB 数据线直连，Mac 需自备 ADB，尚未完成 USB 实机验证。
 
 ![屏脉 Android 横屏仪表盘，显示处理器、显卡、内存、网络吞吐、磁盘容量和活跃进程](dashboard.png)
 
@@ -164,6 +166,28 @@ Windows x64 和 macOS 提供采集端，Android 8.0 及以上提供手机仪表�
 Windows 从托盘、Mac 从菜单栏、Android 从「设置 → 关于屏脉」检查更新。可关闭每日自动检查。发现新版后，由你决定是否下载。电脑端校验后打开安装向导，Mac 会退出屏脉，Windows 绿色版也会进入安装版向导。Android 需要系统确认，可从「关于屏脉」重新发起安装。
 
 为保留现有配对，沿用 Android 包名 `cn.pulsedesk.monitor`、电脑端程序名 `PulseDesk.exe`、配置目录和连接协议。自行构建时请妥善备份本地签名材料，使用同一签名才能覆盖安装。
+
+## 常见问题
+
+![桌面示意图，电脑正在编译，旁边的旧手机横屏显示 CPU、GPU 和内存曲线](docs/assets/desk-setup.png)
+
+*桌面场景由仪表盘截图合成。*
+
+**旧手机能当电脑副屏吗？需要买监控屏或安装 AIDA64 吗？**
+
+用 Android 8.0 及以上手机和屏脉电脑端就能查看性能数据，无需另买监控屏或安装 AIDA64。屏脉有自己的卡片布局，不扩展电脑桌面，也不提供 SensorPanel 布局导入。按[首次配对](#首次配对)连接即可。
+
+**怎样在手机上看 CPU、GPU 温度？**
+
+在「系统」页查看处理器和显卡卡片。若使用率在变化，温度却显示「—」，说明连接正常，但没有读到对应传感器。Windows 用户可先检查 PawnIO 提示和权限。
+
+**游戏卡顿时，怎样查看 FPS 和当时的硬件负载？**
+
+按[游戏监控](#游戏监控)开启采集，切到「游戏」，点最近 30 秒内的帧间隔峰值，就能对照当时的 CPU、GPU 和内存读数。
+
+**MacBook 可以用吗？没有 Wi-Fi 怎么办？**
+
+macOS 13 及以上可通过局域网或蓝牙连接。没有可用网络时，Windows 用户还可以按 [USB 直连步骤](#usb-数据线直连)连接已授权的手机，无需开启网络共享。
 
 ## 连接问题
 
